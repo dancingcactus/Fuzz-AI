@@ -253,6 +253,7 @@ class App:
             ("POST", r"/setup/done", self.setup_done),
             ("GET", r"/onboarding", self.onboarding_get),
             ("PUT", r"/onboarding", self.onboarding_put),
+            ("GET", r"/onboarding/reveal", self.onboarding_reveal),
             ("POST", r"/onboarding/setup/(lookup|folder|theme|blocker|style|actions)", self.onboarding_setup),
             ("POST", r"/onboarding/kickoff", self.onboarding_kickoff),
             ("POST", r"/onboarding/triage-time", self.onboarding_triage_time),
@@ -530,6 +531,11 @@ class App:
     def onboarding_get(self, core, m, body, q):
         from . import onboarding, triage_time
         return triage_time.decorate(onboarding.view(core), core)
+
+    def onboarding_reveal(self, core, m, body, q):
+        """The slow reveal's log, summed up offer by offer, for calibrating js/reveal.js."""
+        from . import onboarding
+        return onboarding.reveal_summary(core)
 
     def onboarding_put(self, core, m, body, q):
         from . import onboarding, triage_time

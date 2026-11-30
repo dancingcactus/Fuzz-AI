@@ -180,6 +180,13 @@ test('the slow reveal offers Book time once, on a big card, and says why', async
   const rec = await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal);
   assert.deepEqual(rec.said, ['offer_book']);
   assert.equal(rec.day, new Date().toDateString(), 'one idea a day');
+  /* and the log says it was taken, on which card, for calibrating the rule */
+  assert.deepEqual(rec.log.map(e => [e.offer, e.what, !!e.card]), [['offer_book', 'took', true]]);
+  /* where that card went next is logged too, however it left (a key, a click, Lineup) */
+  await page.evaluate(card => Store.done(card), rec.log[0].card);
+  await page.waitForFunction(() => (JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal.log || []).length > 1);
+  const then = await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal.log[1]);
+  assert.deepEqual([then.offer, then.what, then.card], ['offer_book', 'then:done', rec.log[0].card]);
 });
 
 test('the tour points at Something else, New task and the menu (Triage was taught on the way), with no count, then the onboarding is over', async () => {

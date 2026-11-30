@@ -12,6 +12,7 @@ the core keeps the answers and the order (lookup source, output folder, colour t
 
 import json
 import os
+import re
 from datetime import datetime, timedelta
 
 from . import cards, events, outputs, setup, sitting, tasks
@@ -33,13 +34,16 @@ def _path(core):
 # The slow reveal's record (docs/slow-reveal.md, js/reveal.js): what Fuzz has offered or said once (said: offer_* and the
 # later tips), what you've used on your own so he never offers it (used: book, later, start, letgo, claude, park), the day
 # the last idea was offered (day, the page's own date string: one idea a day) and the hours of the day you've opened
-# Triage at (hours, for the fixed-time line). Kept here, not in the browser, so it holds across browsers.
+# Triage at (hours, for the fixed-time line), and a log of each offer made or tip told with what came of it (log: for
+# calibrating js/reveal.js; reveal_summary sums it up). Kept here, not in the browser, so it holds across browsers.
 LATER_TIPS = ("dictate", "park", "undo", "checkin", "stale", "schedule", "handover", "keys", "draft")
 REVEAL_HOURS = 12
+REVEAL_LOG = 200        # the last this many entries
+_WHAT = re.compile(r"^(took|passed|told|then:[a-z_]{1,20})$")
 
 
 def _blank_reveal():
-    return {"said": [], "used": [], "day": None, "hours": []}
+    return {"said": [], "used": [], "day": None, "hours": [], "log": []}
 
 
 def _key(x):
@@ -47,7 +51,8 @@ def _key(x):
 
 
 def _merge_reveal(rec, patch):
-    """{said?, used?, hours?: [keys]} are added to; {day?} replaces."""
+    """{said?, used?, hours?: [keys], log?: [entries]} are added to; {day?} replaces. A log entry is
+    {at, offer, card, what}: what is took, passed, told or then:<the state the card went to>."""
     if not isinstance(patch, dict):
         raise FuzzError("reveal is {said, used, day, hours}", "reveal")
     rec = dict(_blank_reveal(), **rec)
@@ -61,6 +66,15 @@ def _merge_reveal(rec, patch):
         if not isinstance(hs, list) or not all(isinstance(h, int) and not isinstance(h, bool) and 0 <= h < 24 for h in hs):
             raise FuzzError("reveal.hours is a list of hours of the day, 0 to 23", "reveal")
         rec["hours"] = (rec["hours"] + [h for h in hs if h not in rec["hours"]])[-REVEAL_HOURS:]
+    if "log" in patch:
+        es = patch["log"]
+        ok = isinstance(es, list) and all(
+            isinstance(e, dict) and _key(e.get("offer")) and isinstance(e.get("what"), str) and _WHAT.match(e["what"])
+            and isinstance(e.get("at"), str) and 0 < len(e["at"]) <= 40
+            and (e.get("card") is None or (isinstance(e["card"], str) and 0 < len(e["card"]) <= 40)) for e in es)
+        if not ok:
+            raise FuzzError("reveal.log is a list of {at, offer, card, what}", "reveal")
+        rec["log"] = (rec["log"] + [{k: e.get(k) for k in ("at", "offer", "card", "what")} for e in es])[-REVEAL_LOG:]
     if "day" in patch:
         if patch["day"] is not None and not (isinstance(patch["day"], str) and 0 < len(patch["day"]) <= 40):
             raise FuzzError("reveal.day is the day the last idea was offered", "reveal")
@@ -90,6 +104,7 @@ def load(core):
         used = [t[len("used_"):] for t in st["tips"] if t.startswith("used_")]
         st["reveal"] = dict(_blank_reveal(), said=sorted(said), used=sorted(used))
         st["tips"] = [t for t in st["tips"] if t not in said and not t.startswith("used_")]
+    st["reveal"] = dict(_blank_reveal(), **(st["reveal"] or {}))
     if "step" in st:   # an earlier build kept a cursor: what it had passed becomes acks, once
         old = st.pop("step")
         old = LEGACY.get(old, old)
@@ -194,6 +209,23 @@ def update(core, body):
         st["first_read"] = core.now_iso()
     save(core, st)
     return view(core)
+
+
+def reveal_summary(core):
+    """What the slow reveal's log says, offer by offer, for calibrating its rules: how often each was made, how often you
+    used what it pointed at, and where the cards it was about went next. {offers: {key: {made, took, passed, told,
+    then: {state: n}}}, log}"""
+    rec = load(core)["reveal"]
+    out = {}
+    for e in rec["log"]:
+        o = out.setdefault(e["offer"], {"made": 0, "took": 0, "passed": 0, "told": 0, "then": {}})
+        if e["what"].startswith("then:"):
+            s = e["what"][len("then:"):]
+            o["then"][s] = o["then"].get(s, 0) + 1
+        else:
+            o[e["what"]] += 1
+            o["made"] += 1
+    return {"offers": out, "log": rec["log"]}
 
 
 # ---------------------------------------------------------------- working hours

@@ -381,6 +381,7 @@ test('the slow reveal: with Triage clear, Fuzz offers Dump mode once, and says w
   await page.evaluate(() => document.querySelector('.onb-spot').click());
   await page.waitForFunction(() => !document.getElementById('onb-pointer'));
   assert.ok((await c.api('GET', '/onboarding')).reveal.said.includes('offer_dump'), 'said once, kept');
+  assert.equal((await c.api('GET', '/onboarding/reveal')).offers.offer_dump.took, 1, 'the log says it was used');
   assert.deepEqual(page.errors, []);
 });
 

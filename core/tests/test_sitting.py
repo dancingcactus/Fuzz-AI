@@ -167,7 +167,29 @@ class RevealRecord(CoreCase):
     def test_said_used_and_hours_are_added_to_and_the_day_replaced(self):
         onboarding.update(self.core, {"reveal": {"said": ["offer_book"], "used": ["park"], "hours": [9], "day": "Mon Nov 30 2026"}})
         v = onboarding.update(self.core, {"reveal": {"said": ["offer_book", "undo"], "hours": [9, 13], "day": "Tue Dec 01 2026"}})
-        self.assertEqual(v["reveal"], {"said": ["offer_book", "undo"], "used": ["park"], "day": "Tue Dec 01 2026", "hours": [9, 13]})
+        self.assertEqual(v["reveal"], {"said": ["offer_book", "undo"], "used": ["park"], "day": "Tue Dec 01 2026", "hours": [9, 13],
+                                       "log": []})
+
+    def test_the_log_says_what_came_of_each_offer(self):
+        at = "2026-11-30T15:00:00Z"
+        onboarding.update(self.core, {"reveal": {"log": [
+            {"at": at, "offer": "offer_book", "card": "t4", "what": "took"},
+            {"at": at, "offer": "offer_book", "card": "t4", "what": "then:scheduled"},
+            {"at": at, "offer": "offer_later", "card": "t5", "what": "passed"},
+            {"at": at, "offer": "offer_later", "card": "t5", "what": "then:done"},
+            {"at": at, "offer": "park", "card": None, "what": "told"}]}})
+        got = onboarding.reveal_summary(self.core)["offers"]
+        self.assertEqual(got["offer_book"], {"made": 1, "took": 1, "passed": 0, "told": 0, "then": {"scheduled": 1}})
+        self.assertEqual(got["offer_later"]["then"], {"done": 1})
+        self.assertEqual(got["park"]["told"], 1)
+
+    def test_the_log_keeps_the_last_two_hundred_and_refuses_nonsense(self):
+        e = {"at": "2026-11-30T15:00:00Z", "offer": "offer_book", "card": None, "what": "passed"}
+        onboarding.update(self.core, {"reveal": {"log": [e] * 250}})
+        self.assertEqual(len(onboarding.load(self.core)["reveal"]["log"]), 200)
+        for bad in ({"log": "x"}, {"log": [dict(e, what="loved it")]}, {"log": [dict(e, offer="Offer Book")]}, {"log": [dict(e, at="")]}):
+            with self.assertRaises(FuzzError, msg=bad):
+                onboarding.update(self.core, {"reveal": bad})
 
     def test_only_a_dozen_hours_are_kept(self):
         for h in range(20):

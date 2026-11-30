@@ -1556,10 +1556,10 @@
     }, function (e) { Say.tell('I couldn’t save that: ' + e.message, { stay: true }); });
   }
 
-  /* The later tips (docs/onboarding.md), each said once, when it first fits, after Fuzz's own line */
+  /* The later tips (js/reveal.js decides which one fits this card), each said once, after Fuzz's own line. Triage only
+     owns the moment: the card is still in front of you and nothing else is open. */
   function laterTip(t) {
-    var key = t.state === 'review' ? 'draft' : t.kind !== 'task' ? null : t.handedBack ? 'handover' :
-      t.stage === 'stale' && !t.review && !t.checkBack && !t.putOff && !keptStale[t.id] ? 'stale' : cleared() >= 5 ? 'keys' : 'park';
+    var key = Reveal.tipFor(t, { cleared: cleared(), kept: !!keptStale[t.id] });
     if (!key || !Onboard.tip(key, true)) return;
     setTimeout(function () {
       if (!alive || cur() !== t || busy || ciOpen || scOpen) return;

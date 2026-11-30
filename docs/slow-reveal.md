@@ -136,6 +136,31 @@ Draft lines, for iteration. Each has to be true when it's said, so the capabilit
 3. **A debt.** Nothing is owed. A user who ignores every offer should see no sign of it (onboarding principle 6).
 4. **Too many at once.** If testing shows overload, cut the number per week before cutting the practices.
 
+## Calibrating it
+
+Every rule is in `js/reveal.js`:
+
+- `OFFERS` and each offer's `suits(card)`
+- the order, and the blocker answer that changes it
+- `tipFor(card)`, for which later tip fits the card in front of you
+- the one-idea-a-day gate and graduation
+
+Triage only owns the moment a tip is said (`laterTip` in `js/view-triage.js`). The check-in and scheduling tips are said when
+those panels open.
+
+What happened is logged in the core (`reveal.log`, the last 200), one entry each time:
+
+| `what` | Meaning |
+| --- | --- |
+| `took` | The user used the control Fuzz pointed at |
+| `passed` | The pointer went away otherwise |
+| `told` | A later tip was said |
+| `then:<state>` | Where the card it was about went once it left Triage: `queued` when handed over, `done`, `scheduled`, `letgo`, `parked`... |
+
+`GET /onboarding/reveal` sums it up per offer: `{made, took, passed, told, then}`. An offer that is mostly `passed` and then
+`then:done` is probably pointing at the wrong thing for that card. The card watch lasts one visit to the app, so a card decided
+after a reload has no `then:` entry.
+
 ## Open questions for the slow reveal
 
 1. **How does a day-2 return feel?** A quiet "here's where you left off", a Fuzz line waiting in Triage, or a calendar

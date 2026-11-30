@@ -4,7 +4,8 @@
    and the ring clears when the user acts or the card changes. Nothing pulses in Calm mode or under reduced motion (css).
 
    want: { key, sel, title, text, offer? } or null. sel is a selector, or 'new' for the New button wherever it is.
-   An offer (offer: true) is made once: when it goes, whatever came next, onOfferGone(key) is told. */
+   An offer (offer: true) is made once: when it goes, whatever came next, onOfferGone(key, how) is told, how being 'took'
+   (the user used the control pointed at) or 'passed'. */
 (function () {
   var esc = UI.esc;
   var poked = {}, said = {}, offerGone = function () {};
@@ -14,10 +15,11 @@
     if (sel === 'new') return [document.querySelector('.nav-cta'), document.getElementById('fab')].filter(visible)[0] || null;
     var el = document.querySelector(sel); return visible(el) ? el : null;
   }
-  function unpoint() {
+  /* how: 'took' when the user used what was pointed at; anything else, it just went */
+  function unpoint(how) {
     if (ptr.offer) {   /* an offer is made once: whatever came next, it has been said */
       var key = ptr.key; ptr = {};
-      offerGone(key);
+      offerGone(key, how === 'took' ? 'took' : 'passed');
     }
     document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot', 'onb-new'); });
     var p = document.getElementById('onb-pointer'); if (p) p.remove();
@@ -25,7 +27,7 @@
     ptr = { key: '', target: null };
   }
   var missing = 0;
-  function bindPoke(t, key) { t.addEventListener('click', function () { poked[key] = true; unpoint(); }, { once: true }); }
+  function bindPoke(t, key) { t.addEventListener('click', function () { poked[key] = true; unpoint('took'); }, { once: true }); }
   function syncPointer(w) {
     if (!w || poked[w.key]) { missing = 0; return unpoint(); }
     var t = targetFor(w.sel);
@@ -69,7 +71,7 @@
 
   window.Pointer = {
     sync: syncPointer,
-    clear: unpoint,
+    clear: function () { unpoint(); },
     /* Show me around again: every pointer plays and is announced again */
     reset: function () { poked = {}; said = {}; },
     showingOffer: function () { return !!ptr.offer; },
