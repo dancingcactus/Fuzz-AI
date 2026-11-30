@@ -42,7 +42,7 @@
   function loadLocal() { try { return Object.assign(blank(), JSON.parse(localStorage.getItem(LOCAL) || 'null') || { done: true }); } catch (e) { return Object.assign(blank(), { done: true }); } }
   function saveLocal() { try { localStorage.setItem(LOCAL, JSON.stringify(st)); } catch (e) {} }
   function load() {
-    if (!Live.on()) { st = loadLocal(); st.needed = !st.done; return Promise.resolve(st); }
+    if (!Live.on()) { st = loadLocal(); st.needed = !st.done; demoAt(); return Promise.resolve(st); }
     return Live.onboarding().then(function (r) { st = r; hours = r.hours || hours; return st; });
   }
   /* Saves a change; the screen goes on at once, whatever the core says */
@@ -53,20 +53,42 @@
         if (k === 'tips') st.tips = uniq(st.tips.concat(patch.tips));
         else if (k === 'again') Object.assign(st, { step: 'intro', done: false, task_id: null, tips: [] });
         else if (k === 'skipped') { st.skipped = true; st.done = true; st.step = 'done'; }
+        else if (k === 'reveal') return;   /* js/reveal.js has already merged it into st.reveal */
         else st[k] = patch[k];
       });
       if (patch.done) st.step = 'done';
       st.needed = !st.done;
+      demoAt();
       saveLocal();
       return Promise.resolve(st);
     }
     if (patch.tips) st.tips = uniq(st.tips.concat(patch.tips));
     if (patch.done || patch.skipped) { st.done = true; st.step = 'done'; }
     saves++;
-    return Live.saveOnboarding(patch).then(function (r) { st = r; hours = r.hours || hours; return r; }, function (e) { console.error('[onboarding]', e); return st; });
+    /* A save made in passing (a tip, the reveal's record) can come back with a step the core has since moved to: go there, as
+       a re-read would, since a re-read after this sees nothing new. Saves that move the sitting themselves go on their own way. */
+    var passing = Object.keys(patch).every(function (k) { return k === 'tips' || k === 'reveal'; });
+    return Live.saveOnboarding(patch).then(function (r) {
+      var before = st.step;
+      st = r; hours = r.hours || hours;
+      if (passing && r.step !== before && !r.done && !advancing && !finishing) moved(before, r.step);
+      return r;
+    }, function (e) { console.error('[onboarding]', e); return st; });
   }
-  /* The demo's sitting, in order: each ack moves to the next. The live sitting's order is the core's. */
-  var DEMO_STEPS = ['intro', 'how', 'dump', 'wait', 'cards', 'tour'];
+  /* The demo's sitting, in order (there's no core: no form, hours, Triage time, Dump mode or sources). Each ack moves to the
+     next. Each step says what the core's view says of a live step (core/fuzz/sitting.py, Step.at), so the rest of this
+     file reads st.at the same way in both. */
+  var HIDE = ['schedule', 'book'];
+  var DEMO = {
+    intro: { route: '#/welcome', hides: [], blocks_capture: true },
+    how: { route: '#/welcome', hides: [], blocks_capture: true },
+    dump: { route: '#/welcome', hides: [], blocks_capture: false },
+    wait: { route: '#/welcome', hides: HIDE, blocks_capture: false },   /* the demo's wait is a page of its own */
+    cards: { route: '#/triage', hides: HIDE, blocks_capture: false },
+    tour: { route: '#/guide', hides: [], blocks_capture: false }
+  };
+  var DEMO_STEPS = Object.keys(DEMO);
+  function demoAt() { if (st) st.at = DEMO[st.step] || { route: '#/guide', hides: [], blocks_capture: false }; }
   /* You've seen a step through (or, for the dump, handed something over): the core works out what's next */
   function ack(name, extra) {
     if (!Live.on()) return save(Object.assign({ step: DEMO_STEPS[DEMO_STEPS.indexOf(name) + 1] || 'done' }, extra || {}));
@@ -100,12 +122,8 @@
 
   /* Where each step lives: #/welcome for Fuzz talking, the app's own screens for the doing */
   function where(step) {
-    if (Live.on() && st && st.at && step === st.step) return st.at.route;
-    if (step === 'review') return '#/capture';
-    if (step === 'tour') return '#/guide';
-    if (step === 'wait') return Live.on() ? '#/guide' : '#/welcome';   /* Triage is reached from the Guide, so that is the way shown */
-    if (['question', 'triage_time', 'cards', 'sources'].indexOf(step) > -1) return '#/triage';
-    return '#/welcome';
+    if (st && st.at && step === st.step) return st.at.route;
+    return step === 'review' ? '#/capture' : '#/welcome';   /* a step this page has moved to ahead of the core (the split) */
   }
   /* Go to wherever the current step lives: paint it here if this is the page, else open the page */
   function goStep() {
@@ -927,7 +945,7 @@
         var s = st.step;
         if (!Live.on()) {
           if (s === 'tour') { tourKind = 'guide'; tourAt = 0; setTimeout(tourShow, 600); return '#/guide'; }
-          if (s === 'cards') { var it = taskItem(); if (it && Store.inQueue(it.id)) { Store.pick(it.id); return '#/triage'; } st.step = 'wait'; }
+          if (s === 'cards') { var it = taskItem(); if (it && Store.inQueue(it.id)) { Store.pick(it.id); return '#/triage'; } st.step = 'wait'; demoAt(); }
           return '#/welcome';
         }
         /* The core knows the step. A step that needs something made makes it, so closing the page anywhere comes back to it. */
@@ -942,7 +960,7 @@
     },
     active: active,
     /* N is the way into New, except where it would skip what Fuzz needs: the form, and Fuzz's own cards before the dump */
-    blocksCapture: function () { return active() && (Live.on() ? !!(st.at && st.at.blocks_capture) : ['intro', 'how'].indexOf(st.step) > -1); },
+    blocksCapture: function () { return active() && !!(st.at && st.at.blocks_capture); },
     /* On New during the onboarding: dictation tip, Dump mode on by default (step 6) with its split waiting if the page was
        closed mid-review, and Esc leads back here */
     onCapture: function () {
@@ -1023,8 +1041,7 @@
   /* The first sitting doesn't show Later or Book time on a card yet: Fuzz offers them when he thinks a card suits one (the
      slow reveal). Until the sitting is over, a card's actions are Hand it to me, Done, and Tell Fuzz. */
   function hidesLaterAndBook() {
-    if (!st || st.done || !active()) return false;
-    return Live.on() ? !!(st.at && st.at.hides && st.at.hides.length) : ['wait', 'cards'].indexOf(st.step) > -1;
+    return !!(st && !st.done && active() && st.at && st.at.hides && st.at.hides.length);
   }
   function pickTT() {
     var it = st && st.triage ? Store.item('t' + st.triage.task_id) : null;

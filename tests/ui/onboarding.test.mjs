@@ -111,7 +111,7 @@ test('the slow reveal offers Work in Claude on a handed-back card, once, and one
   assert.match(await ptr.textContent(), /Do it together/);
   await page.evaluate(() => document.querySelector('.onb-spot').click());
   await page.waitForFunction(() => !document.getElementById('onb-pointer'));
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).tips), ['offer_claude']);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal.said), ['offer_claude']);
 });
 
 test('graduation: using Book time on your own means Fuzz never offers it, and the one-idea-a-day gate holds back later tips', async () => {
@@ -119,21 +119,21 @@ test('graduation: using Book time on your own means Fuzz never offers it, and th
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   /* an idea was already said today, so no pointer will be on the button when it is used */
-  await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('fuzz.offer.day', new Date().toDateString()); localStorage.setItem('fuzz.onboarding.v1', JSON.stringify({ step: 'done', done: true, needed: false, tips: [], setup: {} })); } });
+  await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('fuzz.onboarding.v1', JSON.stringify({ step: 'done', done: true, needed: false, tips: [], setup: {}, reveal: { said: [], used: [], day: new Date().toDateString(), hours: [] } })); } });
   await page.goto(`http://127.0.0.1:${PORT}/#/triage`);
   await page.locator('#card [data-act]').first().waitFor();
   await page.evaluate(() => { Store.queue()[0].forceBig = true; App.navigate('#/guide'); App.navigate('#/triage'); });
   await page.locator('.card [data-act="book"]').waitFor();
   await page.locator('.card [data-act="book"]').click();
-  assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).tips)).includes('used_book'), 'you found it yourself');
+  assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal.used)).includes('book'), 'you found it yourself');
   /* so it is never offered, even on another day */
-  await page.evaluate(() => { localStorage.removeItem('fuzz.offer.day'); App.navigate('#/guide'); App.navigate('#/triage'); });
+  await page.evaluate(() => { Reveal._day(null); App.navigate('#/guide'); App.navigate('#/triage'); });
   await page.waitForTimeout(1500);
   assert.equal(await page.locator('#onb-pointer').count(), 0);
   /* the gate: with an idea already said today, a later tip waits */
-  await page.evaluate(() => localStorage.setItem('fuzz.offer.day', new Date().toDateString()));
+  await page.evaluate(() => Reveal._day(new Date().toDateString()));
   assert.equal(await page.evaluate(() => Onboard.tip('park')), null);
-  await page.evaluate(() => localStorage.removeItem('fuzz.offer.day'));
+  await page.evaluate(() => Reveal._day(null));
   assert.match(await page.evaluate(() => Onboard.tip('park')), /Press T/);
 });
 
@@ -177,9 +177,9 @@ test('the slow reveal offers Book time once, on a big card, and says why', async
   assert.equal(await page.locator('.onb-spot[data-act="book"]').count(), 1);
   await page.evaluate(() => document.querySelector('.onb-spot').click());
   await page.waitForFunction(() => !document.getElementById('onb-pointer'));
-  const said = await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).tips);
-  assert.deepEqual(said, ['offer_book']);
-  assert.equal(await page.evaluate(() => localStorage.getItem('fuzz.offer.day') === new Date().toDateString()), true, 'one idea a day');
+  const rec = await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal);
+  assert.deepEqual(rec.said, ['offer_book']);
+  assert.equal(rec.day, new Date().toDateString(), 'one idea a day');
 });
 
 test('the tour points at Something else, New task and the menu (Triage was taught on the way), with no count, then the onboarding is over', async () => {

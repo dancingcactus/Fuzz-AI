@@ -5,13 +5,25 @@
    quietly; graduation: once you use one on your own, he never offers it. Later tips (LATER): one line each, said once,
    at the moment it fits, under the same one-idea-a-day gate.
 
-   What's been said and used is kept in the sitting's record (st.tips, through the core), so js/onboarding.js binds this to
-   it at start-up: Reveal.bind({st, save, active, quietUntil}). Everything here reads st through that, fresh, on each call. */
+   Its record is st.reveal, kept by the core (onboarding.py, PUT /onboarding {reveal}) so it holds across browsers:
+   said (offers made and later tips told), used (what you found on your own), day (when the last idea was offered) and
+   hours (the hours of the day you've opened Triage at). js/onboarding.js binds this to the sitting at start-up:
+   Reveal.bind({st, save, active, quietUntil}). Everything here reads st through that, fresh, on each call. */
 (function () {
   var O = null, st = null;
   function fresh() { st = O ? O.st() : null; }
   function save(patch) { return O.save(patch); }
   function active() { return O.active(); }
+  function rec() { if (st && !st.reveal) st.reveal = { said: [], used: [], day: null, hours: [] }; return st ? st.reveal : { said: [], used: [], day: null, hours: [] }; }
+  function said(key) { return rec().said.indexOf(key) > -1; }
+  function used(key) { return rec().used.indexOf(key) > -1; }
+  /* Keep a change: here at once (so the next tick sees it), then in the core, which merges it */
+  function note(patch) {
+    var r = rec();
+    ['said', 'used', 'hours'].forEach(function (k) { (patch[k] || []).forEach(function (x) { if (r[k].indexOf(x) < 0) r[k].push(x); }); });
+    if ('day' in patch) r.day = patch.day;
+    return save({ reveal: patch });
+  }
 
   /* The slow reveal (docs/slow-reveal.md), for Later and Book time: after the sitting, the first time Fuzz thinks a card suits
      one, he points at it and says why. At most one idea a day, each offered once, retired quietly. The rule is a judgment of
@@ -29,20 +41,16 @@
       suits: function (it) { return !it.result && !!it.waitingOn; } }
   };
   /* Decide at a fixed time: after you've opened Triage at three different hours of the day, Fuzz says Triage time is already
-     on your calendar, once. The visits are the hour of the day only, kept in this browser. */
+     on your calendar, once. The visits are the hour of the day only. */
   function noteVisit() {
     if (location.hash.indexOf('#/triage') !== 0) return;
-    try {
-      var h = String(Clock.now().getHours()), v = JSON.parse(localStorage.getItem('fuzz.triage.hours') || '[]');
-      if (v.indexOf(h) < 0) { v.push(h); localStorage.setItem('fuzz.triage.hours', JSON.stringify(v.slice(-12))); }
-    } catch (e) {}
+    var h = Clock.now().getHours();
+    if (rec().hours.indexOf(h) < 0) note({ hours: [h] });
   }
   function fixedTimeLine() {
-    if (!st || !st.done || offeredToday() || (st.tips || []).indexOf('offer_fixed') > -1 || !st.triage || st.triage.state !== 'done') return;
-    var n = 0; try { n = JSON.parse(localStorage.getItem('fuzz.triage.hours') || '[]').length; } catch (e) {}
-    if (n < 3 || location.hash.indexOf('#/triage') !== 0) return;
-    try { localStorage.setItem('fuzz.offer.day', today()); } catch (e) {}
-    save({ tips: ['offer_fixed'] });
+    if (!st || !st.done || offeredToday() || said('offer_fixed') || !st.triage || st.triage.state !== 'done') return;
+    if (rec().hours.length < 3 || location.hash.indexOf('#/triage') !== 0) return;
+    note({ said: ['offer_fixed'], day: today() });
     Say.tell('Triage time is on your calendar at ' + st.triage.label + ', every working day. You never have to decide when.', { ms: 9000 });
   }
   /* Cards you've cleared on Triage this visit to the app, for the Park offer */
@@ -54,24 +62,24 @@
     fresh();
     var b = e.target.closest && e.target.closest('[data-act], #parkbtn'); if (!b || !st || !st.done) return;
     var k = b.id === 'parkbtn' ? 'park' : USED[b.dataset.act];
-    if (k && (st.tips || []).indexOf('used_' + k) < 0 && !Pointer.showingOffer()) save({ tips: ['used_' + k] });
+    if (k && !used(k) && !Pointer.showingOffer()) note({ used: [k] });
   }, true);
   function today() { return Clock.now().toDateString(); }
-  function offeredToday() { if (window.Clock && Clock.noLimit()) return false; try { return localStorage.getItem('fuzz.offer.day') === today(); } catch (e) { return false; } }
+  function offeredToday() { if (window.Clock && Clock.noLimit()) return false; return rec().day === today(); }
   function desiredOffer() {
     if (!st || !st.done || location.hash.indexOf('#/triage') !== 0 || offeredToday()) return null;
     /* Get it out of your head: Triage is clear, so it's a good moment (docs/slow-reveal.md). Needs Dump mode, so a core. */
-    if (!Store.queue().length && Live.on() && (st.tips || []).indexOf('offer_dump') < 0)
+    if (!Store.queue().length && Live.on() && !said('offer_dump'))
       return { key: 'offer_dump', sel: 'new', title: 'Anything still on your mind?', text: 'Put it in one box and I’ll sort it, so you can stop holding it.', offer: true };
     var it = Store.queue()[0]; if (!it || it.kind !== 'task') return null;
     /* Park a stray thought: once you're a few cards in, the park control is worth knowing. Pointer on it (T). */
-    if ((st.tips || []).indexOf('offer_park') < 0 && (st.tips || []).indexOf('used_park') < 0 && cleared >= 3)
+    if (!said('offer_park') && !used('park') && cleared >= 3)
       return { key: 'offer_park', sel: '#parkbtn', title: 'Something pulled you away?', text: 'Park it here. It’s safe, and you keep your place.', offer: true };
     /* What you said gets in your way picks which comes first when both suit: remembering, Later; the rest, Book time */
     var order = ((st.answers || {}).blocker === 'remembering') ? ['later', 'book', 'start', 'letgo', 'claude'] : ['book', 'later', 'start', 'letgo', 'claude'];
     for (var i = 0; i < order.length; i++) {
       var o = OFFERS[order[i]];
-      if ((st.tips || []).indexOf(o.key) < 0 && (st.tips || []).indexOf('used_' + order[i]) < 0 && o.suits(it)) return { key: o.key, sel: o.sel, title: o.title, text: o.text, offer: true, card: it.id };
+      if (!said(o.key) && !used(order[i]) && o.suits(it)) return { key: o.key, sel: o.sel, title: o.title, text: o.text, offer: true, card: it.id };
     }
     return null;
   }
@@ -92,13 +100,11 @@
   /* The line for a tip if it hasn't been said, marking it said. During the onboarding only dictation
      is taught (on the New task screen); people who set up before it existed aren't taught at all. */
   function tip(key, peek) {
-    if (!st || !LATER[key] || st.tips.indexOf(key) > -1 || (key !== 'undo' && Date.now() < O.quietUntil())) return null;
+    if (!st || !LATER[key] || said(key) || (key !== 'undo' && Date.now() < O.quietUntil())) return null;
     if (!st.done && !(key === 'dictate' && active())) return null;
     if (key !== 'undo' && key !== 'dictate' && offeredToday() && !peek) return null;   /* one idea a day, whichever way it arrives */
     if (peek) return tipLine(key);   /* said later, if the moment holds: tip(key) then marks it */
-    st.tips.push(key);
-    save({ tips: [key] });
-    if (key !== 'undo' && key !== 'dictate') { try { localStorage.setItem('fuzz.offer.day', today()); } catch (e) {} }
+    note(key !== 'undo' && key !== 'dictate' ? { said: [key], day: today() } : { said: [key] });   /* undo and dictate aren't the day's idea */
     return tipLine(key);
   }
 
@@ -106,8 +112,7 @@
   /* An offer has been made (its pointer went): that's today's idea, and it isn't offered again */
   function offerSaid(key) {
     fresh();
-    try { localStorage.setItem('fuzz.offer.day', today()); } catch (e) {}
-    if (st && (st.tips || []).indexOf(key) < 0) save({ tips: [key] });
+    if (st) note({ said: [key], day: today() });
   }
 
   window.Reveal = {
@@ -119,6 +124,9 @@
     tip: function (key, peek) { fresh(); return tip(key, peek); },
     tipLine: tipLine,
     offerSaid: offerSaid,
-    _cleared: function (n) { cleared = n; }
+    _cleared: function (n) { cleared = n; },
+    /* For tests: the record, and setting the day the last idea was offered */
+    _record: function () { fresh(); return rec(); },
+    _day: function (d) { fresh(); return note({ day: d }); }
   };
 })();

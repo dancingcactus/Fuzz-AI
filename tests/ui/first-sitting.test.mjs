@@ -380,7 +380,7 @@ test('the slow reveal: with Triage clear, Fuzz offers Dump mode once, and says w
   await page.locator('.onb-pointer').filter({ hasText: 'Anything still on your mind?' }).waitFor();
   await page.evaluate(() => document.querySelector('.onb-spot').click());
   await page.waitForFunction(() => !document.getElementById('onb-pointer'));
-  assert.ok((await c.api('GET', '/onboarding')).tips.includes('offer_dump'), 'said once, kept');
+  assert.ok((await c.api('GET', '/onboarding')).reveal.said.includes('offer_dump'), 'said once, kept');
   assert.deepEqual(page.errors, []);
 });
 
@@ -391,10 +391,10 @@ test('the slow reveal: after Triage is opened at three different hours, Fuzz say
   await page.locator('.card .ca-lead-btn[data-act="assign"]').click();
   await waitStep(c, 'booked');
   await c.api('PUT', '/onboarding', { done: true });
-  await page.addInitScript(() => { try { localStorage.setItem('fuzz.triage.hours', JSON.stringify(['9', '13', '16'])); localStorage.removeItem('fuzz.offer.day'); } catch (e) {} });
+  await c.api('PUT', '/onboarding', { reveal: { hours: [9, 13, 16] } });   /* Triage opened at three hours, in another browser even */
   await page.goto(`${c.base}/#/triage`); await page.reload();
   await page.getByText(/Triage time is on your calendar at .*every working day\. You never have to decide when/).first().waitFor();
-  assert.ok((await c.api('GET', '/onboarding')).tips.includes('offer_fixed'), 'said once, kept');
+  assert.ok((await c.api('GET', '/onboarding')).reveal.said.includes('offer_fixed'), 'said once, kept');
   assert.deepEqual(page.errors, []);
 });
 
@@ -421,11 +421,11 @@ test('time travel: with --debug-clock, +1 day lets the one-idea-a-day gate open 
   const page = await open(c, '#/triage');
   await page.locator('.debug-clock').waitFor();
   /* an offer was made today: the gate holds */
-  await page.evaluate(() => localStorage.setItem('fuzz.offer.day', Clock.now().toDateString()));
-  assert.equal(await page.evaluate(() => localStorage.getItem('fuzz.offer.day') === Clock.now().toDateString()), true);
+  await page.evaluate(() => Reveal._day(Clock.now().toDateString()));
+  assert.equal(await page.evaluate(() => Reveal._record().day === Clock.now().toDateString()), true);
   await page.locator('.debug-clock button', { hasText: '+1 day' }).click();
   await page.waitForFunction(() => /\+1d/.test(document.querySelector('.debug-clock output').textContent));
-  assert.equal(await page.evaluate(() => localStorage.getItem('fuzz.offer.day') === Clock.now().toDateString()), false, 'a new day, so one more idea may be offered');
+  assert.equal(await page.evaluate(() => Reveal._record().day === Clock.now().toDateString()), false, 'a new day, so one more idea may be offered');
   assert.equal((await (await fetch(c.base + '/health')).json()).debug_clock.offset_hours, 24);
   /* and the limit itself can be switched off, which survives a reload */
   assert.equal(await page.evaluate(() => Clock.noLimit()), false);

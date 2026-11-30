@@ -160,5 +160,41 @@ class Acks(CoreCase):
         self.assertTrue(os.path.exists(onboarding._path(self.core)))
 
 
+
+class RevealRecord(CoreCase):
+    """The slow reveal's own record (js/reveal.js): kept by the core, so it holds across browsers."""
+
+    def test_said_used_and_hours_are_added_to_and_the_day_replaced(self):
+        onboarding.update(self.core, {"reveal": {"said": ["offer_book"], "used": ["park"], "hours": [9], "day": "Mon Nov 30 2026"}})
+        v = onboarding.update(self.core, {"reveal": {"said": ["offer_book", "undo"], "hours": [9, 13], "day": "Tue Dec 01 2026"}})
+        self.assertEqual(v["reveal"], {"said": ["offer_book", "undo"], "used": ["park"], "day": "Tue Dec 01 2026", "hours": [9, 13]})
+
+    def test_only_a_dozen_hours_are_kept(self):
+        for h in range(20):
+            onboarding.update(self.core, {"reveal": {"hours": [h]}})
+        self.assertEqual(onboarding.load(self.core)["reveal"]["hours"], list(range(8, 20)))
+
+    def test_nonsense_is_refused(self):
+        for bad in ("x", {"said": "offer_book"}, {"said": ["Offer Book"]}, {"hours": [24]}, {"hours": [True]}, {"day": 5}):
+            with self.assertRaises(FuzzError, msg=bad):
+                onboarding.update(self.core, {"reveal": bad})
+
+    def test_seeing_the_tour_again_keeps_what_was_offered(self):
+        onboarding.update(self.core, {"done": True, "reveal": {"said": ["offer_book"], "used": ["later"]}})
+        v = onboarding.update(self.core, {"again": True})
+        self.assertEqual((v["reveal"]["said"], v["reveal"]["used"]), (["offer_book"], ["later"]))
+
+    def test_a_jump_starts_it_over_so_every_offer_plays_again(self):
+        onboarding.update(self.core, {"reveal": {"said": ["offer_book"]}})
+        self.assertEqual(debug_steps.jump(self.core, "intro")["reveal"]["said"], [])
+
+    def test_an_earlier_builds_tips_move_to_the_record_once(self):
+        json.dump({"step": "done", "done": True, "tips": ["cardtour", "offer_book", "used_park", "undo"]},
+                  open(onboarding._path(self.core), "w"))
+        st = onboarding.load(self.core)
+        self.assertEqual(st["tips"], ["cardtour"])
+        self.assertEqual((st["reveal"]["said"], st["reveal"]["used"]), (["offer_book", "undo"], ["park"]))
+
+
 if __name__ == "__main__":
     unittest.main()

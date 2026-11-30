@@ -30,9 +30,9 @@ extends [Later tips](onboarding.md#later-tips), which are one-line, one-time lin
 | Work alongside, Warm up and wind down, Put a clear end, See how long | Lines in the Focus time session and its wrap-up | Starting and ending a session (existing) |
 
 Two rules apply to everything above that Fuzz says or points at after the sitting: **one idea a day** (the offers and the later tips share one
-gate in this browser, `fuzz.offer.day`), and **graduation** (using the control yourself, unprompted, retires its offer for good, `used_*` in the
-tips). The four Focus time practices are lines in the session and have no pointer: there's no control to find. The look-back, series, check-in,
-good-hours and voice cards come from the core on their own schedules and don't pass through the browser's gate.
+gate, `reveal.day`), and **graduation** (using the control yourself, unprompted, retires its offer for good, `reveal.used`). Both are kept
+by the core in the onboarding state's `reveal` record, so they hold across browsers (`js/reveal.js`). The four Focus time practices are lines in the session and have no pointer: there's no control to find. The look-back, series, check-in,
+good-hours and voice cards come from the core on their own schedules and don't pass through this gate.
 
 **Trying it without waiting.** `fuzz serve --debug-clock` adds a small Time travel pill to the page (+1h, +1 day, +1 week, Reset). It
 moves the core's clock and the page's "today" together, then runs the core's clock once, so the next offer, the check-in or a parked task

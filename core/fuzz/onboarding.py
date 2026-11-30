@@ -30,22 +30,66 @@ def _path(core):
     return os.path.join(core.home, f"onboarding-u{core.user_id}.json")
 
 
+# The slow reveal's record (docs/slow-reveal.md, js/reveal.js): what Fuzz has offered or said once (said: offer_* and the
+# later tips), what you've used on your own so he never offers it (used: book, later, start, letgo, claude, park), the day
+# the last idea was offered (day, the page's own date string: one idea a day) and the hours of the day you've opened
+# Triage at (hours, for the fixed-time line). Kept here, not in the browser, so it holds across browsers.
+LATER_TIPS = ("dictate", "park", "undo", "checkin", "stale", "schedule", "handover", "keys", "draft")
+REVEAL_HOURS = 12
+
+
+def _blank_reveal():
+    return {"said": [], "used": [], "day": None, "hours": []}
+
+
+def _key(x):
+    return isinstance(x, str) and 0 < len(x) <= 40 and x.replace("_", "").isalnum() and x.islower()
+
+
+def _merge_reveal(rec, patch):
+    """{said?, used?, hours?: [keys]} are added to; {day?} replaces."""
+    if not isinstance(patch, dict):
+        raise FuzzError("reveal is {said, used, day, hours}", "reveal")
+    rec = dict(_blank_reveal(), **rec)
+    for k in ("said", "used"):
+        if k in patch:
+            if not isinstance(patch[k], list) or not all(_key(x) for x in patch[k]):
+                raise FuzzError(f"reveal.{k} is a list of short lowercase keys", "reveal")
+            rec[k] = sorted(set(rec[k]) | set(patch[k]))
+    if "hours" in patch:
+        hs = patch["hours"]
+        if not isinstance(hs, list) or not all(isinstance(h, int) and not isinstance(h, bool) and 0 <= h < 24 for h in hs):
+            raise FuzzError("reveal.hours is a list of hours of the day, 0 to 23", "reveal")
+        rec["hours"] = (rec["hours"] + [h for h in hs if h not in rec["hours"]])[-REVEAL_HOURS:]
+    if "day" in patch:
+        if patch["day"] is not None and not (isinstance(patch["day"], str) and 0 < len(patch["day"]) <= 40):
+            raise FuzzError("reveal.day is the day the last idea was offered", "reveal")
+        rec["day"] = patch["day"]
+    return rec
+
+
 def _blank():
     return {"acks": {}, "dumped": False, "done": False, "skipped": False, "started_at": None, "finished_at": None,
             "task_id": None, "name": None, "app": None, "hours_set": False, "first_read": None,
-            "tips": [], "setup": {}, "kickoff_task": None,
+            "tips": [], "reveal": _blank_reveal(), "setup": {}, "kickoff_task": None,
             "triage_task": None, "triage_via": None, "dump": None, "dump_tasks": 0, "task_ids": [], "answers": {}}
 
 
 def load(core):
     p = _path(core)
-    st = _blank()
+    st, raw = _blank(), {"reveal": None}
     if os.path.exists(p):
         try:
             with open(p) as f:
-                st.update(json.load(f))
+                raw = json.load(f)
+            st.update(raw)
         except ValueError:
             pass   # a damaged file starts over rather than locking you out
+    if "reveal" not in raw:   # an earlier build kept the reveal in tips: its keys move to their own record, once
+        said = [t for t in st["tips"] if t.startswith("offer_") or t in LATER_TIPS]
+        used = [t[len("used_"):] for t in st["tips"] if t.startswith("used_")]
+        st["reveal"] = dict(_blank_reveal(), said=sorted(said), used=sorted(used))
+        st["tips"] = [t for t in st["tips"] if t not in said and not t.startswith("used_")]
     if "step" in st:   # an earlier build kept a cursor: what it had passed becomes acks, once
         old = st.pop("step")
         old = LEGACY.get(old, old)
@@ -95,7 +139,7 @@ def view(core):
 
 
 def update(core, body):
-    """Saves what the page knows. {ack?, task_id?, task_ids?, name?, app?, tips?, done?, skipped?, again?}
+    """Saves what the page knows. {ack?, task_id?, task_ids?, name?, app?, tips?, reveal?, done?, skipped?, again?}
 
     ack is a step (or a list of them) the page has seen through: a step where Fuzz only talks, a skipped hours
     question, a capture on its way to the core, the first card decided. The step itself is never sent: it's worked out
@@ -104,8 +148,9 @@ def update(core, body):
     if "step" in body:
         raise FuzzError("The step is worked out from what you've done: send ack with the step you've seen through", "step")
     if body.get("again"):   # Settings > Show me around again: the intro and the tips, from the start
+        # the slow reveal's record stays: what Fuzz has already offered you isn't offered again
         keep = {k: st.get(k) for k in ("setup", "first_read", "name", "app", "hours_set", "kickoff_task", "triage_task",
-                                       "triage_at", "triage_via", "answers")}
+                                       "triage_at", "triage_via", "answers", "reveal")}
         booked = st["acks"].get("booked")
         st = _blank()
         st.update(keep)
@@ -131,6 +176,8 @@ def update(core, body):
     for k in ("name", "app"):
         if k in body:
             st[k] = body[k] if isinstance(body[k], str) and body[k].strip() else None
+    if "reveal" in body:
+        st["reveal"] = _merge_reveal(st["reveal"], body["reveal"])
     if "tips" in body:
         if not isinstance(body["tips"], list) or not all(isinstance(t, str) for t in body["tips"]):
             raise FuzzError("tips is a list of the tips already said", "tips")

@@ -37,7 +37,7 @@
     return Live.debugStep(step).then(function (r) {
       if (r.notes && r.notes.length) try { sessionStorage.setItem('fuzz.debug.notes', r.notes.join(' ')); } catch (e) {}
       /* this browser's own memory of the sitting starts over too, so every pointer and offer plays again */
-      ['fuzz.onboarding.v1', 'fuzz.offer.day', 'fuzz.triage.hours'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      ['fuzz.onboarding.v1'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
       location.hash = ''; location.reload();
     }).catch(function (e) { Say.tell('Jumping didn’t work: ' + e.message); pill.classList.remove('busy'); });
   }
