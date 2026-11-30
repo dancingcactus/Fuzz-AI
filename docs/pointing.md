@@ -32,20 +32,23 @@ promises has to exist first.
 
 | Step | Highlight | Title | Pointer says |
 | --- | --- | --- | --- |
-| 1 to 4 | Nothing. These are the terminal and Fuzz's own cards. | | |
-| 5 | **Assign** on the Triage-time card | **Hand it to me** | … and it's off your list. I'll do it, and if I have questions I'll ask. |
+| 1, 2 | Nothing. These are Fuzz talking and the form. | | |
+| 3 | **New** | **Ask me for something** | New is where anything starts. I'll take it from there. |
+| 3 | The **Capture** button: the starter is already in the box, so this is the first thing pointed at on New | **Hand it over** | Press this and I'll look into it. You'll see what I find in Triage. |
+| 4 | **Start** on the Guide with Triage picked (or the **Triage** row if another is picked) | **Start opens Triage** (or **Triage is first**) | Decisions wait there, so you don't have to hold them in your head. |
+| 4 | The hours card, one part at a time, in the Guide tour's bubble with Next and Skip (built 2026-11-30): the question, why, the first answer, the other answers | **The question**, **Why I'm asking**, **What I'd do**, **Your other answers** | Each card leads with the one thing to decide. Under it, why it matters. The first button is my best guess: press 1. The others are always there, and skipping is an answer too. |
+| 5 | The **first time** on the Triage time card | **Pick a time** | It goes on your calendar at the same time every day, so you never have to decide when. |
 | 5 | **Undo**, once it lands | **Changed your mind?** | Undo is up here. It puts it back, until it reaches your calendar. (Built with this wording: Undo is a menu, so "one tap" wasn't true, and it can't reach a sent event.) |
 | 6 | **New** (the floating button on a phone) | **Anything on your mind** | Type it and it's out of your head, and I'll keep track of it. |
-| 6 | The **Capture** (or **Sort it**) button, once there are words in the box. The starter task puts words there from the start, so this is the first thing pointed at (built 2026-11-30) | **Hand it over** | Press this and I'll look into it. You'll see what I find in Triage. |
-| 6, with an empty box | The **Dump mode** toggle | **Got a lot?** | Put it all in one box. I'll sort it, so you don't have to sort while you write. |
-| 7 | The **Fuzz** link, logo and name together (demo's wait page), then **Start** on the Guide with Triage picked (or the **Triage** row if another is picked) | **The Guide is home**, then **Start opens Triage** (or **Triage is first**) | Click Fuzz here to open it. Triage is the first thing on it. Then: Decisions wait there, so you don't have to hold them in your head. |
-| 8 | The first card, one part at a time, in the Guide tour's bubble with Next and Skip: the question, **What I did**, **I'll do this**, **Details** and last the action row (built 2026-11-30; replaces the one ring on the action row) | **The question**, **What I did**, **I'll do this**, **Details**, **Your decision** | Each card leads with the one thing to decide. This is what I found. My plan, in plain words. Where it came from, in case you want to check my work. The first button is what I'd do, and Not now is an answer too. |
+| 6 | The **Dump mode** toggle (the box starts empty), then **Sort it** once there are words | **Got a lot?**, then **Hand it over** | Put it all in one box. I'll sort it, so you don't have to sort while you write. |
+| 7 | The **Fuzz** link, logo and name together (demo's wait page), then **Start** on the Guide with Triage picked | **The Guide is home**, then **Start opens Triage** (or **Triage is first**) | Click Fuzz here to open it. Triage is the first thing on it. Then: Decisions wait there, so you don't have to hold them in your head. |
+| 8 | The first dump card, only what a task card adds (the hours card showed the rest): **What I did**, **I'll do this**, **Details**. The demo, with no hours card, walks all five parts | **What I did**, **I'll do this**, **Details** | This is what I found. My plan, in plain words. Where it came from, in case you want to check my work. |
 | 8 | **Tell Fuzz** (E) | **Tell me anything** | Who it's really for, or what's changed. I'll update the card. (Open: stays in step 8, or moves to the slow reveal.) |
 | 9 | Each part of the Guide, one at a time | **Start here tomorrow** | I've put the most important thing first, so you don't have to work out where to begin. |
 | 10 | The permission card's **Allow** | Nothing; the card is already the focus | |
 | 11 | Nothing | | |
 
-Built as written for steps 5, 6 and 7 part 2, except: step 7 part 2's ring is on the first dump card's action row at step 8 (there is no
+Built as written for steps 3 to 7, except: step 7 part 2's ring is on the first dump card's action row at step 8 (there is no
 card at step 7 to point at), step 8's Tell Fuzz pointer isn't built, the Triage label pointer is on the demo's wait page only, and the Guide
 parts (step 9) keep the tour's own bubble. See [what differs](onboarding.md#where-the-build-differs-from-the-docs).
 

@@ -137,7 +137,7 @@
     var startSeries = !!(info && info.params && info.params.series === 'start');
     if (startSeries) serPick = { start: true };
     /* The first New task screen teaches dictation; during the onboarding, Esc leads back to it */
-    var ob = Onboard.onCapture(), canDump = Live.on();
+    var ob = Onboard.onCapture(), canDump = Live.on() && !(ob && ob.noDump);
     if (ob && ob.dump) dumpOn = true;
     if (ob && ob.review) dumpItems = ob.review.map(function (x) { return Object.assign({}, x); });
     /* Same shape as Triage: the full Fuzz on a perch with his speech bubble, then one card.
@@ -351,6 +351,9 @@
       var text = ta.value.trim();
       if (dumpOn && canDump) { if (text) splitDump(text); return; }   /* Dump mode: Fuzz splits it, and nothing is made yet */
       if (!text && !attached.length) return;
+      /* the first sitting's step 3: the onboarding takes it (your ask for Triage time), so it isn't captured twice */
+      var took = text && !attached.length && Onboard.takeCapture(text);
+      if (took) { go.disabled = true; ta.value = ''; draft = ''; took.catch(function (e) { go.disabled = false; ta.value = text; Fuzz.say(e.message, { type: false }); }); return; }
       var picked = attached.slice(), docs = picked.map(function (f) { return f.name; }), into = serPick, extra = refs;
       if (into && into.start && !text) { Fuzz.say('Say what the series is about first: that note is where Fuzz starts.', { type: false }); ta.focus(); return; }
       var it = Store.capture(text, docs, picked, into, extra);

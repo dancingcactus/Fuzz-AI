@@ -22,7 +22,7 @@ def with_calendar(case):
 class Steps(CoreCase):
     def test_every_step_resumes_after_closing_the_page(self):
         # the order itself is checked as a table in test_sitting.py
-        for step in ("triage_time", "calendar", "booked", "dump", "review", "cards", "tour", "sources"):
+        for step in ("ask", "hours", "triage_time", "calendar", "booked", "dump", "review", "first_cards", "tour", "sources"):
             debug_steps.jump(self.core, step)
             self.assertEqual(onboarding.view(self.make_core())["step"], step)
 
@@ -31,7 +31,7 @@ class TriageTime(CoreCase):
     def setUp(self):
         super().setUp()
         onboarding.set_hours(self.core, {"hours": [9, 17.5], "weekends": False})
-        onboarding.update(self.core, {"app": "claude-code", "ack": ["intro", "how"]})   # at Triage time
+        onboarding.update(self.core, {"app": "claude-code", "ack": ["intro"]})   # at step 3; making the task moves it to Triage time
 
     def task(self):
         return tasks.get(self.core, triage_time.triage_task_id(self.core))
@@ -41,9 +41,10 @@ class TriageTime(CoreCase):
         again = triage_time.make(self.core)
         self.assertEqual(v["triage"]["task_id"], again["triage"]["task_id"])
         t = self.task()
-        self.assertEqual((t["title"], t["state"]), ("Schedule 30 minutes of Triage time", "triage"))
+        self.assertEqual((t["title"], t["state"]), (triage_time.STARTER, "triage"))
         self.assertTrue(triage_time.is_triage_time(self.core, t["id"]))
-        self.assertIn("calendar", t["question"])
+        self.assertEqual(t["question"], "Which time works for Triage?")
+        self.assertEqual(t["quick_answers"], ["2 pm", "11 am", "4:30 pm"], "the one Fuzz would pick first")
 
     def test_the_time_is_later_in_the_working_day_never_its_start(self):
         self.assertEqual(triage_time.default_time(self.core), "14:00")   # 9 to 17:30, 60% in, to the half hour
@@ -86,8 +87,8 @@ class TriageTime(CoreCase):
             h = parse_iso(meta["start"])
             self.assertLess(h.weekday(), 5)
             self.assertEqual((h.hour, h.minute), (14, 0))
-            self.assertEqual((parse_iso(meta["end"]) - h).total_seconds(), 30 * 60)
-            self.assertIn("#/triage?until=14:30", d["body"])
+            self.assertEqual((parse_iso(meta["end"]) - h).total_seconds(), 20 * 60)
+            self.assertIn("#/triage?until=14:20", d["body"])
 
     def test_undo_takes_all_of_it_back(self):
         with_calendar(self)
@@ -212,7 +213,7 @@ class Dump(CoreCase):
         parked = self.core.all("SELECT title, variant_tags FROM tasks WHERE state='parked'")
         self.assertEqual(sorted(p["title"] for p in parked), ["someday learn to bake bread", "the printer is out of toner"])
         v = onboarding.view(self.core)
-        self.assertEqual((v["step"], v["dump_tasks"], v["dump"]), ("cards", 2, None), "nothing to look into: the first card")
+        self.assertEqual((v["step"], v["dump_tasks"], v["dump"]), ("first_cards", 2, None), "nothing to look into: the first card")
 
     def test_unticked_items_are_left_out(self):
         items = dump.split("- Pay the parking fine\n- Water the plants")["items"]
@@ -287,7 +288,7 @@ class GetToKnowYou(CoreCase):
 
     def test_an_unanswered_know_card_never_holds_up_the_first_cards(self):
         # leaving the wait leaves the questions for later; only part 2 (what you can do with a task) moves to the first card
-        debug_steps.jump(self.core, "cards")
+        debug_steps.jump(self.core, "first_cards")
         self.assertEqual(onboarding.view(self.core)["know_card"], {"name": "actions"})
         onboarding.answer_setup(self.core, "actions", "yes")
         self.assertIsNone(onboarding.view(self.core)["know_card"])
@@ -297,8 +298,8 @@ class GetToKnowYou(CoreCase):
 class Routes(Server):
     def test_dump_and_triage_time_over_http(self):
         self.assertEqual(self.req("PUT", "/onboarding", {"step": "dump"})[0], 400, "the step is worked out, never sent")
-        status, v = self.req("PUT", "/onboarding", {"ack": ["intro", "how"], "app": "claude-code"})
-        self.assertEqual((status, v["step"]), (200, "question"))
+        status, v = self.req("PUT", "/onboarding", {"ack": ["intro"], "app": "claude-code"})
+        self.assertEqual((status, v["step"]), (200, "ask"))
         status, out = self.req("POST", "/dump/split", {"text": "Pay the parking fine\nsomeday paint the shed"})
         self.assertEqual((status, len(out["items"])), (200, 2))
         self.assertEqual(len(self.req("GET", "/onboarding")[1]["dump"]["items"]), 2)

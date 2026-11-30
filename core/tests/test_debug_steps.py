@@ -25,8 +25,8 @@ class Jump(CoreCase):
             self.assertEqual((v["step"], v["done"]), (step, False), step)
 
     def test_early_steps_have_no_hours_and_no_tasks(self):
-        v = debug_steps.jump(self.core, "question")
-        self.assertEqual((v["hours_set"], v["hours"]["hours"], self.n()), (False, None, 0))
+        v = debug_steps.jump(self.core, "hours")
+        self.assertEqual((v["hours_set"], v["hours"]["hours"], self.n()), (False, None, 1), "only the Triage time you asked for")
         v = debug_steps.jump(self.core, "intro")
         self.assertEqual((v["name"], v["app"]), (None, None))
 
@@ -51,7 +51,7 @@ class Jump(CoreCase):
 
     def test_wait_says_so_when_there_is_no_app_to_look_into_the_dump(self):
         v = debug_steps.jump(self.core, "wait")
-        self.assertEqual(v["step"], "cards", "the step that comes instead")
+        self.assertEqual(v["step"], "first_cards", "the step that comes instead")
         self.assertTrue(v["notes"])
 
     def test_sources_makes_fuzzs_own_task_once(self):
@@ -65,8 +65,8 @@ class Jump(CoreCase):
         m = debug_steps.steps(self.core)
         self.assertEqual([s["step"] for s in m["steps"]], list(onboarding.STEPS[:-1]))
         self.assertEqual([s["step"] for s in m["steps"] if s["current"]], ["intro"])
-        debug_steps.jump(self.core, "question")
-        self.assertEqual(debug_steps.steps(self.core)["at"], "question")
+        debug_steps.jump(self.core, "hours")
+        self.assertEqual(debug_steps.steps(self.core)["at"], "hours")
 
     def test_the_menu_says_which_steps_this_store_passes_over(self):
         skip = {s["step"]: s["skipped"] for s in debug_steps.steps(self.core)["steps"] if s["skipped"]}
@@ -81,15 +81,15 @@ class Jump(CoreCase):
         ids = v["task_ids"]
         self.assertTrue(ids)
         self.assertEqual({tasks.get(self.core, t)["state"] for t in ids}, {"queued"})
-        v = debug_steps.jump(self.core, "cards")
+        v = debug_steps.jump(self.core, "first_cards")
         self.assertEqual(v["task_ids"], ids, "the same tasks, not new ones")
         self.assertEqual({tasks.get(self.core, t)["state"] for t in ids}, {"triage"})
 
     def test_jumping_again_makes_nothing_twice_and_resets_the_sitting(self):
-        debug_steps.jump(self.core, "cards")
+        debug_steps.jump(self.core, "first_cards")
         onboarding.update(self.core, {"tips": ["cardtour"]})
         before = self.n()
-        v = debug_steps.jump(self.core, "cards")
+        v = debug_steps.jump(self.core, "first_cards")
         self.assertEqual(self.n(), before)
         self.assertEqual(v["tips"], [], "the pointers play again")
 

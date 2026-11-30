@@ -11,7 +11,7 @@ import unittest
 
 from helpers import CoreCase
 
-from fuzz import actions, config, debug_steps, dump, onboarding, sitting, tasks, triage_time
+from fuzz import actions, cards, config, debug_steps, dump, onboarding, sitting, tasks, triage_time
 from fuzz.db import FuzzError
 
 
@@ -37,17 +37,17 @@ class Order(CoreCase):
 
     def test_with_an_app_and_no_calendar_tool_every_step_is_passed(self):
         engine(self)
-        self.assertEqual(self.walk(), ["intro", "form", "how", "question", "triage_time", "calendar", "booked", "dump",
-                                       "review", "wait", "cards", "tour", "sources"])
+        self.assertEqual(self.walk(), ["intro", "form", "ask", "hours", "triage_time", "calendar", "booked", "dump",
+                                       "review", "wait", "first_cards", "tour", "sources"])
 
     def test_with_a_calendar_tool_the_calendar_question_is_skipped(self):
         engine(self, calendar=True)
-        self.assertEqual(self.walk(), ["intro", "form", "how", "question", "triage_time", "booked", "dump", "review",
-                                       "wait", "cards", "tour", "sources"])
+        self.assertEqual(self.walk(), ["intro", "form", "ask", "hours", "triage_time", "booked", "dump", "review",
+                                       "wait", "first_cards", "tour", "sources"])
 
     def test_with_nothing_to_look_into_the_dump_lands_at_once_and_there_is_no_wait(self):
-        self.assertEqual(self.walk(), ["intro", "form", "how", "question", "triage_time", "calendar", "booked", "dump",
-                                       "review", "cards", "tour", "sources"])
+        self.assertEqual(self.walk(), ["intro", "form", "ask", "hours", "triage_time", "calendar", "booked", "dump",
+                                       "review", "first_cards", "tour", "sources"])
 
     def test_every_step_but_the_last_can_be_completed_by_a_jump(self):
         self.assertEqual(set(debug_steps.COMPLETE), {s.name for s in sitting.STEPS[:-1]})
@@ -61,6 +61,17 @@ class Order(CoreCase):
         self.assertTrue(v["at"]["blocks_capture"])
         v = debug_steps.jump(self.core, "review")
         self.assertEqual((v["at"]["route"], v["at"]["blocks_capture"]), ("#/capture", False))
+
+
+    def test_the_docs_list_the_steps_in_the_same_order(self):
+        """docs/onboarding-flow.md and docs/onboarding.md each have a step table with an id column: it must be STEPS, in
+        order, so a reorder or a rename can't pass with the docs left behind."""
+        import re
+        root = os.path.join(os.path.dirname(__file__), "..", "..", "docs")
+        for doc in ("onboarding-flow.md", "onboarding.md"):
+            text = open(os.path.join(root, doc), encoding="utf-8").read()
+            ids = re.findall(r"^\| \d+a? \| `([a-z_]+)` \|", text, re.M)
+            self.assertEqual(ids, list(sitting.NAMES), f"{doc}: its step table's ids aren't core/fuzz/sitting.py's STEPS")
 
 
 class Rewinds(CoreCase):
@@ -113,15 +124,75 @@ class Rewinds(CoreCase):
         self.assertEqual((v["step"], v["task_ids"]), ("wait", [tid]))
 
     def test_deciding_the_last_card_in_triage_moves_on_without_waiting_for_the_page(self):
-        debug_steps.jump(self.core, "cards")
+        debug_steps.jump(self.core, "first_cards")
         for t in onboarding.load(self.core)["task_ids"]:
             actions.task_action(self.core, t, "park")
         self.assertEqual(onboarding.step(self.core), "tour")
 
     def test_a_skipped_hours_question_is_an_answer(self):
-        debug_steps.jump(self.core, "question")
-        onboarding.update(self.core, {"ack": "question"})
+        debug_steps.jump(self.core, "hours")
+        onboarding.update(self.core, {"ack": "hours"})
         self.assertEqual(onboarding.step(self.core), "triage_time")
+
+
+
+class AskForTriageTime(CoreCase):
+    """Step 3 and 5: you ask, Fuzz comes back with times to choose from."""
+
+    def setUp(self):
+        super().setUp()
+        engine(self)
+        debug_steps.jump(self.core, "ask")
+
+    def tid(self):
+        return triage_time.triage_task_id(self.core)
+
+    def test_the_starter_as_it_was_is_your_ask_and_the_task_is_yours(self):
+        actions.ask_triage_time(self.core, "find 20 minutes for my daily triage.")
+        t = tasks.get(self.core, self.tid())
+        self.assertEqual(t["title"], "find 20 minutes for my daily triage.")
+        self.assertIn("You asked me for 20 minutes", t["summary"])
+        self.assertEqual(onboarding.step(self.core), "hours")
+
+    def test_other_words_are_your_own_task_and_fuzz_makes_triage_time_himself(self):
+        actions.ask_triage_time(self.core, "Reply to Dana about the venue")
+        titles = {t["title"] for t in self.core.all("SELECT title FROM tasks")}
+        self.assertIn("Reply to Dana about the venue", titles)
+        self.assertEqual(tasks.get(self.core, self.tid())["title"], triage_time.STARTER)
+        self.assertNotIn("You asked", tasks.get(self.core, self.tid())["summary"])
+        self.assertEqual(onboarding.step(self.core), "hours", "the sitting goes on either way")
+
+    def test_the_times_follow_your_hours_while_the_card_waits(self):
+        actions.ask_triage_time(self.core, triage_time.STARTER)
+        self.assertEqual(tasks.get(self.core, self.tid())["quick_answers"], ["3 pm", "11 am", "4 pm"], "no hours yet")
+        onboarding.set_hours(self.core, {"hours": [8, 18.5], "weekends": False})
+        triage_time.retime(self.core)
+        self.assertEqual(tasks.get(self.core, self.tid())["quick_answers"], ["2:30 pm", "10 am", "5:30 pm"])
+
+    def test_choosing_a_time_books_that_one(self):
+        actions.ask_triage_time(self.core, triage_time.STARTER)
+        debug_steps.COMPLETE["hours"](self.core)
+        card = next(c for c in cards.open_cards(self.core, self.tid()) if c["kind"] == "task")
+        actions.answer_card(self.core, card["id"], "quick", {"text": "11 am"})
+        self.assertEqual(onboarding.step(self.core), "calendar")
+        triage_time.finish_triage_time(self.core, "file")
+        self.assertEqual(triage_time.view(self.core)["at"], "11:00")
+        self.assertEqual(onboarding.step(self.core), "booked")
+        triage_time.retime(self.core)
+        self.assertEqual(triage_time.view(self.core)["at"], "11:00", "a booked time is never moved")
+
+    def test_a_time_that_isnt_on_the_card_is_refused(self):
+        actions.ask_triage_time(self.core, triage_time.STARTER)
+        card = next(c for c in cards.open_cards(self.core, self.tid()) if c["kind"] == "task")
+        with self.assertRaises(FuzzError):
+            actions.answer_card(self.core, card["id"], "quick", {"text": "midnight"})
+
+    def test_handing_it_over_before_the_hours_card_never_strands_the_sitting(self):
+        actions.ask_triage_time(self.core, triage_time.STARTER)
+        actions.task_action(self.core, self.tid(), "assign")
+        self.assertEqual(onboarding.step(self.core), "hours", "the hours card is still first")
+        onboarding.update(self.core, {"ack": "hours"})
+        self.assertEqual(onboarding.step(self.core), "calendar")
 
 
 class Acks(CoreCase):
@@ -130,11 +201,11 @@ class Acks(CoreCase):
             onboarding.update(self.core, {"step": "tour"})
 
     def test_only_what_the_page_sees_can_be_acked(self):
-        for bad in ("triage_time", "review", "done", "nope"):
+        for bad in ("triage_time", "review", "done", "nope", "how", "question"):
             with self.assertRaises(FuzzError):
                 onboarding.update(self.core, {"ack": bad})
-        v = onboarding.update(self.core, {"ack": ["intro", "how"]})
-        self.assertEqual(v["acks"], {"intro": True, "how": True})
+        v = onboarding.update(self.core, {"ack": ["intro", "tour"]})
+        self.assertEqual(v["acks"], {"intro": True, "tour": True})
 
     def test_show_me_around_again_keeps_triage_time_booked(self):
         engine(self)
@@ -142,8 +213,12 @@ class Acks(CoreCase):
         onboarding.update(self.core, {"done": True})
         v = onboarding.update(self.core, {"again": True})
         self.assertEqual(v["step"], "intro")
-        onboarding.update(self.core, {"ack": ["intro", "how"]})
+        onboarding.update(self.core, {"ack": ["intro"]})
         self.assertEqual(onboarding.step(self.core), "dump", "app and hours are kept, and Triage time isn't booked twice")
+
+    def test_acks_saved_under_a_steps_old_name_carry_over(self):
+        json.dump({"acks": {"intro": True, "how": True, "question": True, "cards": True}}, open(onboarding._path(self.core), "w"))
+        self.assertEqual(onboarding.load(self.core)["acks"], {"intro": True, "hours": True, "first_cards": True})
 
     def test_a_file_an_earlier_build_saved_carries_on_from_its_cursor(self):
         engine(self)

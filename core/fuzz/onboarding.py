@@ -19,7 +19,7 @@ from . import cards, events, outputs, setup, sitting, tasks
 from .db import FuzzError
 
 STEPS = sitting.NAMES   # the first sitting, in order: core/fuzz/sitting.py
-LEGACY = {"capture": "dump", "card": "cards", "checkin": "tour"}   # steps an earlier build saved: carry on from the nearest
+LEGACY = sitting.RENAMED   # steps an earlier build saved: carry on from the nearest
 SETUP_CARDS = ("lookup", "folder", "blocker", "style", "theme")
 KNOW_CARDS = ("blocker", "style", "theme")    # step 7, part 1: a few cards that help Fuzz get to know you, in this order
 LATER_AGAIN_DAYS = 1        # a card you said Not now to can come back once, a day later at the soonest
@@ -105,6 +105,8 @@ def load(core):
         st["reveal"] = dict(_blank_reveal(), said=sorted(said), used=sorted(used))
         st["tips"] = [t for t in st["tips"] if t not in said and not t.startswith("used_")]
     st["reveal"] = dict(_blank_reveal(), **(st["reveal"] or {}))
+    if any(k in LEGACY for k in st["acks"]):   # acks an earlier build saved under a step's old name
+        st["acks"] = {LEGACY.get(k, k): v for k, v in st["acks"].items() if LEGACY.get(k, k) in sitting.ACKABLE}
     if "step" in st:   # an earlier build kept a cursor: what it had passed becomes acks, once
         old = st.pop("step")
         old = LEGACY.get(old, old)
@@ -324,9 +326,9 @@ def know_card(core, st=None, at=None):
     card. {name} or None."""
     st = st or load(core)
     at = at or step(core, st)
-    if st["done"] or at not in ("wait", "cards"):
+    if st["done"] or at not in ("wait", "first_cards"):
         return None
-    if at == "cards":   # the dump was back before the wait began: only part 2 moves here, on the first card
+    if at == "first_cards":   # the dump was back before the wait began: only part 2 moves here, on the first card
         return None if (st["setup"].get("actions") or {}).get("status") else {"name": "actions"}
     for name in KNOW_CARDS:
         if not (st["setup"].get(name) or {}).get("status"):

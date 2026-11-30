@@ -31,10 +31,10 @@ def _form(core):
 
 def _hours(core):
     onboarding.set_hours(core, {"hours": [9, 17.5], "weekends": False})
+    triage_time.retime(core)
 
 
 def _hand_over(core):
-    triage_time.make(core)
     triage_time.start_triage_time(core, triage_time.triage_task_id(core))
 
 
@@ -57,20 +57,19 @@ def _gather(core):
 COMPLETE = {
     "intro": _ack("intro"),
     "form": _form,
-    "how": _ack("how"),
-    "question": _hours,
+    "ask": lambda core: actions.ask_triage_time(core, triage_time.STARTER),
+    "hours": _hours,
     "triage_time": _hand_over,
     "calendar": lambda core: triage_time.finish_triage_time(core, "file"),   # a throwaway store has no calendar tool
     "booked": _ack("booked"),
     "dump": lambda core: dump.start(core, SAMPLE),
     "review": _commit,
     "wait": _gather,
-    "cards": _ack("cards"),
+    "first_cards": _ack("first_cards"),
     "tour": _ack("tour"),
 }
 # What a step shows that it makes on arrival (the page asks for these too; both are made once)
 ENTER = {
-    "triage_time": triage_time.make,
     "sources": onboarding.kickoff,
 }
 
@@ -86,8 +85,9 @@ def _skipped_here(core):
     """The steps a jump can't reach in this store, and why: they're passed over by the sitting itself."""
     out = {}
     tid = triage_time.triage_task_id(core)
-    if tid and (tasks.get(core, tid) or {}).get("state") == "done":
-        out["triage_time"] = out["calendar"] = "Triage time is already booked here, and it's made once"
+    state = (tasks.get(core, tid) or {}).get("state") if tid else None
+    if state == "done":
+        out["triage_time"] = out["calendar"] = "Triage time is already booked here (jump to 3 to ask again)"
     elif triage_time._can_hold(core):
         out["calendar"] = "There's a calendar tool, so Fuzz books Triage time without asking"
     if not config.gathers(core.config):
@@ -110,7 +110,15 @@ def jump(core, step):
     target, notes = sitting.index(step), []
     old = onboarding.load(core)
     st = onboarding._blank()
-    keep = ["triage_task", "triage_at", "triage_via", "kickoff_task"]
+    keep = ["kickoff_task"]
+    if target > sitting.index("ask"):
+        keep += ["triage_task", "triage_at", "triage_via", "triage_options", "triage_asked"]
+    else:   # asking again: the earlier Triage time task is let go if it's still waiting (never deleted), and forgotten
+        tid = old.get("triage_task")
+        t = tasks.get(core, tid) if tid else None
+        if t and t["state"] in ("triage", "queued"):
+            tasks.let_go(core, tid)
+            notes.append("Let go of the earlier Triage time task, so it can be asked for again")
     if target > sitting.index("review"):
         keep += ["task_ids", "dump_tasks", "dumped"]   # before then, the dump is forgotten (its tasks stay)
     for k in keep:

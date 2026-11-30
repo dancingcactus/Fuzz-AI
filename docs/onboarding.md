@@ -74,7 +74,7 @@ Each is said once, when it first becomes relevant, by Fuzz, in a line or two:
 | Colour theme | Step 7, in the wait (a card with a live preview); if skipped it comes back once, as a setup card | One tap |
 | What usually gets in your way | Step 7, in the wait | One tap: starting, remembering, too many things at once, being interrupted |
 | How you like Fuzz to write | Step 7, in the wait | One tap: short or fuller, plain or warm |
-| Triage time | Step 5 | Hand over Fuzz's own task: a calendar tool, or a calendar file (5a) |
+| Triage time | Steps 3 to 5 | Ask for it from New, then pick one of Fuzz's times: a calendar tool, or a calendar file (5a) |
 | Send tools | When the first draft is approved | Never pre-ticked |
 | Other emails, Slack ID | When a connector shows an address Fuzz doesn't know | Never asked up front |
 | Calm mode, high contrast, appearance, code font | Not asked | Stay in Settings |
@@ -176,33 +176,36 @@ time, Dump mode, the get-to-know-you cards, the Guide tour, the sources task, se
 
 ## As built
 
-The first sitting, in order. Steps 1 to 4 set up Safe, 5 is Decide, 6 to 8 are Get it out, and 9 to 11 are Let Fuzz carry it
+The first sitting, in order. Steps 1 and 2 set up Safe, 3 to 5 are Decide, 6 to 8 are Get it out, and 9 to 11 are Let Fuzz carry it
 ([the arc](onboarding-flow.md#the-arc)). The order is one list, `STEPS` in `core/fuzz/sitting.py`, and the step isn't stored: the core
 works it out from what has happened (the first step still pending) and from the acks the page sends for the steps where Fuzz only talks
 (`PUT /onboarding {ack}`; sending `step` is refused). So closing the page anywhere resumes at that step, and Undo rewinds it. See
 [the architecture review](onboarding-architecture.md#status). A file an earlier build saved with a cursor is turned into acks once
 (`capture` is `dump`, `card` is `cards`, `checkin` is `tour`).
 
-| # | Step name | Where | What happens |
+| # | id | Where | What happens |
 | --- | --- | --- | --- |
-| 1 | `intro`, `form` | `#/welcome` | Fuzz says who he is; the form asks name and app, and installs or repairs Fuzz in it |
-| 2 | `intro` | `#/welcome` | The promise: "Nothing goes out without your yes. What you do in Fuzz, you can undo." |
-| 3 | `how` | `#/welcome` | The three tips, one line each, with no fold: one queue, ask me to change things or hand a task back, missing a session loses nothing |
-| 4 | `question` | Triage | Working hours, as the first card. Answering or skipping goes on |
-| 5 | `triage_time` | Triage | Fuzz's own task, "Schedule 30 minutes of Triage time" (labelled "A task for Fuzz"). The Assign button is ringed: "Hand it to me". Later and Book time aren't shown. Handing it over is the yes. Any other way of deciding the card (Done, Park…) is a no, and the sitting goes on without it |
+| 1 | `intro` | `#/welcome` | Fuzz says who he is, and the promise: "Nothing goes out without your yes. What you do in Fuzz, you can undo." |
+| 2 | `form` | `#/welcome` | Name and app; installs or repairs Fuzz in the app |
+| 3 | `ask` | `#/welcome`, then New | "Let's start with a simple task." New is ringed ("Ask me for something"); it opens with "Find 20 minutes for my daily triage" in the box, Hand it over ringed, and no Dump mode. Handing it over (`POST /onboarding/triage-time {text}`) makes the Triage time task, yours, titled as you wrote it. Anything else you write is an ordinary task, and Fuzz makes the Triage time task himself |
+| 4 | `hours` | the Guide, then Triage | The way to Triage is the Guide: Start ringed with Triage picked ("Start opens Triage"; else the Triage row first, "Triage is first"). The hours card ("When do you work?") comes before the Triage time card waiting there, and Fuzz walks its parts once (`hourstour`): **The question**, **Why I'm asking**, **What I'd do** (the first answer, one key) and **Your other answers** (skipping is one). Answering or skipping goes on, and re-times the Triage time card |
+| 5 | `triage_time` | Triage | Your ask, back with three times that fit your hours as the card's answers, the one Fuzz would pick first ("I found a few times"). The first time is ringed: "Pick a time". Later and Book time aren't shown. Choosing a time, or handing it over (his pick), is the yes. Any other way of deciding the card (Done, Park…) is a no, and the sitting goes on without it |
 | 5a | `calendar` | `#/welcome` | Only with no calendar tool: "Can I use your calendar?" Yes runs the app's discovery and allows one create-event tool; a calendar file is the other button |
-| 5 | `booked` | `#/welcome` | "Done." Undo is ringed: "Changed your mind? Undo is up here. It puts it back, until it reaches your calendar." Undo takes back the task, the slots and the calendar drafts in one command, and is refused once the sender has added the event |
-| 6 | `dump`, `review` | `#/welcome`, `#/capture` | New is ringed ("Anything on your mind"), then Dump mode's toggle ("Got a lot?"). Fuzz's split waits for the user's check; the split is kept if the page is closed |
-| 7 | `wait` | the Guide, then Triage (demo: `#/welcome`, then the Guide) | Triage is on the Guide, so the way there is shown: the Fuzz link (logo and name) is ringed on the demo's wait page ("The Guide is home"), then on the Guide Start is ringed with Triage picked ("Start opens Triage"; if another row is picked, the Triage row first: "Triage is first"). There is no button that skips the Guide. Then, while Fuzz works on the dump: what gets in your way, how you like Fuzz to write, a colour theme, then one card on what you can do with a task. Each is skippable (Esc) |
-| 8 | `cards` | Triage | The first dump card is one where handing it over is natural. The first time the card is shown, Fuzz walks its parts in one bubble with Next and Skip: **The question**, **What I did**, **I'll do this**, **Details** and last **Your decision** (the action row), so the walk ends on what to do next. A part the card doesn't have is skipped. No count; Skip ends only this walk; seen once (`cardtour`). Deciding the card goes on |
-| 9 | `tour` | `#/guide` | A bubble beside each part of the Guide, with no count. Three parts (Something else, New task, the menu): Triage was taught on the way in at step 7 |
+| 5 | `booked` | `#/welcome` | "Done." 20 minutes, every working day. Undo is ringed: "Changed your mind? Undo is up here. It puts it back, until it reaches your calendar." Undo takes back the task, the slots and the calendar drafts in one command, and is refused once the sender has added the event |
+| 6 | `dump` | `#/welcome`, then New | New is ringed ("Anything on your mind"), then Dump mode's toggle ("Got a lot?"). The box starts empty |
+| 6 | `review` | `#/capture` | Fuzz's split waits for the user's check; the split is kept if the page is closed |
+| 7 | `wait` | the Guide, then Triage (demo: `#/welcome`, then the Guide) | The way to Triage is the Guide again (the demo rings the Fuzz link first: "The Guide is home"). There is no button that skips the Guide. Then, while Fuzz works on the dump: what gets in your way, how you like Fuzz to write, a colour theme, then one card on what you can do with a task. Each is skippable (Esc). With no app to look into the dump, this step doesn't happen |
+| 8 | `first_cards` | Triage | The first dump card is one where handing it over is natural. Fuzz walks only what a task card adds, once (`cardtour`): **What I did**, **I'll do this**, **Details**. The demo, with no hours card, walks all five parts. Deciding the card goes on |
+| 9 | `tour` | `#/guide` | A bubble beside each part of the Guide, with no count. Three parts (Something else, New task, the menu): Triage was taught on the way in at step 4 |
 | 10 | `sources` | Triage | Fuzz's "Let me find your asks" is first. Handing it over starts him asking the app what it can reach (Triage says so while he does), then one permission card per source comes to Triage. The step ends when the task is done, handed back or put off, never while he's still asking (a run stuck for five minutes doesn't trap it) |
 | 11 | `done` | `#/guide` | "That's the first sitting. Next time, start from the Guide." No setup debt |
 
-- **Steps 5 and 5a (`core/fuzz/triage_time.py`).** The task is made once (`POST /onboarding/triage-time`, tagged `triage_time`, kept off
-  the executor). Its time comes from working hours: 60% of the way through the day, to the half hour, never at the start, then kept fixed
-  (8:00 to 18:30 gives 2:30 pm). With no fixed hours it's 3 pm on weekdays. Assign (`answer_card`, or `task_action assign`) is one
-  command: with a calendar tool the next two weeks of Triage slots become approved `calendar_hold` drafts (the rhythm's slots, so the
+- **Steps 3, 5 and 5a (`core/fuzz/triage_time.py`, `actions.ask_triage_time`).** The task is made once (`POST /onboarding/triage-time {text}`
+  at step 3, tagged `triage_time`, kept off the executor), 20 minutes. Its times (`options`, the card's quick answers) come from working
+  hours: first the one Fuzz would pick, 60% of the way through the day, to the half hour, never at the start (8:00 to 18:30 gives 2:30 pm),
+  or 3 pm on weekdays with no fixed hours; then one about two hours in, and one half an hour before the last start. `PUT /hours` re-times
+  them while the card waits (`retime`); a booked time is never moved. Choosing one (`answer_card quick`) or Assign (his pick, or
+  `task_action assign`) is one command: with a calendar tool the next two weeks of Triage slots become approved `calendar_hold` drafts (the rhythm's slots, so the
   weekly top-up keeps going) and the task is done. Without one the task waits, queued, so the `calendar` step is pending, and the page asks. `POST
   /onboarding/triage-time {mode: calendar | file}` answers it. A calendar file is one event that repeats on weekdays
   (`Ics.forSlots`), opening `#/triage?until=HH:MM`.
@@ -211,7 +214,7 @@ works it out from what has happened (the first step still pending) and from the 
   command, so Undo takes the whole dump back: tasks are captured like any other (so they go to Fuzz first when gathering is on); notes
   and later items are parked, tagged `note` or `later`; done items are left out. A note is never asked about in the parked review.
   Items can be retitled, regrouped or unticked. `DELETE /dump` drops a split. The commit offers Undo ("Sorted your dump"); if the dump is
-  undone during the wait, the sitting goes back to the page for your own words.
+  undone during the wait, the sitting goes back to the page for your own words. At step 3 the checkbox isn't there.
 - **Step 7 (`know_card`).** Part 1 is two one-tap cards, in order: `blocker` (starting, remembering, too many things, interrupted) and
   `style` (short or fuller, plain or warm), then the colour theme. Part 2 is one card with no answer. A skipped card ("Not now") isn't
   asked again here and comes back once, as a setup card after the sitting. If the dump is back before the wait began, part 1 is skipped and
@@ -221,10 +224,10 @@ works it out from what has happened (the first step still pending) and from the 
   `.card .ca-lead-btn[data-act="assign"]`, Undo `#undobtn`, New `.nav-cta`/`#fab`, Dump `#cap-dump`, the action row `.card .card-actions`).
   The bubble is Fuzz's face (dropped over his own card), title and a line, with its tail at the target. A missing target is no ring. The
   ring clears when the target is used or the card changes. Nothing animates in Calm mode or under reduced motion.
-- **Later and Book time (`CardActions.hiding`).** Not shown from step 5 to 10. After the sitting, the first time a card suits one, Fuzz
+- **Later and Book time (`CardActions.hiding`).** Not shown from step 4 to 10. After the sitting, the first time a card suits one, Fuzz
   points at it (a big card suits Book time, one waiting on someone suits Later), at most one idea a day, each offered once. This is the
   [slow reveal](slow-reveal.md)'s mechanism for these two.
-- **Demo (no core).** The sitting is shorter: intro, tips, one typed task, the wait page, its card, the Guide tour. No Triage time, no Dump
+- **Demo (no core).** The sitting is shorter (`DEMO` in `js/onboarding.js`): intro, one typed task, the wait page, its card, the Guide tour. No Triage time, no Dump
   mode, no sources.
 - **The intro is calm**: Calm mode is on from the form to the end of the sitting, whatever the setting.
 - **Where it lives.** `#/welcome` (`js/onboarding.js`) for the steps that are Fuzz talking, and the app's own screens for the steps that
@@ -233,8 +236,8 @@ works it out from what has happened (the first step still pending) and from the 
   through `POST /engine/clients/{client}/install|repair`, then the page waits for the server's `boot` id in `GET /health` to change (or a
   few quiet seconds where nothing restarts), checks the client and picks it with `PUT /engine`. A client that isn't there gets a link to
   get it, "I've installed it" to look again, and Try the demo.
-- **Working hours** are Fuzz's first card in Triage ("When do you work?"): your usual hours on weekdays, every day, no fixed hours, or
-  Different hours for a picker. Esc keeps the usual hours for now. N stays off until Triage time is booked.
+- **Working hours** are the first card in Triage ("When do you work?"): your usual hours on weekdays, every day, no fixed hours, or
+  Different hours for a picker. Esc keeps the usual hours for now. N stays off from the hours card until Triage time is booked.
 - **Fuzz is there in full** on each onboarding page: the jointed body, greeting once and then resting. Calm and reduced motion keep just
   the resting pose.
 - **The tour** (step `tour`) runs on the Guide: a bubble beside each part in turn, the part ringed, Next (Enter) and Skip the tour. Leaving
@@ -328,8 +331,8 @@ Nothing here was changed silently. Each is a decision, or a limit.
     say what ends it. While Fuzz is asking the app, Triage says so rather than showing nothing.
 16. **Tone was audited:** every line added to `js/` and `core/fuzz/` was checked against the tone guide's word list and its one-"!" rule (none found), and read for first person, shortness and no counts.
     The dump-mode wording the guide forbids was replaced (see 12).
-16b. **Step 5 has a way out the docs don't mention:** deciding Triage time's card any way but Assign (Done, Park, Work in Claude) goes on to
-    step 6 with an "Okay." Triage time isn't booked, and nothing asks again.
+16b. **Step 5 has a way out the docs don't mention:** deciding the Triage time card any way but choosing a time or handing it over (Done,
+    Park, Work in Claude) goes on to step 6 with an "Okay." Triage time isn't booked, and nothing asks again.
 17. **Undo's reach.** Undo takes back the task, the slots and the calendar drafts in one command, so for a calendar file it always works.
     Once the sender has added the event to the calendar, Undo is refused ("Fuzz has already worked on this since"), which is why the
     pointer says "until it reaches your calendar". A core test covers it (`test_undo_cant_take_back_what_has_reached_the_calendar`).
@@ -345,23 +348,18 @@ Nothing here was changed silently. Each is a decision, or a limit.
     to end, except that a task typed in the demo doesn't survive a reload (the demo's data never does).
 21. **A fix outside the sitting:** `voice_evals.voice_compare` called `draft_evals._engine`, which an earlier refactor removed, so
     `test_voice_compare` failed. It now calls `evals.engine`. The core suite is clean (1079 tests).
-22. **A starter task already in the box (step 6), added on feedback 2026-11-30:** the blank New page is hard to start before the user knows what
-    Fuzz can do. During the first sitting the box opens with "Help me find a time for a regular check-in" in it (Dump mode stays on, so it goes
-    through the same split and check), and Fuzz says "Let's start with a simple task. Change it if you like." It is put there once per page load:
-    clearing it or editing it is the user's, and it isn't put back. It is gone after the sitting. A suggestion, never a requirement, and the user's own
-    words are still the path in the flow. (It first read "Help me work out what to hand to Fuzz first", as a button that filled the box; changed
-    the same day.)
-23. **Triage is reached from the Guide (step 7, on feedback 2026-11-30):** the wait page used to have an Open Triage button, and the live sitting
-    went straight to Triage after the dump, so a new user never saw that Triage lives on the Guide. Now the live sitting goes to the Guide after
-    the dump (the demo's wait page rings the Fuzz link, logo and name), the Guide's Triage row is the one picked, and Start is ringed. The hints that said what Triage is
-    moved from the tour onto this path, so the tour lost its Triage stop (four parts became three). Steps 4, 5, 8 and 10 still open Triage
-    directly: those are Fuzz's own cards, with nothing to choose. The header label never says Triage during the sitting (an earlier attempt that made
-    it a link was undone).
-24. **The first card is walked part by part (step 8, on feedback 2026-11-30):** this replaces the single ring on the action row ("One choice per card").
-    It reuses the Guide tour's bubble (Next, Skip, no count) with five stops: the question, what Fuzz did, "I'll do this", Details, and last the decision (the walk ends on what to do next; the card itself has the buttons above the details).
-    A card without a finding or a plan (an ordinary task has no finding until Fuzz has looked at it) skips that stop, so the walk can be shorter. Its
-    Skip ends the walk, not the sitting, and it is seen once. It starts when the card is in front of the user, after Fuzz's own "every card is one
-    choice" card (with a core). The bubble is not modal, but it can sit over part of the card: Next or Skip clears it.
+22. **The starter is the ask for Triage time (step 3, revised 2026-11-30):** it first went in the dump step's box as "Help me find a time
+    for a regular check-in"; testing moved it to its own step, as "Find 20 minutes for my daily triage", and the user's ask replaced Fuzz's
+    own Triage time task. Fuzz answers it at once from working hours, with no executor run, so step 3 can't stall. Other words in the box
+    are captured as an ordinary task, and Fuzz makes the Triage time task himself.
+23. **Triage is reached from the Guide (steps 4 and 7, on feedback 2026-11-30):** the wait page used to have an Open Triage button, and the
+    live sitting went straight to Triage. Now the Guide is always the way there: Triage picked, Start ringed. Step 4 is the first time.
+24. **A card's parts are walked on the hours card (step 4, revised 2026-11-30):** the walk first ran on the first dump card, which replaced
+    the single ring on the action row ("One choice per card"). Testing moved the shared parts (the question, why, Fuzz's best guess, the
+    other answers) to the hours card, the first card the user sees. The first dump card walks only what a task card adds. The demo has no
+    hours card, so its first card still walks all five parts.
+24b. **The three guilt-free tips are no longer a step (2026-11-30):** what they said is in the pointers, at the moment each applies.
+24c. **Triage time is 20 minutes, with a few times to choose (2026-11-30):** it was one time, 30 minutes, on Fuzz's own task.
 25. **Debugging tools, not in the docs:** `fuzz serve --debug-clock` (`core/fuzz/debug_clock.py`, `js/debug-clock.js`) adds a small pill to the page. It
     moves the clock forward to try the slow reveal (docs/slow-reveal.md), and its **Onboarding step** menu jumps to any step of the first
     sitting so each can be iterated on (`core/fuzz/debug_steps.py`, `POST /debug/onboarding {step}`; the menu's list is

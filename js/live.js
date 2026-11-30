@@ -936,6 +936,7 @@
     /* Step 5: Fuzz's own task, Triage time (made once). 5a: with no calendar tool, the time goes on the calendar or into a file */
     triageTime: function () { return api('POST', '/onboarding/triage-time', {}); },
     triageTimeAs: function (mode) { return api('POST', '/onboarding/triage-time', { mode: mode }); },
+    triageTimeAsk: function (text) { return api('POST', '/onboarding/triage-time', { text: text }); },
     /* Step 7: what gets in your way, and how you like Fuzz to write */
     know: function (name, answer) { return api('POST', '/onboarding/know/' + name, { answer: answer }); },
     /* Dump mode: split what you wrote (nothing is made), then make what you kept */

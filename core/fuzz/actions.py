@@ -46,9 +46,29 @@ def dump_commit(core, items):
     return dump.committed(core, items, made), ([{"kind": "gather"}] if gather and made else [])
 
 
-def _triage_time(core, task_id, card=None):
-    """You handed Fuzz the onboarding's Triage time task: the calendar event now, or the question about the calendar."""
-    out = triage_time.start_triage_time(core, task_id, card)
+def ask_triage_time(core, text):
+    """Step 3: what you handed over from New. The starter as it was ("Find 20 minutes for my daily triage") is your ask for
+    Triage time, and Fuzz comes back with times. Anything else is your own task, captured as usual, and Fuzz makes his own
+    Triage time task beside it, so the sitting goes on either way. Returns (the onboarding view, follow-ups)."""
+    if not isinstance(text, str) or not text.strip():
+        raise FuzzError("Write what you'd like me to do", "text")
+    same = " ".join(text.lower().split()).rstrip(".") == " ".join(triage_time.STARTER.lower().split())
+    follow = []
+    if same:
+        v = triage_time.make(core, title=text, asked=True)
+    else:
+        _tid, gather, follow = capture(core, text)
+        v = triage_time.make(core)
+    return v, follow
+
+
+def _triage_time(core, task_id, card=None, label=None):
+    """You handed Fuzz the onboarding's Triage time task, or chose one of its times: the calendar event now, or the
+    question about the calendar."""
+    at = triage_time.at_for(core, label) if label else None
+    if label and not at:
+        raise FuzzError("value is one of the times on this card", "value")
+    out = triage_time.start_triage_time(core, task_id, card, at=at)
     out["state"] = tasks.get(core, task_id)["state"]
     return out, []
 
@@ -58,7 +78,8 @@ def answer_card(core, card_id, option, value=None):
     card = cards.get(core, card_id)
     if card["status"] == "open" and card["kind"] == "task" and option in ("assign", "quick") \
             and triage_time.is_triage_time(core, card["task_id"]):
-        return _triage_time(core, card["task_id"], card)
+        label = (value or {}).get("text") if option == "quick" and isinstance(value, dict) else None
+        return _triage_time(core, card["task_id"], card, label=label)
     kickoff = card["status"] == "open" and onboarding.is_kickoff(core, card["task_id"])
     if kickoff and card["kind"] == "task" and option in ("assign", "quick"):
         return _kickoff(core, card["task_id"], card)

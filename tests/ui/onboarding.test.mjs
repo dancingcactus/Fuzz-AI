@@ -32,24 +32,6 @@ async function at(step, hash) {
 }
 afterEach(async () => { assert.deepEqual(page.errors, []); await page.close(); });
 
-test('how it works no longer asks for a daily slot', async () => {
-  await at('how', '#/welcome');
-  await page.locator('.onb-how').waitFor();
-  assert.equal(await page.locator('#onb-caltime').count(), 0);
-  assert.doesNotMatch(await page.locator('.onb-tips').textContent(), /once or twice a day/);
-});
-
-test('the three tips are one line each with no fold, and say nothing a lot of people find', async () => {
-  await at('how', '#/welcome');
-  await page.locator('.onb-how').waitFor();
-  assert.equal(await page.locator('.onb-tip').count(), 3);
-  assert.equal(await page.locator('.onb-tips details').count(), 0);
-  const text = await page.locator('.onb-how').textContent();
-  assert.match(text, /One queue, not a pile/);
-  assert.match(text, /Missing a session loses nothing/);
-  assert.doesNotMatch(text, /a lot of people|studies|proven/i);
-});
-
 test('the intro promises Undo only for what happens inside Fuzz', async () => {
   await at('intro', '#/welcome');
   await page.locator('.onb-promise').waitFor();

@@ -552,11 +552,16 @@ class App:
         return triage_time.decorate(onboarding.kickoff(core), core), 201
 
     def onboarding_triage_time(self, core, m, body, q):
-        """No body: Fuzz makes his own task, Triage time (once). {mode: calendar | file}: the answer to 5a, when there was
-        no calendar tool, and the time goes on the calendar or into a file."""
+        """{text}: step 3, what you handed over from New (the starter is your ask for Triage time; anything else is your own
+        task, and Fuzz makes Triage time himself). No body: Fuzz makes his own Triage time task (once). {mode: calendar |
+        file}: the answer to 5a, when there was no calendar tool, and the time goes on the calendar or into a file."""
         from . import triage_time
         if "mode" in body:
             return triage_time.finish_triage_time(core, body["mode"])
+        if "text" in body:
+            v, follow = actions.ask_triage_time(core, body["text"])
+            self.follow(core, follow)
+            return v, 201
         return triage_time.make(core), 201
 
     def onboarding_know(self, core, m, body, q):
@@ -587,7 +592,10 @@ class App:
     def hours_put(self, core, m, body, q):
         """{hours: [from, until] | null, weekends}: when Fuzz reads for new asks. null is no fixed hours."""
         from . import onboarding
-        return onboarding.set_hours(core, body)
+        from . import triage_time
+        out = onboarding.set_hours(core, body)
+        triage_time.retime(core)   # the Triage time card's choices follow your hours while it waits
+        return out
 
     def add_moment(self, core, m, body, q):
         """A described date you know yourself: {label, at, key?, cancelled?}."""

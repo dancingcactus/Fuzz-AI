@@ -78,16 +78,38 @@ const DBG = ['--debug-clock'];
 const jumpTo = (c, s) => c.api('POST', '/debug/onboarding', { step: s }).then(v => { assert.equal(v.step, s, (v.notes || []).join(' ')); return v; });
 const CAL = { engine: { client: 'claude-code', model: null }, send: { tools: { 'claude-code': ['mcp__gcal__create_event'] } } };
 
-/* Gets to step 4 with hours answered: the question is a card in Triage */
+/* Steps 3 and 4: you ask Fuzz for Triage time from New, the Guide shows the way to Triage, and the hours card comes first
+   there, walked part by part. Ends at step 5, the Triage time card with Fuzz's times. */
 async function toTriageTime(c, page) {
   await c.api('PUT', '/onboarding', { ack: 'intro', app: 'claude-code', name: 'Sam' });
   await page.goto(`${c.base}/#/welcome`); await page.reload();
-  await page.locator('.onb-how').waitFor();
-  assert.equal(await page.locator('.onb-tips details').count(), 0, 'the tips have no fold');
-  await page.locator('[data-onb="howdone"]').click();
-  await waitStep(c, 'question');
+  await page.locator('.onb-ask h2').filter({ hasText: 'A daily time to decide things' }).waitFor();
+  await page.locator('.onb-pointer').filter({ hasText: 'Ask me for something' }).waitFor();
+  await page.keyboard.press('n');
+  await page.locator('#cap-text').waitFor();
+  assert.equal(await page.locator('#cap-text').inputValue(), 'Find 20 minutes for my daily triage');
+  assert.equal(await page.locator('#cap-dump').count(), 0, 'no Dump mode yet');
+  await page.locator('#cap-go').click();
+  await waitStep(c, 'hours');
+  await page.waitForFunction(() => location.hash.indexOf('#/guide') === 0);
+  await page.locator('.onb-pointer').filter({ hasText: /Triage is first|Start opens Triage/ }).waitFor();
+  if (await page.locator('.g-row[data-pick="triage"]').getAttribute('aria-checked') !== 'true') await page.locator('.g-row[data-pick="triage"]').click();
+  await page.locator('#dw-go').click();
   await page.locator('#setupcard [data-hq]').first().waitFor();
   assert.match(await page.locator('#setupcard h2').textContent(), /When do you work/);
+  /* the hours card is the first card, so it's the one walked part by part */
+  const parts = [];
+  for (;;) {
+    await page.locator('#onb-tour h2').waitFor();
+    parts.push((await page.locator('#onb-tour h2').textContent()).trim());
+    const next = page.locator('#onb-tour [data-tour="next"]');
+    const last = /Got it/.test(await next.textContent());
+    await next.click();
+    if (last) break;
+  }
+  assert.deepEqual(parts, ['The question', 'Why I’m asking', 'What I’d do', 'Your other answers']);
+  await page.locator('#onb-tour').waitFor({ state: 'detached' });
+  assert.ok((await c.api('GET', '/onboarding')).tips.includes('hourstour'), 'walked once, kept');
   await page.locator('#setupcard [data-hq]').first().click();   /* your usual hours, on weekdays */
   await waitStep(c, 'triage_time');
   await page.locator('.onb-guide[data-ob="tt"]').waitFor();
@@ -98,16 +120,18 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   const page = await open(c, '#/welcome');
   await toTriageTime(c, page);
 
-  /* Step 5: Fuzz's own task. Assign is the one thing pointed at, and Later and Book time aren't offered yet */
-  assert.match(await page.locator('.card').first().textContent(), /Schedule 30 minutes of Triage time/);
+  /* Step 5: your ask, back with Fuzz's times as the card's choices. The first time is the one pointed at, and Later and
+     Book time aren't offered yet */
+  assert.match(await page.locator('.card').first().textContent(), /Find 20 minutes for my daily triage/);
+  assert.equal(await page.locator('.card [data-quick]').count(), 3, 'a few times to choose from');
   await page.locator('.onb-pointer').waitFor();
-  assert.match(await page.locator('.onb-pointer').textContent(), /Hand it to me/);
+  assert.match(await page.locator('.onb-pointer').textContent(), /Pick a time/);
   assert.equal(await page.locator('.onb-spot').count(), 1);
   assert.equal(await page.locator('.card [data-act="schedule"], .card [data-act="book"]').count(), 0);
   /* closing and reopening comes back to this card */
   await page.reload();
   await page.locator('.onb-guide[data-ob="tt"]').waitFor();
-  await page.locator('.card .ca-lead-btn[data-act="assign"]').click();
+  await page.locator('.card [data-quick="0"]').click();
 
   /* the calendar event is booked in one command; the page shows Undo in use */
   await waitStep(c, 'booked');
@@ -127,9 +151,8 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   await page.keyboard.press('n');
   await page.locator('#cap-dump').waitFor();
   assert.equal(await page.locator('#cap-dump').isChecked(), true, 'Dump mode is on while onboarding');
-  /* the starter is already in the box, so the button is the thing pointed at; with an empty box it's the toggle */
-  await page.locator('.onb-pointer').filter({ hasText: 'Hand it over' }).waitFor();
-  await page.locator('#cap-text').fill('');
+  /* the box starts empty (the starter was step 3's), so the toggle is the thing pointed at */
+  assert.equal(await page.locator('#cap-text').inputValue(), '');
   await page.locator('.onb-pointer').filter({ hasText: 'Got a lot?' }).waitFor();
   await page.locator('#cap-text').fill('- Reply to Dana about the venue\n- Book the offsite hotel\nNote: the printer is out of toner\nAlready sent the invoice to Riverbend\nsomeday learn to bake bread');
   await page.locator('#cap-go').click();
@@ -174,7 +197,7 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   /* Step 8: the dump lands, and the first card is one to hand over, with the row pointed at once */
   c.gather();
   await page.evaluate(() => Live.sync());
-  await waitStep(c, 'cards');
+  await waitStep(c, 'first_cards');
   await page.locator('#card .ca-lead-btn[data-act="assign"]').waitFor();
   /* the first card, part by part: the question, what Fuzz did, the plan, the details and last the decision, then it is over for good */
   const parts = [];
@@ -187,8 +210,9 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
     await next.click();
     if (last) break;
   }
-  assert.ok(['The question', 'Your decision', 'Details'].every(t => parts.includes(t)), parts.join(', '));
-  assert.ok(parts.indexOf('The question') < parts.indexOf('Details') && parts.indexOf('Details') < parts.indexOf('Your decision'), 'the decision comes last');
+  /* only what a task card adds: the hours card already showed the question and the decision */
+  assert.ok(parts.includes('Details'), parts.join(', '));
+  assert.ok(!parts.includes('The question') && !parts.includes('Your decision'), parts.join(', '));
   await page.locator('#onb-tour').waitFor({ state: 'detached' });
   assert.ok((await c.api('GET', '/onboarding')).tips.includes('cardtour'), 'seen once, kept');
   assert.equal(await page.locator('.card [data-act="schedule"], .card [data-act="book"]').count(), 0);
@@ -232,7 +256,7 @@ test('with no calendar tool: Fuzz asks, and a calendar file with a weekday repea
   const c = await startCore();
   const page = await open(c, '#/welcome');
   await toTriageTime(c, page);
-  await page.locator('.card .ca-lead-btn[data-act="assign"]').click();
+  await page.locator('.card [data-quick="0"]').click();
   await waitStep(c, 'calendar');
   await page.locator('.onb h1').filter({ hasText: 'Can I use your calendar?' }).waitFor();
   assert.equal(await c.sql('select count(*) from drafts'), '0', 'nothing is added until you say');
@@ -277,7 +301,7 @@ test('a dump that is back at once (nothing gathers): part 2 comes with the first
   await page.locator('#cap-text').fill('- Reply to Dana about the venue\n- Book the offsite hotel');
   await page.locator('#cap-go').click();
   await page.locator('#dump-go').click();
-  await waitStep(c, 'cards');
+  await waitStep(c, 'first_cards');
   await page.locator('#setupcard h2').filter({ hasText: 'Every card is one choice' }).waitFor();
   await page.locator('#setupcard [data-sc="yes"]').click();
   await page.locator('#card .ca-lead-btn[data-act="assign"]').waitFor();
@@ -292,7 +316,7 @@ test('Undo on the booked page takes Triage time back, and the card is in Triage 
   const c = await startCore(CAL);
   const page = await open(c, '#/welcome');
   await toTriageTime(c, page);
-  await page.locator('.card .ca-lead-btn[data-act="assign"]').click();
+  await page.locator('.card [data-quick="0"]').click();
   await waitStep(c, 'booked');
   await page.locator('[data-onb="bookeddone"]').waitFor();
   await page.locator('#undobtn:not([disabled])').waitFor();
@@ -301,7 +325,7 @@ test('Undo on the booked page takes Triage time back, and the card is in Triage 
   await waitStep(c, 'triage_time');
   await page.locator('.onb-guide[data-ob="tt"]').waitFor();
   assert.equal(c.sql("select count(*) from drafts where status='approved'"), '0', 'nothing is left to send');
-  assert.equal(c.sql("select state from tasks where title like 'Schedule 30%'"), 'triage');
+  assert.equal(c.sql("select state from tasks where title like 'Find 20 minutes%'"), 'triage');
   assert.deepEqual(page.errors, []);
 });
 
@@ -360,7 +384,7 @@ test('with no calendar tool, "Yes, use my calendar" allows one create-event tool
   await page.route('**/setup?check=0', r => r.fulfill({ json: { tools: [{ client: 'claude-code', label: 'Claude Code', discovery: { state: 'done' }, read: [], send: [],
     tools: [{ allow: 'mcp__gcal__create_event', kind: 'send', does: 'Adds an event to your calendar', server: 'Google Calendar' }, { allow: 'mcp__gcal__delete_event', kind: 'send', does: 'Removes an event', server: 'Google Calendar' }] }] } }));
   await toTriageTime(c, page);
-  await page.locator('.card .ca-lead-btn[data-act="assign"]').click();
+  await page.locator('.card [data-quick="0"]').click();
   await waitStep(c, 'calendar');
   assert.match(await page.locator('.onb-top .meta').textContent(), /I’ll still ask before I add anything else/);
   await page.locator('[data-onb="calyes"]').click();
@@ -389,7 +413,7 @@ test('the slow reveal: after Triage is opened at three different hours, Fuzz say
   const c = await startCore(CAL);
   const page = await open(c, '#/welcome');
   await toTriageTime(c, page);
-  await page.locator('.card .ca-lead-btn[data-act="assign"]').click();
+  await page.locator('.card [data-quick="0"]').click();
   await waitStep(c, 'booked');
   await c.api('PUT', '/onboarding', { done: true });
   await c.api('PUT', '/onboarding', { reveal: { hours: [9, 13, 16] } });   /* Triage opened at three hours, in another browser even */
@@ -440,13 +464,14 @@ test('time travel: with --debug-clock, +1 day lets the one-idea-a-day gate open 
   assert.deepEqual(page.errors, []);
 });
 
-test('the blank New page starts with a simple task already in the box during the sitting, Fuzz says so, and it is gone after', { skip, timeout: 300000 }, async () => {
+test('step 3: New starts with your ask for Triage time already in the box, Fuzz says so, and it is gone after', { skip, timeout: 300000 }, async () => {
   const c = await startCore({}, DBG);
-  await jumpTo(c, 'dump');
+  await jumpTo(c, 'ask');
   const page = await open(c, '#/welcome');
   await page.locator('.nav-cta').click();
   await page.locator('#cap-text').waitFor();
-  assert.equal(await page.locator('#cap-text').inputValue(), 'Help me find a time for a regular check-in');
+  assert.equal(await page.locator('#cap-text').inputValue(), 'Find 20 minutes for my daily triage');
+  assert.equal(await page.locator('#cap-dump').count(), 0, 'no Dump mode at step 3');
   assert.equal(await page.locator('#cap-go').isEnabled(), true, 'ready to send as it is');
   assert.equal(await page.locator('#cap-starter').count(), 0, 'no button: it is already there');
   await page.waitForFunction(() => /Let.s start with a simple task/.test(document.querySelector('#bubble').textContent));
@@ -473,8 +498,10 @@ test('step jumping (--debug-clock): the Steps menu starts the sitting at any ste
   const jump = async (step) => { await page.locator('#dbg-step').selectOption(step); await page.waitForLoadState('load'); await page.waitForFunction(() => window.Live && Live.on() && window.Onboard); };
   await page.locator('.debug-clock #dbg-step').waitFor();
 
-  await jump('how');
-  await page.locator('.onb-how').waitFor();
+  await jump('ask');
+  await page.locator('.onb-ask h2').filter({ hasText: 'A daily time to decide things' }).waitFor();
+  await jump('hours');
+  await page.locator('.onb-pointer').filter({ hasText: /Triage is first|Start opens Triage/ }).waitFor();   /* the way to Triage is the Guide */
   await jump('intro');
   await page.locator('.onb-intro h1').filter({ hasText: 'Hi. I’m Fuzz.' }).waitFor();
   await jump('triage_time');
@@ -490,12 +517,12 @@ test('step jumping (--debug-clock): the Steps menu starts the sitting at any ste
   const firstCard = async () => {
     await page.locator('#setupcard h2').filter({ hasText: 'Every card is one choice' }).waitFor();
     await page.locator('#setupcard [data-sc="yes"]').click();
-    await page.locator('#onb-tour h2').filter({ hasText: 'The question' }).waitFor();
+    await page.locator('#onb-tour h2').filter({ hasText: /What I did|I’ll do this|Details/ }).waitFor();
   };
-  await jump('cards');
+  await jump('first_cards');
   await firstCard();
   const made = Number(c.sql('select count(*) from tasks'));
-  await jump('cards');
+  await jump('first_cards');
   await firstCard();
   assert.equal(Number(c.sql('select count(*) from tasks')), made, 'nothing is made twice');
   assert.deepEqual(page.errors.filter(e => !/Failed to load resource/.test(e)), []);

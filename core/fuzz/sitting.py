@@ -84,34 +84,41 @@ class Step:
 HIDE = ("schedule", "book")   # Later and Book time aren't shown until the slow reveal offers them
 
 STEPS = [
-    Step("intro", "1 · Intro", "#/welcome", lambda c: not c.acked("intro"), talk=True, blocks_capture=True),
+    Step("intro", "1 · Fuzz introduces himself", "#/welcome", lambda c: not c.acked("intro"), talk=True, blocks_capture=True),
     Step("form", "2 · Name and app", "#/welcome", lambda c: not c.st.get("app"), blocks_capture=True),
-    Step("how", "3 · How it works", "#/welcome", lambda c: not c.acked("how"), talk=True, blocks_capture=True),
-    # Answered, or skipped (the page acks it): either way Fuzz has hours to place Triage time in
-    Step("question", "4 · Hours question", "#/triage", lambda c: not c.st.get("hours_set") and not c.acked("question"), blocks_capture=True),
-    # Fuzz's own task, waiting in Triage. Handed over, or answered some other way (Done, Park...), it's behind you.
-    Step("triage_time", "5 · Triage time", "#/triage", lambda c: c.triage_state in (None, "triage"), hides=HIDE, blocks_capture=True),
+    # New, with "Find 20 minutes for my daily triage" in the box: handing it over makes the Triage time task (or, if you
+    # wrote something else, your task and Fuzz's own Triage time task). Dump mode isn't offered yet.
+    Step("ask", "3 · Ask for Triage time", "#/welcome", lambda c: c.triage_state is None),
+    # The way to Triage is the Guide; the hours card comes first there, and walks the parts of a card. Answered, or
+    # skipped (the page acks it): either way Fuzz has hours to place Triage time in.
+    Step("hours", "4 · Working hours", "#/guide", lambda c: not c.st.get("hours_set") and not c.acked("hours"),
+         hides=HIDE, blocks_capture=True),
+    # The Triage time card, with Fuzz's times as its choices. Chosen, handed over, or answered some other way (Done,
+    # Park...), it's behind you.
+    Step("triage_time", "5 · Pick a Triage time", "#/triage", lambda c: c.triage_state == "triage", hides=HIDE, blocks_capture=True),
     # 5a: handed over with no calendar tool, it waits on this question
-    Step("calendar", "5a · Calendar", "#/welcome", lambda c: c.triage_state == "queued", blocks_capture=True),
-    Step("booked", "5 · Booked", "#/welcome",
+    Step("calendar", "5a · Calendar check", "#/welcome", lambda c: c.triage_state == "queued", blocks_capture=True),
+    Step("booked", "5 · Triage time booked", "#/welcome",
          lambda c: c.triage_state == "done" and bool(c.st.get("triage_via")) and not c.acked("booked"), talk=True, blocks_capture=True),
-    Step("dump", "6 · Your own words", "#/welcome", lambda c: not c.dumped and c.st.get("dump") is None),
-    Step("review", "6 · Fuzz’s split", "#/capture", lambda c: c.st.get("dump") is not None),
+    Step("dump", "6 · New, in Dump mode", "#/welcome", lambda c: not c.dumped and c.st.get("dump") is None),
+    Step("review", "6 · Check Fuzz’s split", "#/capture", lambda c: c.st.get("dump") is not None),
     # Fuzz is looking into the dump (or a plain capture hasn't reached the core yet), and nothing has landed in Triage
     Step("wait", "7 · The wait", "#/guide",
-         lambda c: c.dumped and not c.acked("cards") and not c.any_state(("triage",))
+         lambda c: c.dumped and not c.acked("first_cards") and not c.any_state(("triage",))
          and (c.any_state(BUSY) or (not c.dump_ids and c.acked("dump"))), hides=HIDE),
     # The first of them is in Triage: one decision (the page acks it once that card has left the queue)
-    Step("cards", "8 · First card", "#/triage",
-         lambda c: c.dumped and not c.acked("cards") and c.any_state(("triage",)), hides=HIDE),
-    Step("tour", "9 · Guide tour", "#/guide", lambda c: not c.acked("tour"), talk=True),
+    Step("first_cards", "8 · First dump cards", "#/triage",
+         lambda c: c.dumped and not c.acked("first_cards") and c.any_state(("triage",)), hides=HIDE),
+    Step("tour", "9 · The Guide tour", "#/guide", lambda c: not c.acked("tour"), talk=True),
     # The last step: it ends when the page says the sitting is done
-    Step("sources", "10 · Sources task", "#/triage", lambda c: True, hides=HIDE),
+    Step("sources", "10 · Sources: find your asks", "#/triage", lambda c: True, hides=HIDE),
 ]
 BY_NAME = {s.name: s for s in STEPS}
 NAMES = tuple(s.name for s in STEPS) + ("done",)
 TALK = tuple(s.name for s in STEPS if s.talk)
-ACKABLE = TALK + ("question", "dump", "cards")   # the facts only the page sees: a skipped question, a capture on its way, the first decision
+ACKABLE = TALK + ("hours", "dump", "first_cards")   # the facts only the page sees: skipped hours, a capture on its way, the first decision
+RENAMED = {"question": "hours", "cards": "first_cards", "how": "ask", "capture": "dump", "card": "first_cards",
+           "checkin": "tour"}   # step names an earlier build saved, and what they are now
 
 
 def index(name):
