@@ -365,7 +365,9 @@ Nothing here was changed silently. Each is a decision, or a limit.
 25. **Debugging tools, not in the docs:** `fuzz serve --debug-clock` (`core/fuzz/debug_clock.py`, `js/debug-clock.js`) adds a small pill to the page. It
     moves the clock forward to try the slow reveal (docs/slow-reveal.md), and its **Onboarding step** menu jumps to any step of the first
     sitting so each can be iterated on (`core/fuzz/debug_steps.py`, `POST /debug/onboarding {step}`; the menu's list is
-    `GET /debug/onboarding/steps`). A jump walks the real steps, doing what completes each (`COMPLETE`) until it is at the one asked for, and a
+    `GET /debug/onboarding/steps`, which marks the step you're at and greys out, with why, the steps this store passes over:
+    the wait with no app, the calendar question with a calendar tool or once Triage time is booked). After a jump the page always
+    says where it landed. A jump walks the real steps, doing what completes each (`COMPLETE`) until it is at the one asked for, and a
     step that doesn't apply in that world is reported in `notes` with the step that came instead. It makes only what is missing, so it never piles tasks up and never deletes one: a name and app, working hours (9 to 5:30, weekdays, from the question on),
     Fuzz's Triage time task (booked through a calendar file, since a throwaway store has no calendar tool), the split of a dump waiting for
     review, tasks made from a dump (waiting for Fuzz with an app set, looked into by step 8). The sitting's own memory starts over, in the core and

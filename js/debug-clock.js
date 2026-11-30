@@ -27,15 +27,25 @@
   }
   /* Jump to a step of the first sitting (core/fuzz/debug_steps.py): the core makes what the step needs, then the page starts over there. */
   /* The steps are the core's (GET /debug/onboarding/steps, from core/fuzz/sitting.py), so this menu follows any reorder */
+  /* Built again each time the menu is opened, so it shows where the sitting is now: the current step is marked, and a step
+     this store passes over (no app, so no wait; a calendar tool, so no calendar question) is greyed out with why. */
+  var stepLabels = {};
   function fillSteps(sel) {
-    Live.debugSteps().then(function (r) {
-      sel.insertAdjacentHTML('beforeend', r.steps.map(function (x) { return '<option value="' + x.step + '">' + UI.esc(x.label) + '</option>'; }).join(''));
+    return Live.debugSteps().then(function (r) {
+      sel.innerHTML = '<option value="">Onboarding step…</option>' + r.steps.map(function (x) {
+        stepLabels[x.step] = x.label;
+        return '<option value="' + x.step + '"' + (x.skipped ? ' disabled title="' + UI.esc(x.skipped) + '"' : '') + '>' + UI.esc(x.label) +
+          (x.current ? '  ◂ you’re here' : x.skipped ? ' (not in this setup)' : '') + '</option>';
+      }).join('');
+      sel.value = '';
     }, function () {});
   }
   function jump(step) {
     pill.classList.add('busy');
     return Live.debugStep(step).then(function (r) {
-      if (r.notes && r.notes.length) try { sessionStorage.setItem('fuzz.debug.notes', r.notes.join(' ')); } catch (e) {}
+      /* said after the reload, always: where it landed, and why if that isn't the step asked for */
+      var said = 'Now at ' + (stepLabels[r.step] || r.step) + '.' + (r.notes && r.notes.length ? ' ' + r.notes.join(' ') : '');
+      try { sessionStorage.setItem('fuzz.debug.notes', said); } catch (e) {}
       /* this browser's own memory of the sitting starts over too, so every pointer and offer plays again */
       ['fuzz.onboarding.v1'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
       location.hash = ''; location.reload();
@@ -48,9 +58,14 @@
       [['+1h', { hours: 1 }], ['+1 day', { days: 1 }], ['+1 week', { days: 7 }], ['Reset', { reset: true }]]
         .map(function (b, i) { return '<button type="button" data-i="' + i + '">' + b[0] + '</button>'; }).join('') +
       '<button type="button" data-limit></button>' +
-      '<label class="dbg-step"><span class="sr">Jump to a step of the first sitting</span><select id="dbg-step"><option value="">Onboarding step…</option></select></label>';
+      '<label class="dbg-step"><span class="sr">Jump to a step of the first sitting</span><select id="dbg-step" autocomplete="off"><option value="">Onboarding step…</option></select></label>';
     var set = [{ hours: 1 }, { days: 1 }, { days: 7 }, { reset: true }];
     pill.addEventListener('change', function (e) { var sel = e.target.closest('#dbg-step'); if (sel && sel.value) jump(sel.value); });
+    var lastFill = 0;
+    /* before it opens, not while: the pointer coming over the pill, or the keyboard reaching the menu */
+    function refill() { var sel = pill.querySelector('#dbg-step'); if (sel && Date.now() - lastFill > 1500) { lastFill = Date.now(); fillSteps(sel); } }
+    pill.addEventListener('pointerenter', refill);
+    pill.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('#dbg-step:focus-visible')) refill(); });
     try { var n = sessionStorage.getItem('fuzz.debug.notes'); if (n) { sessionStorage.removeItem('fuzz.debug.notes'); setTimeout(function () { Say.tell(n, { ms: 12000 }); }, 1500); } } catch (e) {}
     pill.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;

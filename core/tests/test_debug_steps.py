@@ -61,8 +61,19 @@ class Jump(CoreCase):
         debug_steps.jump(self.core, "sources")
         self.assertEqual(onboarding.kickoff_id(self.core), first)
 
-    def test_the_steps_menu_is_the_sitting_in_order(self):
-        self.assertEqual([s["step"] for s in debug_steps.steps()], list(onboarding.STEPS[:-1]))
+    def test_the_steps_menu_is_the_sitting_in_order_and_says_where_you_are(self):
+        m = debug_steps.steps(self.core)
+        self.assertEqual([s["step"] for s in m["steps"]], list(onboarding.STEPS[:-1]))
+        self.assertEqual([s["step"] for s in m["steps"] if s["current"]], ["intro"])
+        debug_steps.jump(self.core, "question")
+        self.assertEqual(debug_steps.steps(self.core)["at"], "question")
+
+    def test_the_menu_says_which_steps_this_store_passes_over(self):
+        skip = {s["step"]: s["skipped"] for s in debug_steps.steps(self.core)["steps"] if s["skipped"]}
+        self.assertEqual(set(skip), {"wait"}, "no app: nothing gathers")
+        debug_steps.jump(self.core, "booked")
+        skip = {s["step"] for s in debug_steps.steps(self.core)["steps"] if s["skipped"]}
+        self.assertEqual(skip, {"triage_time", "calendar", "wait"}, "booked once, made once")
 
     def test_wait_has_dump_tasks_and_cards_has_them_looked_into(self):
         self.core.update_config(lambda c: c.update(engine={"client": "claude-code", "model": None}))

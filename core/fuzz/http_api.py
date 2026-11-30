@@ -1060,7 +1060,7 @@ class App:
         if self.debug_clock is None:
             raise FuzzError("Step jumping is off. Start the server with fuzz serve --debug-clock", "debug", 404)
         from . import debug_steps
-        return {"steps": debug_steps.steps()}
+        return debug_steps.steps(core)
 
     def move_clock(self, core, m, body, q):
         """{hours, days} moves the clock on, {reset: true} puts it back. Only on `fuzz serve --debug-clock`. After a move

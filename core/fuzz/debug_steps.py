@@ -11,7 +11,7 @@ when the step asked for comes after the dump. The sitting's own state (acks, tip
 starts over each time, so every pointer and card plays again. It never deletes a task. Use it on a throwaway store.
 """
 
-from . import actions, dump, onboarding, sitting, tools, triage_time
+from . import actions, config, dump, onboarding, sitting, tasks, tools, triage_time
 from .db import FuzzError
 
 SAMPLE = "- Reply to Dana about the venue\n- Book the offsite hotel\nNote: the printer is out of toner\n" \
@@ -82,9 +82,26 @@ WHY = {
 }
 
 
-def steps():
-    """The steps a jump can go to, in order, with their labels (for the debug menu)."""
-    return [{"step": s.name, "label": s.label} for s in sitting.STEPS]
+def _skipped_here(core):
+    """The steps a jump can't reach in this store, and why: they're passed over by the sitting itself."""
+    out = {}
+    tid = triage_time.triage_task_id(core)
+    if tid and (tasks.get(core, tid) or {}).get("state") == "done":
+        out["triage_time"] = out["calendar"] = "Triage time is already booked here, and it's made once"
+    elif triage_time._can_hold(core):
+        out["calendar"] = "There's a calendar tool, so Fuzz books Triage time without asking"
+    if not config.gathers(core.config):
+        out["wait"] = "No app can look into the dump here, so it lands in Triage at once"
+    return out
+
+
+def steps(core):
+    """The steps a jump can go to, in order (core/fuzz/sitting.py), for the debug menu: each with its label, whether it's
+    where the sitting is now, and why it can't be reached in this store, if it can't. {steps, at}"""
+    at = onboarding.step(core)
+    skip = _skipped_here(core)
+    return {"at": at, "steps": [{"step": s.name, "label": s.label, "current": s.name == at, "skipped": skip.get(s.name)}
+                                for s in sitting.STEPS]}
 
 
 def jump(core, step):
