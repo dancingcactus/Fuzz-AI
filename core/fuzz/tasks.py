@@ -315,10 +315,11 @@ def done(core, task_id, card=None, option="done"):
     return _one(core, "human", "task.done", t, "done", ("status", log), card=card, option=option, question=None)
 
 
-def park(core, task_id, card=None):
+def park(core, task_id, card=None, tag=None, text="You parked this."):
+    """tag: what a parked thing is (Dump mode: "note" or "later"), kept on the task."""
     t = require(core, task_id)
-    return _one(core, "human", "task.parked", t, "parked", ("status", "You parked this."), card=card,
-                option="park", question=None, remove_tags=("woke",))
+    return _one(core, "human", "task.parked", t, "parked", ("status", text), card=card,
+                option="park", question=None, remove_tags=("woke",), add_tags=(tag,) if tag else ())
 
 
 CHECK_BACK_DAYS = 3        # business days, when Fuzz doesn't pick a time

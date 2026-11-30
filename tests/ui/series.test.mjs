@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright-core';
+import { acquireCore, releaseCore } from './core-lock.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /* A free port from the OS, so parallel test files and other running cores never collide */
@@ -26,6 +27,7 @@ before(async () => {
   }
   browser = await chromium.launch();
   if (!HAVE_UV) return;
+  await acquireCore();   /* one core at a time across the UI test files */
   home = mkdtempSync(join(tmpdir(), 'fuzz-series-'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ me: { names: ['Sam'], emails: ['sam@acme.example'], slack_ids: [], folders: {} }, embedder: 'hash', tz: 'UTC' }));
   core = spawn('uv', ['run', '--project', join(ROOT, 'core'), 'python', '-m', 'fuzz', '--home', home, 'serve', '--port', String(LIVE_PORT)], { cwd: join(ROOT, 'core'), stdio: 'ignore' });
@@ -35,7 +37,7 @@ before(async () => {
   }
   tok = Object.keys(JSON.parse(readFileSync(join(home, 'tokens.json'), 'utf8')))[0];
 });
-after(async () => { await browser?.close(); server?.kill(); core?.kill(); if (home) rmSync(home, { recursive: true, force: true }); });
+after(async () => { await browser?.close(); server?.kill(); core?.kill(); if (home) rmSync(home, { recursive: true, force: true }); if (HAVE_UV) releaseCore(); });
 
 function api(m, p, b) {
   return fetch(base + p, { method: m, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(r => r.json());

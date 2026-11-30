@@ -28,21 +28,22 @@ class Progress(CoreCase):
         self.assertFalse(onboarding.view(self.core)["needed"])
 
     def test_a_task_captured_during_it_doesnt_end_it(self):
-        onboarding.update(self.core, {"step": "capture"})
         tid = tasks.capture(self.core, "Plan the offsite")
-        v = onboarding.update(self.core, {"step": "wait", "task_id": tid})
+        v = onboarding.update(self.core, {"task_id": tid})
         self.assertTrue(v["needed"])
-        self.assertEqual((v["step"], v["task_id"]), ("wait", tid))
+        self.assertEqual((v["task_id"], v["task_ids"]), (tid, [tid]))
 
     def test_coming_back_resumes_at_the_same_step(self):
-        onboarding.update(self.core, {"step": "form", "name": "Justin"})
+        onboarding.update(self.core, {"ack": "intro", "name": "Sam"})
         again = self.make_core()
         v = onboarding.view(again)
-        self.assertEqual((v["step"], v["name"]), ("form", "Justin"))
+        self.assertEqual((v["step"], v["name"]), ("form", "Sam"))
 
     def test_bad_steps_and_tips_are_refused(self):
         with self.assertRaises(FuzzError):
-            onboarding.update(self.core, {"step": "tutorial"})
+            onboarding.update(self.core, {"step": "form"})
+        with self.assertRaises(FuzzError):
+            onboarding.update(self.core, {"ack": "tutorial"})
         with self.assertRaises(FuzzError):
             onboarding.update(self.core, {"tips": "dictate"})
 
@@ -58,10 +59,10 @@ class Progress(CoreCase):
         self.assertTrue(self.core.config["setup"]["done"])
 
     def test_show_me_around_again_starts_at_the_intro_and_keeps_answers(self):
-        onboarding.update(self.core, {"name": "Justin", "tips": ["dictate"], "done": True})
+        onboarding.update(self.core, {"name": "Sam", "tips": ["dictate"], "done": True})
         onboarding.answer_setup(self.core, "lookup", "not_now")
         v = onboarding.update(self.core, {"again": True})
-        self.assertEqual((v["step"], v["done"], v["tips"], v["name"]), ("intro", False, [], "Justin"))
+        self.assertEqual((v["step"], v["done"], v["tips"], v["name"]), ("intro", False, [], "Sam"))
         self.assertTrue(v["needed"])
         self.assertEqual(v["setup"]["lookup"]["status"], "later")
 
@@ -119,8 +120,11 @@ class SetupCards(CoreCase):
         v = onboarding.answer_setup(self.core, "folder", "yes")
         self.assertEqual(outputs.folder(self.core), self.folder)
         self.assertTrue(os.path.isdir(self.folder))
-        self.assertIsNone(v["setup_card"])   # the theme card waits a few days
-        self.clock.advance(days=3)
+        # what the first sitting left unanswered comes back, in order: how Fuzz writes and what gets in your way, then the look
+        self.assertEqual(v["setup_card"]["name"], "blocker")
+        onboarding.answer_know(self.core, "blocker", "starting")
+        self.assertEqual(self.card(), "style")
+        onboarding.answer_know(self.core, "style", "short_plain")
         self.assertEqual(self.card(), "theme")
         onboarding.answer_setup(self.core, "theme", "yes")
         self.assertIsNone(self.card())
@@ -142,9 +146,7 @@ class SetupCards(CoreCase):
         self.core.save_config(cfg)
         setup.set_folder(self.core, self.folder)
         onboarding.update(self.core, {"done": True})
-        self.assertIsNone(self.card())
-        self.clock.advance(days=3)
-        self.assertEqual(self.card(), "theme")
+        self.assertEqual(self.card(), "blocker")   # the first sitting's unanswered questions still come back
 
     def test_unknown_cards_and_answers_are_refused(self):
         with self.assertRaises(FuzzError):
@@ -157,7 +159,7 @@ class Routes(Server):
     def test_onboarding_hours_and_setup_cards_over_http(self):
         status, v = self.req("GET", "/onboarding")
         self.assertEqual((status, v["step"], v["needed"]), (200, "intro", True))
-        self.assertEqual(self.req("PUT", "/onboarding", {"step": "intro", "name": "Justin"})[1]["step"], "intro")
+        self.assertEqual(self.req("PUT", "/onboarding", {"ack": "intro", "name": "Sam"})[1]["step"], "form")
         self.assertEqual(self.req("PUT", "/onboarding", {"step": "nope"})[0], 400)
         self.assertEqual(self.req("PUT", "/hours", {"hours": [8, 16], "weekends": True})[1],
                          {"hours": [8, 16], "weekends": True})

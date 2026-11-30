@@ -1,9 +1,10 @@
 """The first-run onboarding (docs/onboarding.md): where you are in it, your working hours, and the setup
 cards that come after it.
 
-Progress is the UI's, kept here so closing the page at any step, or opening it in another browser,
-comes back to the same step. It isn't an event: nothing in it is a decision Undo should reverse. It
-lives in onboarding-u<user>.json in the store folder.
+Where you are isn't stored: core/fuzz/sitting.py works the step out from what has happened (tasks, hours, the dump)
+and the acks the page sends for the steps where Fuzz only talks. So closing the page at any step, or opening it in
+another browser, comes back to the same step, and Undo rewinds it. What is kept (acks, answers, tips) lives in
+onboarding-u<user>.json in the store folder; nothing in it is a decision Undo should reverse.
 
 Setup cards are like check-ins: the UI decides when one fits (after real work, one at a time), and
 the core keeps the answers and the order (lookup source, output folder, colour theme).
@@ -13,13 +14,16 @@ import json
 import os
 from datetime import datetime, timedelta
 
-from . import cards, events, outputs, setup, tasks
+from . import cards, events, outputs, setup, sitting, tasks
 from .db import FuzzError
 
-STEPS = ("intro", "form", "how", "question", "capture", "wait", "card", "checkin", "tour", "done")   # Fuzz says hello, then asks
-SETUP_CARDS = ("lookup", "folder", "theme")
-THEME_AFTER_DAYS = 3        # the colour theme card is a light one, a few days in
+STEPS = sitting.NAMES   # the first sitting, in order: core/fuzz/sitting.py
+LEGACY = {"capture": "dump", "card": "cards", "checkin": "tour"}   # steps an earlier build saved: carry on from the nearest
+SETUP_CARDS = ("lookup", "folder", "blocker", "style", "theme")
+KNOW_CARDS = ("blocker", "style", "theme")    # step 7, part 1: a few cards that help Fuzz get to know you, in this order
 LATER_AGAIN_DAYS = 1        # a card you said Not now to can come back once, a day later at the soonest
+BLOCKERS = ("starting", "remembering", "too_many", "interrupted")
+STYLES = ("short_plain", "short_warm", "fuller_plain", "fuller_warm")
 
 
 def _path(core):
@@ -27,9 +31,10 @@ def _path(core):
 
 
 def _blank():
-    return {"step": "intro", "done": False, "skipped": False, "started_at": None, "finished_at": None,
+    return {"acks": {}, "dumped": False, "done": False, "skipped": False, "started_at": None, "finished_at": None,
             "task_id": None, "name": None, "app": None, "hours_set": False, "first_read": None,
-            "tips": [], "setup": {}, "kickoff_task": None}
+            "tips": [], "setup": {}, "kickoff_task": None,
+            "triage_task": None, "triage_via": None, "dump": None, "dump_tasks": 0, "task_ids": [], "answers": {}}
 
 
 def load(core):
@@ -41,7 +46,23 @@ def load(core):
                 st.update(json.load(f))
         except ValueError:
             pass   # a damaged file starts over rather than locking you out
+    if "step" in st:   # an earlier build kept a cursor: what it had passed becomes acks, once
+        old = st.pop("step")
+        old = LEGACY.get(old, old)
+        old = old if old in STEPS else "intro"
+        if not st["acks"]:
+            st["acks"] = sitting.acks_before(old)
+        if sitting.index(old) > sitting.index("review") and not st["task_ids"] and st.get("task_id"):
+            st["task_ids"] = [st["task_id"]]
+        if sitting.index(old) > sitting.index("review") and not st["task_ids"]:
+            st["dumped"] = True
     return st
+
+
+def step(core, st=None):
+    """The step you're at (core/fuzz/sitting.py)."""
+    st = st or load(core)
+    return sitting.current(st, lambda tid: tasks.get(core, tid))
 
 
 def save(core, st):
@@ -64,28 +85,49 @@ def set_up_before(core):
 def view(core):
     st = load(core)
     out = dict(st)
+    out["step"] = step(core, st)
+    out["at"] = sitting.at(out["step"])
     out["needed"] = not st["done"] and not (st["started_at"] is None and set_up_before(core))
     out["hours"] = hours(core)
     out["setup_card"] = next_setup_card(core, st)
+    out["know_card"] = know_card(core, st, out["step"])
     return out
 
 
 def update(core, body):
-    """Saves where you are. {step?, task_id?, name?, app?, tips?, done?, skipped?, again?}"""
+    """Saves what the page knows. {ack?, task_id?, task_ids?, name?, app?, tips?, done?, skipped?, again?}
+
+    ack is a step (or a list of them) the page has seen through: a step where Fuzz only talks, a skipped hours
+    question, a capture on its way to the core, the first card decided. The step itself is never sent: it's worked out
+    (core/fuzz/sitting.py)."""
     st = load(core)
+    if "step" in body:
+        raise FuzzError("The step is worked out from what you've done: send ack with the step you've seen through", "step")
     if body.get("again"):   # Settings > Show me around again: the intro and the tips, from the start
-        keep = {k: st.get(k) for k in ("setup", "first_read", "name", "app", "hours_set", "kickoff_task")}
+        keep = {k: st.get(k) for k in ("setup", "first_read", "name", "app", "hours_set", "kickoff_task", "triage_task",
+                                       "triage_at", "triage_via", "answers")}
+        booked = st["acks"].get("booked")
         st = _blank()
         st.update(keep)
-        st["step"] = "intro"
-    if "step" in body:
-        if body["step"] not in STEPS:
-            raise FuzzError(f"step must be one of {', '.join(STEPS)}", "step")
-        st["step"] = body["step"]
+        if booked:   # Triage time is made once: seeing the tour again, it isn't booked again
+            st["acks"]["booked"] = True
+    if "ack" in body:
+        acks = body["ack"] if isinstance(body["ack"], list) else [body["ack"]]
+        bad = [a for a in acks if a not in sitting.ACKABLE]
+        if bad:
+            raise FuzzError(f"ack is one of {', '.join(sitting.ACKABLE)}", "ack")
+        st["acks"] = dict(st["acks"], **{a: True for a in acks})
     if "task_id" in body:
         if body["task_id"] is not None and not isinstance(body["task_id"], int):
             raise FuzzError("task_id is the task you captured", "task_id")
         st["task_id"] = body["task_id"]
+        if body["task_id"] is not None:   # a plain capture is a dump of one
+            st["task_ids"] = [body["task_id"]]
+    if "task_ids" in body:
+        ids = body["task_ids"]
+        if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+            raise FuzzError("task_ids is the tasks made from your dump", "task_ids")
+        st["task_ids"] = ids
     for k in ("name", "app"):
         if k in body:
             st[k] = body[k] if isinstance(body[k], str) and body[k].strip() else None
@@ -99,35 +141,12 @@ def update(core, body):
         st["skipped"] = True
         body = dict(body, done=True)
     if body.get("done") and not st["done"]:
-        st["done"], st["step"], st["finished_at"] = True, "done", core.now_iso()
+        st["done"], st["finished_at"] = True, core.now_iso()
         core.update_config(lambda cfg: cfg.update(setup={"done": True}))   # the old guided setup no longer opens by itself
     if body.get("first_read"):
         st["first_read"] = core.now_iso()
     save(core, st)
     return view(core)
-
-
-# ---------------------------------------------------------------- the check-in on your first task
-
-def _first_task(core):
-    from . import tasks
-    tid = load(core).get("task_id")
-    if not tid:
-        raise FuzzError("There's no first task yet: capture one in the onboarding first", "task_id", 409)
-    return tasks.require(core, tid)
-
-
-def checkin_options(core):
-    """{options: [{start, end, label}], calendar: whether Fuzz puts it on your calendar, task: its title}"""
-    from . import booking
-    t = _first_task(core)
-    opts = [{"start": o["anchor"]["start"], "end": o["anchor"]["end"], "label": o["label"]} for o in booking.checkin_options(core, t)]
-    return {"options": opts, "calendar": booking.can_hold(core), "task": t["title"], "state": t["state"]}
-
-
-def checkin(core, start):
-    from . import booking
-    return booking.checkin(core, _first_task(core)["id"], start)
 
 
 # ---------------------------------------------------------------- working hours
@@ -172,7 +191,8 @@ def _ago(core, iso_, days):
 
 def next_setup_card(core, st=None):
     """The one setup card that may show now, or None. Only after the onboarding, in order, each at most
-    twice (Not now once, then it stays away). What's already set never asks."""
+    twice (Not now once, then it stays away). What's already set never asks. The get-to-know-you cards the first sitting
+    didn't get answered come back here, in the same order."""
     st = st or load(core)
     if not st["done"]:
         return None
@@ -184,8 +204,6 @@ def next_setup_card(core, st=None):
             continue
         if name == "folder" and outputs.folder(core):
             continue
-        if name == "theme" and not _ago(core, st["finished_at"], THEME_AFTER_DAYS):
-            return None   # the light card waits its turn, and nothing comes after it
         if rec.get("status") == "later" and not _ago(core, rec.get("at"), LATER_AGAIN_DAYS):
             return None   # one at a time: a card you put off holds its place
         return {"name": name, "again": rec.get("status") == "later",
@@ -197,8 +215,10 @@ def next_setup_card(core, st=None):
 def answer_setup(core, name, answer):
     """yes: done (the folder card makes ~/Documents/Fuzz). not_now: away quietly; a second Not now and it
     stays away for good. Settings still has everything."""
-    if name not in SETUP_CARDS:
+    if name not in SETUP_CARDS + ("actions",):
         raise FuzzError(f"No setup card {name!r}", "name", 404)
+    if name == "actions":   # step 7, part 2: a card that only says something. Any answer is the answer, and it never comes back
+        answer = "yes"
     if answer not in ("yes", "not_now"):
         raise FuzzError("answer is yes or not_now", "answer")
     st = load(core)
@@ -215,6 +235,41 @@ def answer_setup(core, name, answer):
     save(core, st)
     return view(core)
 
+
+
+# ---------------------------------------------------------------- step 7: Fuzz gets to know you
+
+def know_card(core, st=None, at=None):
+    """What the wait in Triage shows next while Fuzz works on the dump: two or three one-tap questions, then one card on
+    what you can do with a task. A card skipped (Not now) is not asked again here: it waits and comes back as a setup
+    card. {name} or None."""
+    st = st or load(core)
+    at = at or step(core, st)
+    if st["done"] or at not in ("wait", "cards"):
+        return None
+    if at == "cards":   # the dump was back before the wait began: only part 2 moves here, on the first card
+        return None if (st["setup"].get("actions") or {}).get("status") else {"name": "actions"}
+    for name in KNOW_CARDS:
+        if not (st["setup"].get(name) or {}).get("status"):
+            return {"name": name}
+    if not (st["setup"].get("actions") or {}).get("status"):
+        return {"name": "actions"}
+    return None
+
+
+def answer_know(core, name, answer):
+    """The two cards that need an answer of their own (the colour theme goes through answer_setup).
+    blocker: what usually gets in your way. style: how you like Fuzz to write: a starting guess for drafts."""
+    options = {"blocker": BLOCKERS, "style": STYLES}[name]
+    if answer not in options:
+        raise FuzzError(f"answer is one of {', '.join(options)}", "answer")
+    st = load(core)
+    st["answers"][name] = answer
+    st["setup"][name] = {"status": "answered", "at": core.now_iso()}
+    save(core, st)
+    key = "gets_in_the_way" if name == "blocker" else "writing"
+    core.update_config(lambda cfg: cfg.update(me=dict(cfg.get("me") or {}, **{key: answer})))
+    return view(core)
 
 
 # ---------------------------------------------------------------- the kickoff task

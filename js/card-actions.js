@@ -117,9 +117,23 @@
       menu.html + '</div>';
   }
 
+  /* The first sitting doesn't show Later or Book time yet: Fuzz offers them when he thinks a card suits one (docs/onboarding-flow.md,
+     step 8). CardActions.hiding(fn): fn(verb) is true for a verb to leave out of the rows and menus. A lead is never left out. */
+  var hiding = null;
+  function shown(slot) {
+    var v = slot && !slot.answer ? (typeof slot === 'string' ? slot : slot.verb) : null;
+    return !(hiding && v && hiding(v));
+  }
+  function trim(slot) {
+    if (!slot || typeof slot === 'string' || !slot.menu) return slot;
+    var items = (slot.menu.items || []).filter(shown);
+    return items.length ? Object.assign({}, slot, { menu: Object.assign({}, slot.menu, { items: items }) }) : Object.assign({}, slot, { menu: null });
+  }
+
   /* spec: { line?, lead, row?: [≤3 slots], cls? } */
   function render(spec) {
-    var row = spec.row || [], seen = {};
+    var row = (spec.row || []).filter(shown).map(trim), seen = {};
+    if (spec.lead && spec.lead.menu) spec = Object.assign({}, spec, { lead: trim(spec.lead) });
     if (!spec.lead) flag('a card needs one lead', spec);
     if (row.length > 3) flag('a row holds at most three sub-actions, not ' + row.length, spec);
     var visible = 1 + row.length;
@@ -151,6 +165,7 @@
   }
 
   window.CardActions = {
-    VERBS: VERBS, ICON: ICON, CHEVRON: CHEVRON, kbd: kbd, render: render, violations: violations
+    VERBS: VERBS, ICON: ICON, CHEVRON: CHEVRON, kbd: kbd, render: render, violations: violations,
+    hiding: function (fn) { hiding = typeof fn === 'function' ? fn : null; }
   };
 })();

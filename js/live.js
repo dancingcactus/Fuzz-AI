@@ -242,14 +242,14 @@
     var state = STATE[t.state] || t.state;
     var f = {
       id: 't' + t.id, coreId: t.id, kind: 'task', state: state, title: t.title || t.ask || 'Untitled',
-      source: origin ? (origin.title || 'Found by Fuzz') : tags.indexOf('kickoff') > -1 ? 'A task for Fuzz' : 'Captured by you', who: '',
+      source: origin ? (origin.title || 'Found by Fuzz') : tags.indexOf('kickoff') > -1 || tags.indexOf('triage_time') > -1 ? 'A task for Fuzz' : 'Captured by you', who: '',
       age: ago(t.created_at) || 'Just now', stage: tags.indexOf('stale') > -1 ? 'stale' : 'fresh',
       mins: t.effort_mins || 5, energy: t.energy || 'normal',
       /* its categories from the core (priority.py), and its estimate for momentum: 15 minutes when there's none */
       cats: c && c.categories ? c.categories : null, estMins: t.effort_mins || 15, checkinHold: tags.indexOf('checkin_hold') > -1,
       incoming: t.reason || (t.ask && t.ask !== t.title ? t.ask : origin ? '' : 'You captured this.'),
       ask: ((tags.indexOf('review') > -1 || tags.indexOf('check_back') > -1) && t.reason) || (c && c.prompt) || t.question || 'What should happen to this?',
-      hint: '', instr: it.instr && it.coreId === t.id ? it.instr : '',
+      hint: tags.indexOf('triage_time') > -1 ? 'Put 30 minutes of Triage time on your calendar, every working day.' : '', instr: it.instr && it.coreId === t.id ? it.instr : '',
       aiHeading: 'What Fuzz found', aiNote: finding(t),
       context: [], contextMd: fullBrief(t.context_md) ? t.context_md : '',
       log: (t.log || []).map(function (l) { return { kind: l.kind, time: clockOf(l.ts), text: l.text }; }),
@@ -262,7 +262,7 @@
       /* a handback's answers, or the ones Fuzz offered for a gathered question: numbered answers on the card */
       quick: t.quick_answers && t.quick_answers.length ? t.quick_answers : null,
       updated: tags.indexOf('returning') > -1 || tags.indexOf('reopened') > -1 || tags.indexOf('woke') > -1,
-      woke: tags.indexOf('woke') > -1, gathering: tags.indexOf('gather') > -1, kickoff: tags.indexOf('kickoff') > -1,
+      woke: tags.indexOf('woke') > -1, gathering: tags.indexOf('gather') > -1, kickoff: tags.indexOf('kickoff') > -1 || tags.indexOf('triage_time') > -1,
       /* A parked task back to ask if you still want it; after a few keeps the card leans toward letting go */
       review: tags.indexOf('review') > -1 && state === 'triage', leansGo: !!(c && c.suggested === 'drop'),
       /* A waiting task back to ask if they got back to you; and one you said was someone else's */
@@ -700,6 +700,11 @@
         return offerSeriesUndo(r, undoLabel);
       });
     };
+    /* Dump mode (docs/dump-mode.md): make what you kept, as one change Undo takes back whole */
+    S.dumpCommit = function (items, undoLabel) {
+      gen++;
+      return write(function () { return api('POST', '/dump/commit', { items: items }); }).then(function (r) { soon(0); return offerSeriesUndo(r, undoLabel); });
+    };
     S.seriesPreview = function (coreId, body) { return api('POST', '/series/' + coreId + '/preview', body || {}); };
     S.seriesChoices = function (taskCoreId) { return api('GET', '/tasks/' + taskCoreId + '/series').then(function (r) { return r.choices || []; }); };
     /* undoLabel: as seriesAction's; "Part of…" on a task undoes like the sheet's own changes */
@@ -866,6 +871,10 @@
       }, function (e) { token = prev; throw e; });
     },
     useDemo: function () { pick('demo'); },
+    /* Only when the server runs with --debug-clock (js/debug-clock.js) */
+    debugClock: function (body) { return api('POST', '/debug/clock', body); },
+    debugStep: function (step) { return api('POST', '/debug/onboarding', { step: step }); },
+    debugSteps: function () { return api('GET', '/debug/onboarding/steps'); },
     /* Lineup's Open again, for a task that's already in Claude */
     /* Deep Work: when the free time you're in ends (your next meeting), from the calendar Fuzz last read */
     deepWorkInfo: function () { return api('GET', '/deepwork'); },
@@ -924,9 +933,14 @@
     firstRead: function () { return api('POST', '/engine/run', { role: 'extractor' }); },
     /* Fuzz's own task to find your asks; assigning it starts the listing and the permission cards */
     kickoff: function () { return api('POST', '/onboarding/kickoff', {}); },
-    /* The check-in on your first task: its times, and adding it (to your calendar, or a file to open) */
-    checkinOptions: function () { return api('GET', '/onboarding/checkin'); },
-    checkin: function (start) { return api('POST', '/onboarding/checkin', { start: start }); },
+    /* Step 5: Fuzz's own task, Triage time (made once). 5a: with no calendar tool, the time goes on the calendar or into a file */
+    triageTime: function () { return api('POST', '/onboarding/triage-time', {}); },
+    triageTimeAs: function (mode) { return api('POST', '/onboarding/triage-time', { mode: mode }); },
+    /* Step 7: what gets in your way, and how you like Fuzz to write */
+    know: function (name, answer) { return api('POST', '/onboarding/know/' + name, { answer: answer }); },
+    /* Dump mode: split what you wrote (nothing is made), then make what you kept */
+    dumpSplit: function (text) { return api('POST', '/dump/split', { text: text }); },
+    dumpDiscard: function () { return api('DELETE', '/dump'); },
     /* Which server answered: the id changes when it restarts (installing a client restarts it) */
     serverId: function () { return fetch('/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (h) { return h.ok ? h.boot || 'up' : null; }, function () { return null; }); },
     /* The Artifacts tab: what Fuzz wrote in your output folder, and a call whenever the core's events move */

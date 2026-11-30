@@ -1,0 +1,164 @@
+"""The first sitting's order, as a table (core/fuzz/sitting.py, docs/onboarding-architecture.md R4).
+
+Each world walks the sitting the way a person would (debug_steps.COMPLETE for the step it's at) and checks the steps it
+passes through, in order. The undo rows check that Undo rewinds the sitting by itself: the step is worked out from the
+tasks, so nothing on the page has to notice. These run in milliseconds; reordering STEPS shows up here first.
+"""
+
+import json
+import os
+import unittest
+
+from helpers import CoreCase
+
+from fuzz import actions, config, debug_steps, dump, onboarding, sitting, tasks, triage_time
+from fuzz.db import FuzzError
+
+
+def engine(case, calendar=False):
+    cfg = config.load(case.home)
+    cfg["engine"] = {"client": "claude-code", "model": None}
+    if calendar:
+        cfg["send"]["tools"]["claude-code"] = ["mcp__gcal__create_event"]
+    config.save(case.home, cfg)
+    case.core = case.make_core()
+
+
+class Order(CoreCase):
+    def walk(self):
+        seen = []
+        for _ in range(debug_steps.MAX_MOVES):
+            at = onboarding.step(self.core)
+            seen.append(at)
+            if at == "sources":
+                return seen
+            debug_steps.COMPLETE[at](self.core)
+        self.fail(f"the sitting never reached sources: {seen}")
+
+    def test_with_an_app_and_no_calendar_tool_every_step_is_passed(self):
+        engine(self)
+        self.assertEqual(self.walk(), ["intro", "form", "how", "question", "triage_time", "calendar", "booked", "dump",
+                                       "review", "wait", "cards", "tour", "sources"])
+
+    def test_with_a_calendar_tool_the_calendar_question_is_skipped(self):
+        engine(self, calendar=True)
+        self.assertEqual(self.walk(), ["intro", "form", "how", "question", "triage_time", "booked", "dump", "review",
+                                       "wait", "cards", "tour", "sources"])
+
+    def test_with_nothing_to_look_into_the_dump_lands_at_once_and_there_is_no_wait(self):
+        self.assertEqual(self.walk(), ["intro", "form", "how", "question", "triage_time", "calendar", "booked", "dump",
+                                       "review", "cards", "tour", "sources"])
+
+    def test_every_step_but_the_last_can_be_completed_by_a_jump(self):
+        self.assertEqual(set(debug_steps.COMPLETE), {s.name for s in sitting.STEPS[:-1]})
+        self.assertEqual(sitting.NAMES[-1], "done")
+
+    def test_the_view_says_where_each_step_lives(self):
+        engine(self)
+        v = debug_steps.jump(self.core, "triage_time")
+        self.assertEqual(v["at"]["route"], "#/triage")
+        self.assertEqual(v["at"]["hides"], ["schedule", "book"])
+        self.assertTrue(v["at"]["blocks_capture"])
+        v = debug_steps.jump(self.core, "review")
+        self.assertEqual((v["at"]["route"], v["at"]["blocks_capture"]), ("#/capture", False))
+
+
+class Rewinds(CoreCase):
+    """Undo, or a different answer, moves the sitting with no help from the page."""
+
+    def tid(self):
+        return triage_time.triage_task_id(self.core)
+
+    def test_undo_of_a_booking_with_a_calendar_tool_puts_triage_time_back(self):
+        engine(self, calendar=True)
+        self.assertEqual(debug_steps.jump(self.core, "booked")["step"], "booked")
+        actions.undo(self.core)
+        self.assertEqual(tasks.get(self.core, self.tid())["state"], "triage")
+        self.assertEqual(onboarding.step(self.core), "triage_time")
+        actions.task_action(self.core, self.tid(), "assign")
+        self.assertEqual(onboarding.step(self.core), "booked", "booked again: the booked page shows again")
+
+    def test_undo_of_a_calendar_file_goes_back_to_the_calendar_question_then_to_the_card(self):
+        engine(self)
+        debug_steps.jump(self.core, "booked")
+        actions.undo(self.core)   # the file
+        self.assertEqual(onboarding.step(self.core), "calendar")
+        actions.undo(self.core)   # the hand-over
+        self.assertEqual(onboarding.step(self.core), "triage_time")
+
+    def test_saying_no_to_triage_time_another_way_goes_on_to_the_dump(self):
+        engine(self)
+        debug_steps.jump(self.core, "triage_time")
+        actions.task_action(self.core, self.tid(), "done")
+        self.assertEqual(onboarding.step(self.core), "dump")
+
+    def test_undo_of_a_dump_lets_its_tasks_go_and_asks_for_your_words_again(self):
+        engine(self)
+        ids = debug_steps.jump(self.core, "wait")["task_ids"]
+        self.assertTrue(ids)
+        actions.undo(self.core)
+        for t in ids:
+            row = tasks.get(self.core, t)
+            self.assertEqual((row["state"], row["reason"]), ("letgo", "Undone"))
+        self.assertEqual(onboarding.step(self.core), "dump")
+
+    def test_a_plain_capture_is_a_dump_of_one(self):
+        engine(self)
+        debug_steps.jump(self.core, "dump")
+        onboarding.update(self.core, {"ack": "dump"})   # on its way: the core doesn't have it yet
+        self.assertEqual(onboarding.step(self.core), "wait")
+        tid = actions.capture(self.core, "Plan the offsite")[0]
+        onboarding.update(self.core, {"task_id": tid})
+        v = onboarding.view(self.core)
+        self.assertEqual((v["step"], v["task_ids"]), ("wait", [tid]))
+
+    def test_deciding_the_last_card_in_triage_moves_on_without_waiting_for_the_page(self):
+        debug_steps.jump(self.core, "cards")
+        for t in onboarding.load(self.core)["task_ids"]:
+            actions.task_action(self.core, t, "park")
+        self.assertEqual(onboarding.step(self.core), "tour")
+
+    def test_a_skipped_hours_question_is_an_answer(self):
+        debug_steps.jump(self.core, "question")
+        onboarding.update(self.core, {"ack": "question"})
+        self.assertEqual(onboarding.step(self.core), "triage_time")
+
+
+class Acks(CoreCase):
+    def test_the_step_itself_is_never_sent(self):
+        with self.assertRaises(FuzzError):
+            onboarding.update(self.core, {"step": "tour"})
+
+    def test_only_what_the_page_sees_can_be_acked(self):
+        for bad in ("triage_time", "review", "done", "nope"):
+            with self.assertRaises(FuzzError):
+                onboarding.update(self.core, {"ack": bad})
+        v = onboarding.update(self.core, {"ack": ["intro", "how"]})
+        self.assertEqual(v["acks"], {"intro": True, "how": True})
+
+    def test_show_me_around_again_keeps_triage_time_booked(self):
+        engine(self)
+        debug_steps.jump(self.core, "sources")
+        onboarding.update(self.core, {"done": True})
+        v = onboarding.update(self.core, {"again": True})
+        self.assertEqual(v["step"], "intro")
+        onboarding.update(self.core, {"ack": ["intro", "how"]})
+        self.assertEqual(onboarding.step(self.core), "dump", "app and hours are kept, and Triage time isn't booked twice")
+
+    def test_a_file_an_earlier_build_saved_carries_on_from_its_cursor(self):
+        engine(self)
+        debug_steps.jump(self.core, "dump")
+        st = json.load(open(onboarding._path(self.core)))
+        st.pop("acks")
+        st["step"] = "checkin"   # an earlier build's name for the tour
+        json.dump(st, open(onboarding._path(self.core), "w"))
+        self.assertEqual(onboarding.step(self.core), "tour")
+        for old, acked in (("capture", "booked"), ("card", "dump")):
+            st["step"] = old
+            json.dump(st, open(onboarding._path(self.core), "w"))
+            self.assertTrue(onboarding.load(self.core)["acks"].get(acked), old)
+        self.assertTrue(os.path.exists(onboarding._path(self.core)))
+
+
+if __name__ == "__main__":
+    unittest.main()

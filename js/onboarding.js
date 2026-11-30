@@ -1,30 +1,36 @@
-/* The onboarding (docs/onboarding.md): from nothing to working a real card, in one short sitting.
+/* The onboarding (docs/onboarding.md, docs/onboarding-flow.md): from nothing to a first real decision, in one short sitting.
 
-   intro    Fuzz says who he is and what he promises
-   form     name, and the app Fuzz works through (installed from here)
-   how      how Fuzz helps, guilt-free: the three first tips
-   question working hours, as Fuzz's first card in Triage; answering or skipping it goes on
-   capture  Fuzz asks for one real task (N)
-   wait     the task goes to Fuzz first; meanwhile, keep an eye on Triage
-   card     the first card, on Triage, with one lesson: Assign, or what Fuzz already did
-   checkin  20 minutes to come back to that task: Fuzz puts it on your calendar, or you get a calendar file
-   tour     the Guide, one part at a time: Triage, Something else, New task, the menu
-   done     one line on what's next, a first read, and setup cards take over
+   intro        1-2  Fuzz says who he is and what he promises
+   form         1    name, and the app Fuzz works through (installed from here)
+   how          3    the three guilt-free tips
+   question     4    working hours, as Fuzz's first card in Triage
+   triage_time  5    Fuzz's own task, Triage time: Assign is the yes, and a recurring event lands on the calendar
+   calendar     5a   only when there's no calendar tool: use my calendar, or a calendar file
+   booked       5    it's done: Undo is shown in use
+   dump         6    the New task page, in Dump mode: your own words, out of your head
+   review       6    Fuzz's split, before anything is made (kept, so closing the page comes back to it)
+   wait         7    Fuzz works on the dump: a few cards that help him get to know you
+   cards        8    the first dump cards: decide one
+   tour         9    the Guide, one part at a time
+   sources      10   Fuzz's own task, "Let me find your asks": email, then IM, one permission each
+   done         11   a line on what's next; the sitting ends on the Guide
 
-   It's a page (#/welcome), not a locked dialog. The header, Settings included, stays hidden through intro,
-   form and how, and appears with the Triage question.
-   Where you are is kept by the core (GET/PUT /onboarding), so closing the page at any step comes back
-   to it. In the demo, Settings > Show me around again runs the intro and tips on the demo data, and
-   keeps its place in this browser instead.
+   It's a page (#/welcome) for the steps that are Fuzz talking, and the app's own screens (Triage, New, the Guide) for the
+   steps that are doing. The header, Settings included, stays hidden through intro, form and how.
+   Where you are is worked out by the core (core/fuzz/sitting.py) from what has happened, so closing the page at any step
+   comes back to it, and Undo rewinds it. This page never says which step is next: it acks the steps where Fuzz only
+   talks (ack), re-reads GET /onboarding when something changes (refresh), and goes wherever that says (arrive). The view
+   carries the step's route and what it hides (st.at). In the demo there is no core, so the sitting is DEMO_STEPS (no
+   Triage time, no Dump mode, no sources) and keeps its place in this browser.
 
-   After it: the later tips (Onboard.tip), each said once at the moment it fits, and the setup cards
-   (Onboard.setupCard), one at a time, after real work. Every line follows docs/fuzz-tone.md. */
+   After it: the later tips (Onboard.tip), each said once at the moment it fits, and the setup cards (Onboard.setupCard),
+   one at a time, after real work. Every line follows docs/fuzz-tone.md. */
 (function () {
   var esc = UI.esc;
   var LOCAL = 'fuzz.onboarding.v1';
   var st = null, root = null, ticker = 0, unsub = null, finishing = false, pendingItem = null, guidedId = null;
   var apps = null, hours = null, appState = {}, chosen = null, formName = '';
-  var setupShown = false, quietUntil = 0;
+  var setupShown = false, quietUntil = 0, cal = { busy: false, note: '' }, pointTimer = 0;
 
   var GET_APP = {
     'claude-code': 'https://claude.com/product/claude-code',
@@ -32,7 +38,7 @@
   };
 
   /* ---------- Where you are ---------- */
-  function blank() { return { step: 'intro', done: false, task_id: null, tips: [], setup: {}, needed: false, setup_card: null }; }
+  function blank() { return { step: 'intro', done: false, task_id: null, task_ids: [], tips: [], setup: {}, needed: false, setup_card: null, know_card: null, triage: null, dump: null }; }
   function loadLocal() { try { return Object.assign(blank(), JSON.parse(localStorage.getItem(LOCAL) || 'null') || { done: true }); } catch (e) { return Object.assign(blank(), { done: true }); } }
   function saveLocal() { try { localStorage.setItem(LOCAL, JSON.stringify(st)); } catch (e) {} }
   function load() {
@@ -55,9 +61,16 @@
       return Promise.resolve(st);
     }
     if (patch.tips) st.tips = uniq(st.tips.concat(patch.tips));
-    if (patch.step) st.step = patch.step;
     if (patch.done || patch.skipped) { st.done = true; st.step = 'done'; }
+    saves++;
     return Live.saveOnboarding(patch).then(function (r) { st = r; hours = r.hours || hours; return r; }, function (e) { console.error('[onboarding]', e); return st; });
+  }
+  /* The demo's sitting, in order: each ack moves to the next. The live sitting's order is the core's. */
+  var DEMO_STEPS = ['intro', 'how', 'dump', 'wait', 'cards', 'tour'];
+  /* You've seen a step through (or, for the dump, handed something over): the core works out what's next */
+  function ack(name, extra) {
+    if (!Live.on()) return save(Object.assign({ step: DEMO_STEPS[DEMO_STEPS.indexOf(name) + 1] || 'done' }, extra || {}));
+    return save(Object.assign({ ack: name }, extra || {}));
   }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
   function active() { return !!(st && !st.done && st.needed); }
@@ -79,13 +92,27 @@
     paint();
   };
   V.unmount = function () {
-    clearInterval(ticker); ticker = 0; spotlight(false); dropRig();
+    clearInterval(ticker); ticker = 0; dropRig();
     window.removeEventListener('pointermove', eyesFollow);
-    var ptr = document.getElementById('onb-pointer'); if (ptr) ptr.remove();
     if (unsub) unsub(); unsub = null;
     root = null;
   };
 
+  /* Where each step lives: #/welcome for Fuzz talking, the app's own screens for the doing */
+  function where(step) {
+    if (Live.on() && st && st.at && step === st.step) return st.at.route;
+    if (step === 'review') return '#/capture';
+    if (step === 'tour') return '#/guide';
+    if (step === 'wait') return Live.on() ? '#/guide' : '#/welcome';   /* Triage is reached from the Guide, so that is the way shown */
+    if (['question', 'triage_time', 'cards', 'sources'].indexOf(step) > -1) return '#/triage';
+    return '#/welcome';
+  }
+  /* Go to wherever the current step lives: paint it here if this is the page, else open the page */
+  function goStep() {
+    var to = where(st.step);
+    if (root && location.hash.indexOf('#/welcome') === 0 && to === '#/welcome') return paint();
+    App.navigate(to);
+  }
   function paint() {
     if (!root) return;
     clearInterval(ticker); ticker = 0; dropRig();
@@ -95,14 +122,13 @@
     chrome(s);
     if (s === 'intro') return paintIntro();
     if (s === 'form') return paintForm();
-    if (s === 'question') { App.navigate('#/triage'); return; }
-    if (s === 'capture') return paintAsk();
     if (s === 'how') return paintHow();
-    if (s === 'wait') return paintWait(true);
-    if (s === 'card') { App.navigate('#/triage'); return; }
-    if (s === 'checkin') return paintCheckin();
-    if (s === 'tour') { App.navigate('#/guide'); return; }
-    App.navigate('#/triage');
+    if (s === 'calendar') return paintCalendar();
+    if (s === 'booked') return paintBooked();
+    if (s === 'dump') return paintAsk();
+    if (s === 'wait' && !Live.on()) return paintWait(true);
+    var to = where(s);
+    App.navigate(to === '#/welcome' ? '#/triage' : to);
   }
   function heading(h) {
     var el = root.querySelector('h1');
@@ -154,7 +180,7 @@
       '<div class="onb-top">' + fzHTML() + '<div><h1 id="onb-h">Two things before I start</h1><p class="meta">That’s all I’ll ask for now. Everything else can wait until it’s useful.</p></div></div>' +
       '<form class="onb-form" id="onb-form" novalidate>' +
         '<div class="field"><label for="onb-name">What should I call you?</label><input id="onb-name" type="text" autocomplete="given-name" spellcheck="false" value="' + esc(formName) + '" placeholder="Your first name"></div>' +
-        '<fieldset class="onb-apps"><legend>Which app should I work through?</legend><p class="meta">I do my work inside it, with what you’ve connected there.</p>' +
+        '<fieldset class="onb-apps"><legend>Which app should I work through?</legend><p class="meta">I do my work inside it, with what you’ve connected there. I work best when it’s connected to your calendar, email and files.</p>' +
           (apps ? '<div class="onb-picks">' + a.map(appHTML).join('') + '</div><div id="onb-appnote">' + appNote() + '</div>' : '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Looking for Claude Code and Copilot on this Mac…</p>') +
         '</fieldset>' +
         '<div class="onb-actions"><button type="submit" class="btn primary" id="onb-go"' + (canGo() ? '' : ' disabled') + '>' + goLabel() + '</button><span class="meta" id="onb-gonote" role="status">' + goNote() + '</span></div>' +
@@ -285,7 +311,7 @@
       return names.indexOf(name) > -1 ? null : Live.saveMe({ names: [name].concat(names) });
     });
     Promise.all([saveName]).then(function () {
-      return save({ step: 'how', name: name || null, app: chosen });
+      return save({ name: name || null, app: chosen });   /* the form is done once there's an app */
     }).then(paint, function (e) { if (go) go.disabled = false; Say.tell('I couldn’t save that: ' + e.message, { stay: true }); });
   }
 
@@ -303,17 +329,15 @@
   }
   /* The questions come only when there's something to set: a live core, with no app or hours yet */
   function needsForm() { return Live.on() && !st.app; }
-  /* Fuzz's first question comes next if it's still open; then he asks for a task */
-  function afterForm() { return Live.on() && !st.hours_set ? 'question' : 'capture'; }
 
   /* ---------- 1. Fuzz introduces himself ---------- */
   function paintIntro() {
     root.innerHTML = '<section class="onb onb-intro" aria-labelledby="onb-h">' +
       '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">Hi. I’m Fuzz.</h1></div></div>' +
       '<div class="onb-says">' +
-        '<p>I take things off your plate. You tell me what’s on your mind, and I look into it, draft it or do it, then bring you one decision at a time.</p>' +
-        '<p>I work in the background, while you get on with your day.</p>' +
-        '<p class="onb-promise"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span><b>Nothing goes out without your yes, and everything has Undo.</b></span></p>' +
+        '<p>I take things off your plate. Tell me what’s on your mind, and I’ll look into it, draft it or do it.</p>' +
+        '<p>I work in the background and write down every step, so you can check my work. You get one decision at a time, and a lighter load on the days you’re tired.</p>' +
+        '<p class="onb-promise"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span><b>Nothing goes out without your yes. What you do in Fuzz, you can undo.</b></span></p>' +
       '</div>' +
       '<div class="onb-actions"><button type="button" class="btn primary" data-onb="hello">' + (needsForm() ? 'Nice to meet you' : 'Show me') + '<kbd aria-hidden="true">↵</kbd></button></div>' +
       skipLink() + '</section>';
@@ -321,72 +345,90 @@
     heading(true);
   }
 
-  /* ---------- 4. One real task: the header appears, and Fuzz points at New task ---------- */
+  /* ---------- 6. Your own words: the header appears, and Fuzz points at New ---------- */
   function paintAsk() {
-    var name = st.name ? ', ' + st.name : '';
+    var live = Live.on(), name = st.name ? ', ' + st.name : '';
     var app = st.app && client(st.app) ? client(st.app).label : { 'claude-code': 'Claude Code', copilot: 'GitHub Copilot' }[st.app];
+    var head = live ? 'Now, what’s on your mind?' : (st.hours_set ? 'Thanks' : 'All set') + esc(name) + '.';
+    var sub = live ? 'The first thing of yours I’ll take is your own words.'
+      : (st.hours_set ? 'That was a card: one question, one answer. ' : '') + (app ? 'I’m working through ' + esc(app) + '. ' : '') + 'Right now I only know what you type here.';
+    var body = live
+      ? '<h2>Get it out of your head</h2><p>Put it all in one box, in your own words, and don’t sort it as you write. A few lines is plenty.</p>' +
+        '<p>I’ll sort it, and you check my work before anything is made. Nothing is scored.</p>'
+      : '<h2>Let’s try it on something real</h2><p>Tell me one thing on your plate. Something I can write or think through works best for now, like a reply to draft or a plan to sketch, since I can’t look things up yet.</p>';
     root.innerHTML = '<section class="onb onb-intro" aria-labelledby="onb-h">' +
-      '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">' + (st.hours_set ? 'Thanks' : 'All set') + esc(name) + '.</h1>' +
-        '<p class="meta">' + (st.hours_set ? 'That was a card: one question, one answer. ' : '') + (app ? 'I’m working through ' + esc(app) + '. ' : '') + 'Right now I only know what you type here.</p></div></div>' +
-      '<div class="onb-ask"><h2>Let’s try it on something real</h2>' +
-        '<p>Tell me one thing on your plate. Something I can write or think through works best for now, like a reply to draft or a plan to sketch, since I can’t look things up yet.</p>' +
-        '<p>Press the <b>New</b> button, or <kbd>N</kbd> from anywhere. It’s always there.</p></div>' +
-      skipLink() + '</section>' +
-      pointerHTML('New');
+      '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">' + head + '</h1><p class="meta">' + sub + '</p></div></div>' +
+      '<div class="onb-ask">' + body + '<p>Press the <b>New</b> button, or <kbd>N</kbd> from anywhere. It’s always there.</p></div>' +
+      skipLink() + '</section>';
     react('standEager', 'thumb', 2400);
     heading(true);
-    spotlight('new');
   }
-  /* Ring the header's New task button (the floating one on a phone) and hang the pointer under it */
-  var placeTimer = 0, spotOn = null;
-  function pointerHTML(label) { return '<div class="onb-pointer" id="onb-pointer" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>' + esc(label) + '</span></div>'; }
-  /* What the pointer is on: New task (the header's, or the floating one on a phone), or the label (where you are, in Triage) */
-  function newTaskButton() {
-    var cands = spotOn === 'triage' ? [document.getElementById('where')] : [document.querySelector('.nav-cta'), document.getElementById('fab')];
-    return cands.filter(function (b) { if (!b || b.hidden) return false; var r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; })[0] || null;
+
+  /* A task Fuzz recommends for the blank page: the first thing to type is the hardest, and the user doesn't yet know what he can do. It only
+     fills the box, so it's theirs to change, and it goes through the same split and check as anything they write. */
+  var STARTER = 'Help me find a time for a regular check-in';
+
+  /* ---------- What to point at (js/pointer.js draws it, docs/pointing.md) ---------- */
+  /* During the sitting, the step decides; after it, the slow reveal does (js/reveal.js). Each says what the control gives
+     you, in Fuzz's words, not the control's name. */
+  function desired() {
+    if (!active()) return Reveal.desired();
+    var h = location.hash, s = st.step;
+    if (h.indexOf('#/welcome') === 0) {
+      if (s === 'dump') return { key: 'new', sel: 'new', title: 'Anything on your mind', text: 'Type it and it’s out of your head, and I’ll keep track of it.' };
+      if (s === 'booked') return { key: 'undo', sel: '#undobtn', title: 'Changed your mind?', text: 'Undo is up here. It puts it back, until it reaches your calendar.' };
+      if (s === 'wait' && !Live.on()) return { key: 'guide', sel: '.brand', title: 'The Guide is home', text: 'Click Fuzz here to open it. Triage is the first thing on it.' };
+    }
+    /* On the Guide, the way to Triage is its first row, then Start */
+    if (h.indexOf('#/guide') === 0 && s === 'wait') {
+      var row = document.querySelector('.g-row[data-pick="triage"]');
+      if (row && row.getAttribute('aria-disabled') !== 'true') {
+        return row.getAttribute('aria-checked') === 'true'
+          ? { key: 'gstart', sel: '#dw-go', title: 'Start opens Triage', text: 'Decisions wait there, so you don’t have to hold them in your head.' }
+          : { key: 'gtriage', sel: '.g-row[data-pick="triage"]', title: 'Triage is first', text: 'It’s where I bring you things to decide, one card at a time. Pick it.' };
+      }
+    }
+    if (h.indexOf('#/capture') === 0 && s === 'dump') {
+      /* Words in the box, so the next move is the button. The starter is already there, so this is what you see first. */
+      var box = document.getElementById('cap-text');
+      if (box && box.value.trim()) return { key: 'capgo', sel: '#cap-go', title: 'Hand it over', text: 'Press this and I’ll look into it. You’ll see what I find in Triage.' };
+    }
+    if (h.indexOf('#/capture') === 0 && s === 'dump' && Live.on()) return { key: 'dumptoggle', sel: '#cap-dump', title: 'Got a lot?', text: 'Put it all in one box. I’ll sort it, so you don’t have to sort while you write.' };
+    if (h.indexOf('#/triage') === 0) {
+      if (s === 'triage_time' && document.querySelector('.onb-guide[data-ob="tt"]')) return { key: 'assign', sel: '.card .ca-lead-btn[data-act="assign"]', title: 'Hand it to me', text: 'It’s off your list, and I’ll ask if I have questions.' };
+    }
+    return null;
   }
-  function spotlight(on) {
-    document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot'); });
-    window.removeEventListener('resize', place); clearTimeout(placeTimer);
-    spotOn = on || null;
-    if (!on) return;
-    var fab = document.getElementById('fab');
-    if (on === 'new' && fab && window.matchMedia && matchMedia('(max-width: 760px)').matches) fab.hidden = false;
-    var b = newTaskButton(); if (b) b.classList.add('onb-spot');
-    window.addEventListener('resize', place);
-    place(); placeTimer = setTimeout(place, 450);   /* again once the header has faded in */
-  }
-  function place() {
-    var ptr = document.getElementById('onb-pointer'), b = newTaskButton();
-    if (!ptr) return window.removeEventListener('resize', place);
-    if (!b) { ptr.hidden = true; return; }
-    var r = b.getBoundingClientRect(), up = r.top < innerHeight / 2;
-    ptr.hidden = false; ptr.classList.toggle('below', !up);
-    var w = ptr.offsetWidth, left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
-    ptr.style.left = left + 'px';
-    ptr.style.top = up ? (r.bottom + 10) + 'px' : (r.top - ptr.offsetHeight - 10) + 'px';
-    ptr.style.setProperty('--ax', (r.left + r.width / 2 - left) + 'px');
+  function syncPointer() { Pointer.sync(desired()); }
+  function unpoint() { Pointer.clear(); }
+  function startPointing() {
+    if (pointTimer) return;
+    pointTimer = setInterval(function () {
+      Reveal.tick(); syncPointer();
+      if (cardTourDue()) startCardTour();
+      if (active() && !Live.on() && st.step === 'wait' && location.hash.indexOf('#/triage') === 0 && status(taskItem()) === 'ready') showCard();   /* came by the Guide */
+      /* what Fuzz does may not stir the store: look again every few seconds */
+      if (active() && Live.on() && Date.now() - lastRefresh > 3000) advance();
+    }, 400);
+    window.addEventListener('hashchange', syncPointer);
   }
 
   /* ---------- 5. Tips during the wait ---------- */
   var TIPS = [
-    { key: 'sessions', title: 'I keep everything and help you prioritize it.',
-      line: 'Whatever comes in, I put the most important things at the front. When you sit down, the Guide asks where you want to start.',
-      why: 'You don’t have to work out what comes first on your own: I bring the most important things to the front, so even a short stretch is enough to make real progress. Quick decisions go to Triage, and work that’s yours gets a time on your calendar, so you always know where to look.' },
-    { key: 'context', title: 'I collect everything a task needs into one place.',
-      line: 'The emails, threads, notes and links behind a task end up on its card, wherever they started.',
-      why: 'Hunting for the right email or message is often what makes a task feel heavy. With the context and resources already together, you can start right away instead of digging through your inbox first.' },
-    { key: 'uptodate', title: 'I keep things up to date while you’re away.',
-      line: 'Miss a session and I keep going: new replies and asks land on the right task, so you come back to where things stand now.',
-      why: 'You don’t come back to a stale list you have to rebuild. And I don’t keep score: no overdue counts, no streaks to break. Stopping with cards left is fine too.' }
+    { key: 'queue', title: 'One queue, not a pile.',
+      line: 'I put what matters at the front. When you sit down, the Guide asks where to start, so you don’t have to work it out.' },
+    { key: 'change', title: 'Ask me to change things, or hand a task back.',
+      line: 'As often as you like. On any card, Tell Fuzz (E) is for anything that’s different, and I’ll update it.' },
+    { key: 'missing', title: 'Missing a session loses nothing.',
+      line: 'Stop with cards left, or skip a day, and I keep going. New replies and asks land on the right task, so it’s all still here.' }
   ];
-  /* Its own step, right after the questions: how Fuzz helps you get things done, guilt-free */
+  /* Its own step, right after the form: how Fuzz works, guilt-free. Each tip is one line that says how it helps. */
   function paintHow() {
     root.innerHTML = '<section class="onb onb-how" aria-labelledby="onb-h">' +
       '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">Here’s how I help you get things done, guilt-free.</h1>' +
-        '<p class="meta">Three things that help a lot of people. None of them is required.</p></div></div>' +
-      '<ol class="onb-tips">' + TIPS.map(function (t, i) {
-        return '<li class="onb-tip"><p class="tip-title">' + esc(t.title) + '</p><p class="tip-line">' + esc(t.line) + '</p><details><summary>Why this helps</summary><p>' + esc(t.why) + '</p></details></li>';
+        '<p class="meta">Three things about how I work. None of them is homework.</p></div></div>' +
+      '<ol class="onb-tips">' + TIPS.map(function (t) {
+        return '<li class="onb-tip"><p class="tip-title">' + esc(t.title) + '</p><p class="tip-line">' + esc(t.line) + '</p></li>';
       }).join('') + '</ol>' +
       '<div class="onb-actions"><button type="button" class="btn primary" data-onb="howdone">Got it<kbd aria-hidden="true">↵</kbd></button></div>' +
       skipLink() + '</section>';
@@ -416,25 +458,24 @@
     /* The next habit: Triage is where Fuzz brings things to decide, this task and any question he has */
     var html = s === 'ready'
       ? '<div class="onb-status ready">' + fzHTML() + '<div><h1 id="onb-h">' + (it.result ? 'Done. It’s in Triage.' : 'It’s in Triage.') + '</h1><p>“' + esc(it.title) + '” is waiting there for you' + (it.result ? ', already done' : '') + '. Take your time; it’ll keep.</p>' +
-        '<button type="button" class="btn primary" data-onb="show" id="onb-show">Open Triage<kbd aria-hidden="true">↵</kbd></button></div></div>'
+        '<p class="meta">Triage is on the Guide. Click Fuzz, top left, then pick Triage.</p></div></div>'
       : '<div class="onb-status">' + fzHTML() + '<div><h1 id="onb-h">Next, keep an eye on Triage.</h1>' +
         '<p>That’s where I bring you things to decide: your tasks once I’ve looked into them, and any questions I have. “' + esc(it.title) + '” lands there when I’m done reading up on it.</p>' +
-        '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually a minute or two. <span id="onb-el"></span> The dot on Triage means something’s waiting.</p></div></div>';
+        '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually a minute or two. <span id="onb-el"></span></p>' +
+        '<p class="meta">Triage is on the Guide. Click Fuzz, top left, then pick Triage.</p></div></div>';
     if (top && top.dataset.s === s && !first) return;
     /* Reading up on it, papers in hand; then a ta-da when it lands, jazz hands if it's already done */
     var fzRest = s === 'ready' ? 'proud' : Math.random() < .5 ? 'working' : 'printout', fzHello = s === 'ready' ? (it.result ? 'jazz' : 'tada') : null;
     if (!top || first) {
-      root.innerHTML = '<section class="onb onb-wait" aria-labelledby="onb-h"><div id="onb-status" data-s="' + s + '">' + html + '</div>' + pointerHTML('Triage') +
+      root.innerHTML = '<section class="onb onb-wait" aria-labelledby="onb-h"><div id="onb-status" data-s="' + s + '">' + html + '</div>' +
         skipLink() + '</section>';
       react(fzRest, fzHello);
       heading(true);
-      spotlight('triage');
     } else {
       top.dataset.s = s; top.innerHTML = html;
       react(fzRest, fzHello);
       var b = root.querySelector('#onb-show'); if (b) b.focus({ preventScroll: true });
       Say.announce('It’s in Triage.');
-      place();
     }
     clearInterval(ticker);
     if (s === 'gathering') {
@@ -448,71 +489,75 @@
     }
   }
 
-  /* ---------- 7. A check-in on your first task: 20 minutes on your calendar, once ---------- */
-  /* Fuzz adds it with the calendar tool you allowed him to send with; without one, a calendar file you open.
-     It's only the time: the task stays where it is (Fuzz may be working on it). Then the Guide tour. */
-  var ci = null;   /* { options: [{start, end, label}], calendar, task, state, pick, busy } */
-  function demoTimes() {
-    var now = new Date(), out = [];
-    function at(d, h) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h); }
-    function add(s) { var e = new Date(s.getTime() + 20 * 60000); out.push({ start: s.toISOString(), end: e.toISOString(), label: label(s, now) }); }
-    var nx = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
-    if (nx.getHours() >= 9 && nx.getHours() < 17 && nx.getDay() % 6) add(nx);
-    var d = new Date(now); while (out.length < 3) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) { add(at(d, 9)); if (out.length < 3) add(at(d, 14)); } }
-    return out;
+  /* ---------- 5a. No calendar tool: use my calendar, or a calendar file ---------- */
+  /* Allowing the calendar is a send permission, so it's asked on its own, for creating one event and nothing else. A
+     calendar file is the way out, and works the same for the user. */
+  function engineClient() {
+    if (st.app) return Promise.resolve(st.app);
+    return Live.engine().then(function (r) { return r.engine && r.engine.client; });
   }
-  function label(s, now) {
-    var day = s.toDateString() === now.toDateString() ? 'Today' : s.toDateString() === new Date(now.getTime() + 864e5).toDateString() ? 'Tomorrow' : s.toLocaleDateString([], { weekday: 'short' });
-    return day + ' ' + s.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  }
-  function loadCheckin() {
-    var it = taskItem();
-    var got = Live.on() ? Live.checkinOptions() : Promise.resolve({ options: demoTimes(), calendar: false, task: it ? it.title : '', state: it ? it.state : '' });
-    return got.then(function (r) { ci = Object.assign(r, { pick: 0, busy: false }); return ci; });
-  }
-  function paintCheckin() {
-    if (!ci) { root.innerHTML = '<p class="meta" role="status">One moment…</p>'; loadCheckin().then(function () { if (root && st.step === 'checkin') paintCheckin(); }, function () { if (root) toTour(); }); return; }
-    var mine = ci.state === 'deepwork';
-    var opts = ci.options || [];
-    root.innerHTML = '<section class="onb onb-intro onb-ci" aria-labelledby="onb-h">' +
-      '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">' + (mine ? 'It’s yours now. When will you start?' : 'I’m on it. Come back in a bit?') + '</h1>' +
-        '<p class="meta">' + (mine ? '“' + esc(ci.task) + '” is yours to start. Twenty minutes is enough to make a start.'
-          : '“' + esc(ci.task) + '” is with me. Twenty minutes is enough to see what I found and decide what’s next.') + '</p></div></div>' +
-      (opts.length ? '<div class="onb-ci-times" role="group" aria-label="When">' + opts.map(function (o, i) {
-        return '<button type="button" class="seg" data-citime="' + i + '" aria-pressed="' + (i === ci.pick) + '">' + esc(o.label) + '</button>';
-      }).join('') + '</div>' +
-      '<p class="onb-note">' + (ci.calendar ? 'I’ll put a 20-minute event on your calendar, with a link back here. Nothing else on it changes.'
-        : 'You’ll get a calendar file. Open it and your calendar adds the 20 minutes, with a link back here.') + '</p>' : '') +
-      '<div class="onb-actions">' + (opts.length ? '<button type="button" class="btn primary" data-onb="ciadd"' + (ci.busy ? ' disabled' : '') + '>' + (ci.calendar ? 'Put it on my calendar' : 'Add to my calendar') + '<kbd aria-hidden="true">↵</kbd></button>' : '') +
-        '<button type="button" class="btn" data-onb="cinot">Not now</button></div>' +
+  function paintCalendar() {
+    var t = st.triage || {};
+    var lead = cal.note === 'none' ? 'I couldn’t find a calendar in your app. A calendar file does the same job: open it and your calendar adds Triage time.'
+      : 'I can’t reach your calendar yet. If you let me, I’ll use it to add Triage time (' + esc(t.label || 'every working day') + '). After that I’ll still ask before I add anything else.';
+    root.innerHTML = '<section class="onb onb-intro" aria-labelledby="onb-h">' +
+      '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">Can I use your calendar?</h1><p class="meta">' + lead + '</p></div></div>' +
+      (cal.busy ? '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Asking your app what it can reach. Nothing is changed while I ask.</p>' : '') +
+      '<div class="onb-actions">' + (cal.note === 'none' ? '' : '<button type="button" class="btn primary" data-onb="calyes"' + (cal.busy ? ' disabled' : '') + '>Yes, use my calendar<kbd aria-hidden="true">↵</kbd></button>') +
+        '<button type="button" class="btn' + (cal.note === 'none' ? ' primary' : '') + '" data-onb="calfile"' + (cal.busy ? ' disabled' : '') + '>Use a calendar file instead</button></div>' +
       skipLink() + '</section>';
-    react('standHappy', 'thumb', 2400);
+    react('standCaring', 'lean');
     heading(true);
   }
-  /* The check-in's calendar file: js/ics.js makes it (it makes Focus time's too) */
-  function icsText(ev, now) {
-    return Ics.text([{ uid: 'fuzz-checkin-' + (now || new Date()).getTime(), title: ev.title, start: ev.start, end: ev.end, link: ev.link,
-      description: 'See where it stands with Fuzz and decide what’s next.' }], { name: 'Check-in', now: now });
+  function downloadTriageFile() {
+    var t = st.triage || {};
+    if (window.Ics && t.slots && t.slots.length) Ics.download(Ics.forSlots(t.slots, []), 'Fuzz Triage time.ics', { name: 'Triage time' });
   }
-  function downloadIcs(ev) { Ics.download([{ title: ev.title, start: ev.start, end: ev.end, link: ev.link, description: 'See where it stands with Fuzz and decide what’s next.' }], 'Fuzz check-in.ics', { name: 'Check-in' }); }
-  function addCheckin() {
-    var o = ci && ci.options[ci.pick]; if (!o || ci.busy) return;
-    ci.busy = true; paintCheckin();
-    var it = taskItem(), base = location.origin + location.pathname;
-    var made = Live.on() ? Live.checkin(o.start)
-      : Promise.resolve({ via: 'file', title: 'Check in with Fuzz: ' + ci.task, start: o.start, end: o.end, label: o.label,
-          link: base + (it && it.state === 'deepwork' && it.coreId ? '#/work/' + it.coreId : '#/triage') });
-    made.then(function (r) {
-      if (r.via === 'file') { downloadIcs(r); Say.tell('Open the file and your calendar adds it: ' + r.label + '.'); }
-      else Say.tell('I’ll put it on your calendar: ' + r.label + '.');
-      toTour();
-    }, function (e) { ci.busy = false; if (root) paintCheckin(); Say.tell('That didn’t work: ' + e.message, { stay: true }); });
+  function allowCalendar() {
+    if (cal.busy) return;
+    cal.busy = true; cal.note = ''; paintCalendar();
+    var client, found;
+    engineClient().then(function (c) { client = c; return Live.discover(c); }).then(function wait() {
+      return Live.setup(true).then(function (r) {
+        var v = r.tools.filter(function (x) { return x.client === client; })[0];
+        if (v && v.discovery && v.discovery.state === 'running') return new Promise(function (res) { setTimeout(res, 3000); }).then(wait);
+        if (v && v.discovery && v.discovery.state === 'error') throw new Error(v.discovery.error);
+        return v;
+      });
+    }).then(function (v) {
+      /* One tool, for adding an event: nothing that deletes or edits */
+      var cands = (v ? v.tools : []).filter(function (x) { return x.kind !== 'lookup' && /calendar|gcal|event/i.test(x.allow + ' ' + (x.does || '')) && /create|insert|add/i.test(x.allow); });
+      if (!cands.length) { cal.busy = false; cal.note = 'none'; return paintCalendar(); }
+      var pick = cands[0].allow;
+      return Live.saveTools(v.client, v.read, v.send.indexOf(pick) < 0 ? v.send.concat([pick]) : v.send)
+        .then(function () { return Live.triageTimeAs('calendar'); }).then(afterBooking);
+    }).catch(function (e) { cal.busy = false; cal.note = 'none'; if (root) paintCalendar(); Say.tell('I couldn’t ask: ' + e.message, { stay: true }); });
   }
+  function useFile() {
+    if (cal.busy) return;
+    cal.busy = true; paintCalendar();
+    Live.triageTimeAs('file').then(function (r) { st = r; downloadTriageFile(); afterBooking(r); },
+      function (e) { cal.busy = false; if (root) paintCalendar(); Say.tell('That didn’t work: ' + e.message, { stay: true }); });
+  }
+  function afterBooking(r) { cal.busy = false; cal.note = ''; st = r; return Live.sync().then(goStep); }
+
+  /* ---------- 5. Booked: Undo shown in use ---------- */
+  function paintBooked() {
+    var t = st.triage || {}, file = t.via === 'file';
+    root.innerHTML = '<section class="onb onb-intro" aria-labelledby="onb-h">' +
+      '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">' + (file ? 'Done. Your calendar file is ready.' : 'Done. Triage time is on your calendar.') + '</h1>' +
+        '<p class="meta">' + esc(t.label || '') + ', every working day, for 30 minutes. It’s always the same time, so you never have to decide when.</p></div></div>' +
+      (file ? '<p class="onb-note">Open the file and your calendar adds it. <button type="button" class="linkbtn" data-onb="again">Download it again</button></p>' : '') +
+      '<div class="onb-actions"><button type="button" class="btn primary" data-onb="bookeddone">Next<kbd aria-hidden="true">↵</kbd></button></div>' +
+      skipLink() + '</section>';
+    react('proud', stillFuzz() ? null : 'tada');
+    heading(true);
+  }
+  /* Undo on this page takes Triage time back: the core then says Triage time (or the calendar question) again, and
+     refresh() goes there. Nothing here has to notice. */
 
   /* ---------- 8. The Guide, one part at a time ---------- */
   var TOUR = [
-    { sel: '.g-row[data-pick="triage"]', title: 'Triage',
-      line: 'I bring you things to decide here, one card at a time: your tasks once I’ve looked into them, and my questions. Quick decisions; I do the rest.' },
     { sel: '.g-row[data-pick="else"]', title: 'Something else',
       line: 'Got spare time? Pick a task I have ready, or search for one. When a task is big, book a time for it in Triage instead, and your calendar link starts it for you.' },
     { sel: '#g-new', title: 'New task',
@@ -520,47 +565,72 @@
     { sel: '#menubtn', title: 'Everything else',
       line: 'Lineup shows who has the ball on every task. Artifacts is what I’ve made. Settings is in here too. New (N) is always at the top.' }
   ];
-  var tourAt = 0, tourTimer = 0;
-  function toTour() {
-    ci = null;
-    return save({ step: 'tour' }).then(function () { tourAt = 0; App.navigate('#/guide'); setTimeout(tourShow, 400); });
+  /* The first card, part by part (the same bubble as the Guide's tour, with Next and Skip). A part the card doesn't have (no plan, no
+     finding) is skipped, so every card gets the walk it can. Its own Skip ends only this walk, never the sitting. */
+  var CARD_TOUR = [
+    { sel: '.card #ask', title: 'The question', line: 'Each card leads with the one thing to decide. Nothing else needs your attention.' },
+    { sel: '.card .finding', title: 'What I did', line: 'This is what I found while I looked into it, so you start with the answer in front of you.' },
+    { sel: '.card #plan', title: 'I’ll do this', line: 'My plan, in plain words. If it’s not right, say so and I’ll change it before I start.' },
+    { sel: '.card #details', title: 'Details', line: 'Where it came from, who’s involved and the sources, in case you want to check my work.' },
+    { sel: '.card .card-actions', title: 'Your decision', line: 'The first button is what I’d do. The others are always there, and Not now is an answer too.' }
+  ];
+  var tourAt = 0, tourTimer = 0, tourKind = 'guide', tourSpotKey = '';
+  function tourList() { return tourKind === 'card' ? CARD_TOUR : TOUR; }
+  function visibleEl(sel) { var el = document.querySelector(sel); if (!el) return null; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? el : null; }
+  /* Whether the walkthrough still has somewhere to be: the Guide's on the Guide, the card's on the first card in Triage */
+  function tourOK() {
+    if (!st || !active()) return false;
+    if (tourKind === 'card') return st.step === 'cards' && !!guidedId && location.hash.indexOf('#/triage') === 0 && !!document.querySelector('.card #ask');
+    return st.step === 'tour' && onGuide();
   }
+  function cardTourDue() {
+    var sc = document.getElementById('setupcard');
+    return active() && st.step === 'cards' && (st.tips || []).indexOf('cardtour') < 0 && (!Live.on() || ((st.setup || {}).actions || {}).status !== undefined)
+      && !!guidedId && location.hash.indexOf('#/triage') === 0 && !!document.querySelector('.card #ask') && !(sc && !sc.hidden) && !document.getElementById('onb-tour');
+  }
+  function startCardTour() { tourKind = 'card'; tourAt = 0; setTimeout(tourShow, 300); }
+  /* The first card is decided: the Guide tour is next */
+  function toTour() { return ack('cards').then(startTour); }
+  function startTour() { tourEnd(); tourKind = 'guide'; tourAt = 0; App.navigate('#/guide'); setTimeout(tourShow, 400); }
   function tourEl() {
-    var t = TOUR[tourAt]; if (!t) return null;
-    var el = document.querySelector(t.sel); if (!el) return null;
-    var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? el : null;
+    var t = tourList()[tourAt]; if (!t) return null;
+    return visibleEl(t.sel);
   }
   function tourShow() {
-    if (!st || st.step !== 'tour' || !active()) return tourEnd(true);
-    if (!onGuide()) return tourEnd(true);
-    var t = TOUR[tourAt]; if (!t) return tourDone();
+    if (!tourOK()) return tourEnd(true);
+    /* a card without that part goes on to the next */
+    if (tourKind === 'card') while (tourList()[tourAt] && !visibleEl(tourList()[tourAt].sel)) tourAt++;
+    var t = tourList()[tourAt]; if (!t) return tourDone();
     var tip = document.getElementById('onb-tour');
     if (!tip) {
       tip = document.createElement('div'); tip.id = 'onb-tour'; tip.className = 'onb-tour'; tip.setAttribute('role', 'dialog'); tip.setAttribute('aria-labelledby', 'onb-tour-h');
       document.body.appendChild(tip);
       tip.addEventListener('click', function (e) {
         if (e.target.closest('[data-tour="next"]')) { tourAt++; tourShow(); }
-        else if (e.target.closest('[data-tour="skip"]')) { tourEnd(); finish('skip'); }
+        else if (e.target.closest('[data-tour="skip"]')) { if (tourKind === 'card') { tourEnd(); save({ tips: ['cardtour'] }); } else { tourEnd(); finish('skip'); } }
       });
       window.addEventListener('resize', tourPlace); window.addEventListener('scroll', tourPlace, { passive: true });
       clearInterval(tourTimer); tourTimer = setInterval(tourPlace, 600);   /* the Guide redraws its rows */
     }
-    var last = tourAt === TOUR.length - 1;
-    tip.innerHTML = '<p class="onb-tour-n">' + (tourAt + 1) + ' of ' + TOUR.length + '</p><h2 id="onb-tour-h">' + esc(t.title) + '</h2><p>' + esc(t.line) + '</p>' +
+    var last = tourAt >= tourList().length - 1 || (tourKind === 'card' && !tourList().slice(tourAt + 1).some(function (x) { return visibleEl(x.sel); }));
+    tip.innerHTML = '<h2 id="onb-tour-h">' + esc(t.title) + '</h2><p>' + esc(t.line) + '</p>' +
       '<div class="onb-tour-btns"><button type="button" class="btn primary small" data-tour="next">' + (last ? 'Got it' : 'Next') + '<kbd aria-hidden="true">↵</kbd></button>' +
-      '<button type="button" class="linkbtn" data-tour="skip">Skip the tour</button></div>';
+      '<button type="button" class="linkbtn" data-tour="skip">' + (tourKind === 'card' ? 'Skip' : 'Skip the tour') + '</button></div>';
     tourPlace();
     tip.querySelector('[data-tour="next"]').focus({ preventScroll: true });
     Say.announce(t.title + '. ' + t.line);
   }
   function tourPlace() {
     var tip = document.getElementById('onb-tour'); if (!tip) return;
-    if (!onGuide()) return tourEnd(true);
-    document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot'); });
+    if (!tourOK()) return tourEnd(true);
     var el = tourEl();
+    /* the ring stays put while it's on the right part, so it never restarts its settle */
+    document.querySelectorAll('.onb-spot').forEach(function (b) { if (b !== el) b.classList.remove('onb-spot', 'onb-new'); });
     if (!el) { tip.classList.add('free'); tip.style.left = tip.style.top = ''; return; }
     tip.classList.remove('free');
     el.classList.add('onb-spot');
+    var spotKey = tourKind + ':' + tourAt;
+    if (tourSpotKey !== spotKey) { el.classList.add('onb-new'); tourSpotKey = spotKey; }   /* the settle is once per stop, not each time the page redraws it */
     var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 14;
     var below = r.bottom + gap + h < innerHeight || r.top - gap - h < 0;
     tip.classList.toggle('above', !below);
@@ -573,33 +643,62 @@
   function tourEnd(quiet) {
     clearInterval(tourTimer); tourTimer = 0;
     window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace);
-    document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot'); });
+    document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot', 'onb-new'); });
+    tourSpotKey = '';
     var tip = document.getElementById('onb-tour'); if (tip) tip.remove();
     if (quiet) tourAt = 0;
   }
+  function cardTourDone() { tourEnd(); tourKind = 'guide'; save({ tips: ['cardtour'] }); }
   function onGuide() { var h = location.hash; return h === '' || h === '#' || h === '#/' || /^#\/(guide|work|deepwork)([/?]|$)/.test(h); }
-  function tourDone() { tourEnd(); finish('acted'); }
+  function tourDone() { if (tourKind === 'card') return cardTourDone(); tourEnd(); afterTour(); }
+  /* Step 10: Fuzz's own task, "Let me find your asks", comes first in Triage. Without a core there's nothing to ask for. */
+  function afterTour() {
+    if (!Live.on()) return finish('acted');
+    ack('tour').then(function () { return Live.kickoff(); }).then(function (r) { st = r; return Live.sync(); }).then(function () {
+      pickKickoff();
+      Say.tell('One more task, and it’s mine: finding your asks. Hand it over and I’ll ask before I read anything.', { ms: 9000 });
+      App.navigate('#/triage');
+    }, function () { finish('acted'); });
+  }
+  function pickKickoff() {
+    var it = st && st.kickoff_task ? Store.item('t' + st.kickoff_task) : null;
+    if (it && Store.inQueue(it.id)) { Store.pick(it.id); return it; }
+    return it;
+  }
   window.addEventListener('hashchange', function () {
     if (!st || st.step !== 'tour' || !active()) return;
     if (onGuide()) { if (!document.getElementById('onb-tour')) setTimeout(tourShow, 300); }
     else tourEnd(true);
   });
 
-  /* ---------- 6. The first card, on Triage ---------- */
+  /* ---------- The cards: Fuzz's own, then your dump's, on Triage ---------- */
   function showCard() {
     var it = taskItem(); if (!it) return finish('lost');
     guidedId = it.id;
     Store.pick(it.id);
-    save({ step: 'card' });
-    App.navigate('#/triage');
+    ack('wait');   /* the demo: the card is in front of you */
+    if (location.hash.indexOf('#/triage') < 0) App.navigate('#/triage'); else if (window.App && App.refresh) App.refresh();   /* already there: came by the Guide */
   }
-  /* Triage asks for the lesson on the card in front: one action, the one that fits */
+  function mark(key) { var s = st.setup || (st.setup = {}); s[key] = s[key] || { status: 'answered' }; }
+  /* Triage asks for the lesson on the card in front. Triage time is Fuzz's own, so it carries a line of its own (the
+     pointer rings Assign); the dump's cards carry nothing: one choice each, and the row is pointed at once. In the demo
+     the one task you typed carries the old lesson. */
   function guide(it) {
-    if (!st || st.done || ['wait', 'card'].indexOf(st.step) < 0 || !it) return null;
+    if (!st || st.done || !it) return null;
+    if (Live.on()) {
+      if (st.step === 'triage_time' && st.triage && it.coreId === st.triage.task_id) {
+        guidedId = it.id;
+        return { line: 'First, a task of mine.',
+          html: '<aside class="onb-guide" data-ob="tt" aria-labelledby="guide-h">' + Fuzz.mini('good', { cls: 'guide-fz' }) + '<div><h3 id="guide-h">A task I made for you</h3>' +
+            '<p>Triage is where you decide things, so you don’t have to hold them in your head. This is the first one.</p></div></aside>' };
+      }
+      return null;
+    }
+    if (['wait', 'cards'].indexOf(st.step) < 0) return null;
     var mine = taskItem();
     if (!mine || mine.id !== it.id) return null;
     guidedId = it.id;
-    if (st.step !== 'card') save({ step: 'card' });   /* you went to Triage yourself, which is the habit */
+    if (st.step !== 'cards') ack('wait');   /* you went to Triage yourself, which is the habit */
     if (it.result) {
       return { line: 'This one’s already done. Have a look.',
         html: '<aside class="onb-guide" aria-labelledby="guide-h">' + Fuzz.mini('good', { cls: 'guide-fz' }) + '<div><h3 id="guide-h">I already did this one</h3>' +
@@ -613,73 +712,134 @@
         '<p class="meta">What I’ll do is under <b>I’ll do this</b>. Press <kbd>E</kbd> to change it first, if you like.</p>' +
         '<button type="button" class="linkbtn" data-guide="skip">Skip this</button></div></aside>' };
   }
-  /* The guided card left the queue: you made the decision */
+
+  /* ---------- Moving on, as the world changes ---------- */
+  function dumpItems() {
+    var ids = (st.task_ids || []).length ? st.task_ids : st.task_id ? [st.task_id] : pendingItem && pendingItem.coreId ? [pendingItem.coreId] : [];
+    return ids.map(function (id) { return Store.item('t' + id); }).filter(Boolean);
+  }
+  /* Whether the store has caught up with these tasks (a sync that was already running may finish before they're in it) */
+  function storeHas(ids, ms) {
+    var until = Date.now() + ms;
+    return new Promise(function (done) {
+      (function look() {
+        if (ids.every(function (id) { return !!Store.item('t' + id); }) || Date.now() > until) return done();
+        setTimeout(look, 150);
+      })();
+    });
+  }
+  /* The first cards are the ones where handing it over, or telling Fuzz, is the natural move: not a big one (that wants a
+     time) and not one that waits on someone. Later and Book time come in the slow reveal. */
+  function firstCard() {
+    var ready = dumpItems().filter(function (it) { return Store.inQueue(it.id) && it.kind === 'task' && !it.gathering; });
+    var easy = ready.filter(function (it) { return !Store.isBig(it) && it.suggested !== 'book' && !it.handedBack && !it.result && !it.dueAt; });
+    return (easy[0] || ready[0]) || null;
+  }
+  function enterCards() {
+    var it = firstCard();
+    guidedId = it ? it.id : null;
+    return Promise.resolve().then(function () { if (it) Store.pick(it.id); if (location.hash.indexOf('#/triage') < 0) App.navigate('#/triage'); else if (window.App && App.refresh) App.refresh(); });
+  }
+  var advancing = false, kickoffSince = 0;
+  /* A move the store watcher has already started finishes first, so one step is never entered twice */
+  function settled() {
+    var until = Date.now() + 3000;
+    return new Promise(function (done) { (function look() { if (!advancing || Date.now() > until) return done(); setTimeout(look, 100); })(); });
+  }
+  /* Re-read where the core says you are; if that moved, go there. At most once a second, with one more after a burst, so
+     a change the core makes a moment after the store's is still seen. This is the only way the page learns the step. */
+  var refreshing = false, refreshAgain = false, lastRefresh = 0, refreshTimer = 0, saves = 0;
+  function refresh() {
+    if (!Live.on() || !st || st.done) return;
+    if (refreshing) { refreshAgain = true; return; }
+    var wait = 1000 - (Date.now() - lastRefresh);
+    if (wait > 0) { if (!refreshTimer) refreshTimer = setTimeout(function () { refreshTimer = 0; refresh(); }, wait); return; }
+    refreshing = true; lastRefresh = Date.now();
+    var asOf = saves;
+    Live.onboarding().then(function (r) {
+      /* a save went out after this read: its answer is older than what this page has said, so read again instead */
+      if (saves !== asOf) { refreshing = false; refreshAgain = false; lastRefresh = 0; return refresh(); }
+      var before = st.step;
+      st = r; hours = r.hours || hours;
+      refreshing = false;
+      if (r.step !== before && !r.done && !advancing && !finishing) moved(before, r.step);
+      if (refreshAgain) { refreshAgain = false; refresh(); }
+    }, function () { refreshing = false; });
+  }
+  /* The core moved the sitting: say a word if it went back, then go to the step */
+  function moved(from, to) {
+    if (from === 'triage_time' && to === 'dump') Say.tell('Okay.');   /* Triage time answered some other way (Done, Park…) */
+    if ((from === 'wait' || from === 'cards') && to === 'dump') Say.tell('Okay, that’s undone.');
+    advancing = true;
+    return Promise.resolve(arrive()).then(function () { advancing = false; }, function () { advancing = false; });
+  }
+  /* Go to the step the core says you're at, making Fuzz's own task for it if it isn't there yet */
+  function arrive() {
+    var s = st.step;
+    if (s === 'triage_time') return (st.triage ? Promise.resolve() : Live.triageTime().then(function (r) { st = r; }))
+      .then(function () { return Live.sync(); }).then(function () { pickTT(); goStep(); });
+    if (s === 'sources') return (st.kickoff_task ? Promise.resolve() : Live.kickoff().then(function (r) { st = r; }))
+      .then(function () { return Live.sync(); }).then(function () { pickKickoff(); goStep(); });
+    if (s === 'cards') return Live.sync().then(enterCards);
+    if (s === 'tour') return startTour();
+    if (s === 'done') return;
+    return Live.sync().then(goStep);
+  }
+  /* Called whenever the store changes: the user did something, or Fuzz did. What only the page sees is reported here (the
+     first card decided, the sources task answered); everything else is the core's to work out. Idempotent. */
+  function advance() {
+    if (!st || st.done || finishing || advancing || !Live.on()) return;
+    var s = st.step;
+    if (s === 'wait' && pendingItem && pendingItem.coreId && st.task_id !== pendingItem.coreId) save({ task_id: pendingItem.coreId });   /* so closing the page keeps it */
+    if (s === 'cards') {
+      if (!guidedId || !Store.item(guidedId)) { var f = firstCard(); if (f) guidedId = f.id; }
+      var g = guidedId ? Store.item(guidedId) : null;
+      if (g && !Store.inQueue(g.id)) { advancing = true; return toTour().then(function () { advancing = false; }, function () { advancing = false; }); }   /* you decided: the Guide next */
+    } else if (s === 'sources') {
+      /* Fuzz's own task: handed over, he asks the app what it can reach and a question per source comes to Triage. It's
+         answered when it's done, handed back, or put off; not while he's still asking. */
+      var k = st.kickoff_task ? Store.item('t' + st.kickoff_task) : null;
+      if (k && !Store.inQueue(k.id)) {
+        var busy = k.state === 'queued' || k.state === 'working' || k.state === 'review';
+        kickoffSince = kickoffSince || Date.now();
+        if (busy && Date.now() - kickoffSince < 5 * 60000) return;   /* a stuck run never traps the sitting */
+        return finish('acted');
+      }
+    }
+    refresh();
+  }
   function watchCard() {
-    if (!st || st.done || st.step !== 'card' || !guidedId || finishing) return;
+    if (!st || st.done || finishing) return;
+    if (Live.on()) return advance();
+    if (st.step !== 'cards' || !guidedId) return;
     if (!Store.inQueue(guidedId) && Store.item(guidedId)) afterCard(Store.item(guidedId));
   }
-  /* You decided the first card: a check-in on it if it's still open, then the Guide tour */
+  /* The demo: you decided the one card, so the Guide tour is next */
   function afterCard(it) {
     if (finishing) return;
     finishing = true;
-    var open = ['done', 'letgo', 'dropped', 'merged'].indexOf(it.state) < 0;
-    save({ step: open ? 'checkin' : 'tour' }).then(function () {
-      finishing = false;
-      if (open) { ci = null; App.navigate('#/welcome'); } else { tourAt = 0; App.navigate('#/guide'); setTimeout(tourShow, 400); }
+    ack('cards').then(function () {
+      finishing = false; startTour();
     });
   }
 
-  /* ---------- 7. What's next ---------- */
+  /* ---------- 11. Hand-over: the sitting ends on the Guide, with nothing owed ---------- */
   function finish(how) {
     if (finishing || !st || st.done) return;
     finishing = true;
     clearInterval(ticker); ticker = 0;
     var patch = { done: true }; if (how === 'skip') patch.skipped = true;
-    /* The last card is Fuzz's own: "Let me find your asks". Handing it over asks for each source he may
-       read, then starts the first read (Run now, since scheduled reading stops outside working hours). */
-    if (Live.on()) Live.kickoff().catch(function () {});
     save(patch).then(function () {
-      finishing = false; calm(false); chrome('done');
-      var next = Live.on() ? 'Next card: a task for me. Hand it over and I’ll ask before I read anything.'
-        : 'For now I only know what you type. Connect a source and I’ll find asks myself.';
-      setupShown = true;   /* the onboarding ends on that line; setup cards wait for another visit */
+      finishing = false; calm(false); chrome('done'); unpoint();
+      setupShown = true;   /* the sitting ends on this line; setup cards wait for another visit */
       quietUntil = Date.now() + 12000;   /* and no later tip talks over it */
-      if (how === 'acted') {
-        tip('undo');
-        Say.tell(tipLine('undo'));
-        setTimeout(function () { Say.tell(next, { ms: 12000 }); }, 4400);
-      } else if (how === 'skip') {
-        Say.tell('Okay. Settings has the tour if you want it.');
-        setTimeout(function () { Say.tell(next, { ms: 12000 }); }, 4000);
-      } else {
-        Say.tell(next, { ms: 12000 });
-      }
-      if (location.hash.indexOf('welcome') > -1 || how === 'skip') App.navigate('#/triage');
+      if (how === 'skip') Say.tell('Okay. Settings has the tour if you want it.');
+      else if (how === 'lost') Say.tell('Okay. That one’s gone. Start from the Guide whenever you’re ready.');
+      else if (Live.on()) Say.tell('That’s the first sitting. Next time, start from the Guide. I’ll have it ready.', { ms: 9000 });
+      else Say.tell('For now I only know what you type. Connect a source and I’ll find asks myself.', { ms: 9000 });
+      if (how === 'acted') Reveal.tip('undo');   /* Undo was shown in use at step 5; it isn't said again */
+      App.navigate('#/guide');
     });
-  }
-
-  /* ---------- The later tips, each said once, when it first fits ---------- */
-  var LATER = {
-    dictate: function () { return 'Hold ' + Dictate.key + ' to talk instead of type. Let go when you’re done.'; },
-    park: 'Something else pop into your head? Press T to park it without leaving this card.',
-    undo: 'Everything has Undo, up in the header, if that wasn’t what you meant.',
-    checkin: 'Say how you’re doing, and I’ll change what comes next to match.',
-    stale: 'Letting it go is a real outcome. You can always bring it back.',
-    schedule: 'Pick a time in plain words, like “when I’m back at my desk”.',
-    handover: function () { return 'When you’d rather do this one together, press C to work on it in ' + (Store.workIn || 'Claude') + '.'; },
-    keys: 'Press ? any time for all the keys.',
-    draft: 'Not quite right? Press R and tell me what to change. As often as you like.'
-  };
-  function tipLine(key) { var l = LATER[key]; return typeof l === 'function' ? l() : l; }
-  /* The line for a tip if it hasn't been said, marking it said. During the onboarding only dictation
-     is taught (on the New task screen); people who set up before it existed aren't taught at all. */
-  function tip(key, peek) {
-    if (!st || !LATER[key] || st.tips.indexOf(key) > -1 || (key !== 'undo' && Date.now() < quietUntil)) return null;
-    if (!st.done && !(key === 'dictate' && active())) return null;
-    if (peek) return tipLine(key);   /* said later, if the moment holds: tip(key) then marks it */
-    st.tips.push(key);
-    save({ tips: [key] });
-    return tipLine(key);
   }
 
   /* ---------- Setup cards, after the onboarding, one at a time, after real work ---------- */
@@ -696,6 +856,15 @@
   /* peek: whether one would show, without using up this visit's one */
   function setupCard(cleared, peek) {
     if (hoursQuestion()) return { name: 'hours', hours: hours || st.hours || { hours: [8, 18.5], weekends: false } };
+    /* Step 7, part 1 (a few cards that help Fuzz get to know you), and part 2 (what you can do with a task). They show
+       whatever else is waiting, and never wait on "real work": they are what the wait is for. */
+    if (st && Live.on() && active() && st.know_card) {
+      var k = st.know_card;
+      /* A step that has just moved on may still hold the last step's card: at the first card only part 2 is asked */
+      if (st.step === 'cards') { if (((st.setup || {}).actions || {}).status) return null; k = { name: 'actions' }; }
+      if (k.name === 'theme' && App.prefs().theme !== 'terracotta') { answerSetup('theme', 'yes'); return null; }   /* already picked */
+      return k;
+    }
     if (setupShown || !st || !st.done || cleared < 1) return null;
     var c = st.setup_card;
     if (!c) return null;
@@ -706,6 +875,7 @@
     setupShown = true;
     return c;
   }
+  function answerKnow(name, answer) { return Live.know(name, answer).then(function (r) { st = r; return r; }); }
   function answerSetup(name, answer) {
     if (!Live.on()) { st.setup[name] = { status: answer === 'yes' ? 'answered' : 'later' }; st.setup_card = null; saveLocal(); return Promise.resolve(st); }
     return Live.answerSetup(name, answer).then(function (r) { st = r; return r; });
@@ -715,17 +885,18 @@
   function onClick(e) {
     var b = e.target.closest('button, a'); if (!b || !root) return;
     if (b.dataset.app) { pickApp(b.dataset.app); return; }
-    if (b.dataset.citime !== undefined && ci) { ci.pick = +b.dataset.citime; root.querySelectorAll('[data-citime]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
     var a = b.dataset.onb; if (!a) return;
     if (a === 'retry') return setUp(chosen, true);
     if (a === 'recheck') { apps = null; appState = {}; return loadApps(); }
-    if (a === 'demo') { Live.useDemo(); location.hash = '#/welcome'; try { localStorage.setItem(LOCAL, JSON.stringify(Object.assign(blank(), { step: 'capture' }))); } catch (x) {} location.reload(); return; }
+    if (a === 'demo') { Live.useDemo(); location.hash = '#/welcome'; try { localStorage.setItem(LOCAL, JSON.stringify(Object.assign(blank(), { step: 'dump' }))); } catch (x) {} location.reload(); return; }
     if (a === 'skip') return finish('skip');
-    if (a === 'hello') return save({ step: needsForm() ? 'form' : 'how' }).then(paint);
+    if (a === 'hello') return ack('intro').then(paint);
     if (a === 'show') return showCard();
-    if (a === 'howdone') return save({ step: afterForm() }).then(paint);   /* Fuzz's question in Triage, or a task */
-    if (a === 'ciadd') return addCheckin();
-    if (a === 'cinot') return toTour();
+    if (a === 'howdone') return ack('how').then(function () { return Live.on() ? arrive() : paint(); });   /* Fuzz's question in Triage, or Triage time, or a task */
+    if (a === 'calyes') return allowCalendar();
+    if (a === 'calfile') return useFile();
+    if (a === 'again') return downloadTriageFile();
+    if (a === 'bookeddone') return ack('booked').then(paint);   /* step 6: your own words */
   }
   function onSubmit(e) { if (e.target.id === 'onb-form') { e.preventDefault(); submitForm(); } }
   function onChange(e) {
@@ -735,7 +906,7 @@
   /* Enter on the ready screen from anywhere on the page */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || !root || e.defaultPrevented) return;
-    var go = root.querySelector('#onb-show, [data-onb="hello"], [data-onb="howdone"], [data-onb="ciadd"]:not([disabled])'); if (!go) return;   /* Open Triage, Got it, Nice to meet you */
+    var go = root.querySelector('#onb-show, [data-onb="hello"], [data-onb="howdone"], [data-onb="bookeddone"], [data-onb="calyes"]:not([disabled])'); if (!go) return;   /* Open Triage, Got it, Nice to meet you, Next, Yes */
     var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(t.tagName)) return;
     e.preventDefault(); go.click();
   });
@@ -745,54 +916,118 @@
     view: V,
     /* At boot: resume where you left off. Returns the hash to open, or null to carry on as usual. */
     start: function () {
+      Reveal.bind({ st: function () { return st; }, save: save, active: active, quietUntil: function () { return quietUntil; } });
+      Pointer.onOfferGone(Reveal.offerSaid);
       return load().then(function () {
         Store.on(watchCard);
+        startPointing();   /* the sitting's pointers, and the slow reveal's offers after it */
         if (!active()) { chrome('done'); return null; }
         calm(true); chrome(st.step);
-        if (st.step === 'question') return '#/triage';
-        if (st.step === 'tour') { tourAt = 0; setTimeout(tourShow, 600); return '#/guide'; }
-        if (st.step === 'card') { var it = taskItem(); if (it && Store.inQueue(it.id)) { Store.pick(it.id); return '#/triage'; } st.step = 'wait'; }
-        return '#/welcome';
+        CardActions.hiding(function (verb) { return hidesLaterAndBook() && (verb === 'schedule' || verb === 'book'); });
+        var s = st.step;
+        if (!Live.on()) {
+          if (s === 'tour') { tourKind = 'guide'; tourAt = 0; setTimeout(tourShow, 600); return '#/guide'; }
+          if (s === 'cards') { var it = taskItem(); if (it && Store.inQueue(it.id)) { Store.pick(it.id); return '#/triage'; } st.step = 'wait'; }
+          return '#/welcome';
+        }
+        /* The core knows the step. A step that needs something made makes it, so closing the page anywhere comes back to it. */
+        if (s === 'tour') { tourKind = 'guide'; tourAt = 0; setTimeout(tourShow, 600); return '#/guide'; }
+        if (s === 'triage_time' && !st.triage) return Live.triageTime().then(function (r) { st = r; return Live.sync(); }).then(function () { pickTT(); return '#/triage'; });
+        if (s === 'triage_time') { pickTT(); return '#/triage'; }
+        if (s === 'sources') return (st.kickoff_task ? Promise.resolve() : Live.kickoff().then(function (r) { st = r; }))
+          .then(function () { return Live.sync(); }).then(function () { pickKickoff(); return '#/triage'; });
+        if (s === 'cards') { setTimeout(advance, 600); return Live.sync().then(function () { var f = firstCard(); if (f) { guidedId = f.id; Store.pick(f.id); } return '#/triage'; }); }
+        return where(s);
       }, function () { chrome('done'); return null; });
     },
     active: active,
-    /* N is the way into New task, except on the form, where it would skip what Fuzz needs */
-    blocksCapture: function () { return active() && ['intro', 'form', 'how', 'question'].indexOf(st.step) > -1; },
-    /* On New task during the onboarding: the dictation tip, and Esc leads back here */
+    /* N is the way into New, except where it would skip what Fuzz needs: the form, and Fuzz's own cards before the dump */
+    blocksCapture: function () { return active() && (Live.on() ? !!(st.at && st.at.blocks_capture) : ['intro', 'how'].indexOf(st.step) > -1); },
+    /* On New during the onboarding: dictation tip, Dump mode on by default (step 6) with its split waiting if the page was
+       closed mid-review, and Esc leads back here */
     onCapture: function () {
       var can = window.Dictate && Dictate.supported;   /* a tip for something this browser can't do isn't said */
-      if (active() && st.step === 'capture') { return { tip: can ? tip('dictate') || tipLine('dictate') : null, back: '#/welcome' }; }
-      var t = can && tip('dictate');
+      if (active() && Live.on() && ['dump', 'review'].indexOf(st.step) > -1) {
+        return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', dump: true, starter: st.step === 'dump' ? STARTER : null, review: st.step === 'review' && st.dump ? st.dump.items : null };
+      }
+      if (active() && st.step === 'dump') { return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', starter: STARTER }; }
+      var t = can && Reveal.tip('dictate');
       return t ? { tip: t } : null;
     },
-    /* The task you captured during the onboarding goes to the wait */
+    /* A task typed on New (Dump mode off) is a dump of one: Fuzz works on it, and the sitting goes on. The demo's goes to its wait page. */
     captured: function (it) {
-      if (!active() || st.step !== 'capture') return false;
+      if (!active() || st.step !== 'dump') return false;
       pendingItem = it;
-      save({ step: 'wait', task_id: it.coreId || null });
-      App.navigate('#/welcome');
+      /* Go on once the core has the step: Triage asks it which card is next */
+      ack('dump', { task_id: it.coreId || null }).then(function () { App.navigate(Live.on() ? '#/guide' : '#/welcome'); });
       return true;
+    },
+    /* Dump mode, step 6: the split is kept until you've seen it; once made, Fuzz works on it and the sitting goes on */
+    dumpSplit: function (text) { return Live.dumpSplit(text).then(function (r) { if (active()) st.step = 'review', st.dump = r; return r; }); },
+    dumpDiscard: function () { return Live.dumpDiscard().then(function () { if (active()) { st.step = 'dump'; st.dump = null; } }); },
+    dumped: function (res) {
+      var mine = function () { advancing = false; };
+      /* this moves the page on itself, so a re-read meanwhile only updates what it knows */
+      return settled().then(function () { advancing = true; }).then(load).then(function () { return Live.sync(); }).then(function () { return storeHas(st.task_ids || [], 4000); }).then(function () {
+        if (!active()) return;
+        /* Back at once (nothing gathers, or Fuzz was quick): part 1 is skipped, and part 2 comes with the first card */
+        if (st.step === 'cards') return enterCards();   /* back at once: nothing to look into */
+        if (st.step === 'tour') {
+          Say.tell('Nothing needed doing, so I’ve kept it all. Nothing is lost.', { ms: 9000 });
+          return startTour();
+        }
+        if (st.step !== 'wait') return goStep();   /* undone while this was still finishing */
+        Say.tell('Got it, all of it. I’m looking into the tasks now. Triage is where they’ll land.', { ms: 9000 });
+        App.navigate('#/guide');
+      }).then(mine, function (e) { mine(); throw e; });
     },
     guide: guide,
     skipGuide: function () { finish('skip'); },
-    tip: tip,
+    tip: function (key, peek) { return Reveal.tip(key, peek); },
     setupCard: setupCard,
     /* The hours question: whether it's waiting (Triage shows its dot), answering and skipping it */
-    hasQuestion: hoursQuestion,
+    /* Something for Triage to show: the hours question, one of Fuzz's get-to-know-you cards, or (while he works on the dump) his
+       "looking into it" page, so the Guide's Triage row is never greyed out on the way in */
+    hasQuestion: function () { return hoursQuestion() || !!(st && Live.on() && active() && (st.know_card || st.step === 'wait')); },
     answerHours: answerHours,
     skipHours: function () { hoursSkipped = true; },
-    /* Answered (or skipped): Fuzz asks for one real task */
-    questionDone: function () { return save({ step: 'capture' }).then(function () { App.navigate('#/welcome'); }); },
+    /* Step 7's two questions: one tap each; Not now (Esc) is an answer and comes back once as a setup card */
+    answerKnow: answerKnow,
+    knowDone: function (name) { if (name === 'actions') mark('actions'); },
+    /* Fuzz's line while he works on the dump and there's nothing else to show */
+    waiting: function () {
+      if (!st || !active() || !Live.on()) return null;
+      if (st.step === 'wait') return 'dump';
+      var k = st.step === 'sources' && st.kickoff_task ? Store.item('t' + st.kickoff_task) : null;
+      return k && !Store.inQueue(k.id) && (k.state === 'queued' || k.state === 'working') ? 'sources' : null;
+    },
+    /* Answered (or skipped): Fuzz's own task, Triage time, is next in Triage */
+    questionDone: function () {
+      if (!Live.on()) return save({ step: 'dump' }).then(function () { App.navigate('#/welcome'); });
+      /* skipped: that's an answer too. Then Triage time (made once), or your own words if it's already on the calendar */
+      return (hoursSkipped ? ack('question') : Promise.resolve()).then(function () { return Live.triageTime(); })
+        .then(function (r) { st = r; return arrive(); });
+    },
     clock: clock,
     hourSteps: HOURS,
     answerSetup: answerSetup,
     /* Settings > Show me around again: the intro and the tips, from the start */
     again: function () {
-      setupShown = true;
-      return save({ again: true }).then(function () { st.needed = true; calm(true); chrome('intro'); App.navigate('#/welcome'); if (location.hash === '#/welcome' && root) paint(); });
+      setupShown = true; Pointer.reset();
+      return save({ again: true }).then(function () { st.needed = true; calm(true); chrome('intro'); startPointing(); App.navigate('#/welcome'); if (location.hash === '#/welcome' && root) paint(); });
     },
     /* For tests */
-    _ics: icsText,
-    _tour: TOUR
+    _tour: TOUR,
+    _cleared: function (n) { Reveal._cleared(n); }
   };
+  /* The first sitting doesn't show Later or Book time on a card yet: Fuzz offers them when he thinks a card suits one (the
+     slow reveal). Until the sitting is over, a card's actions are Hand it to me, Done, and Tell Fuzz. */
+  function hidesLaterAndBook() {
+    if (!st || st.done || !active()) return false;
+    return Live.on() ? !!(st.at && st.at.hides && st.at.hides.length) : ['wait', 'cards'].indexOf(st.step) > -1;
+  }
+  function pickTT() {
+    var it = st && st.triage ? Store.item('t' + st.triage.task_id) : null;
+    if (it && Store.inQueue(it.id)) Store.pick(it.id);
+  }
 })();

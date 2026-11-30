@@ -69,7 +69,12 @@ def cmd_user_add(a):
 
 def cmd_serve(a):
     from .http_api import ensure_token, make_server
-    srv = make_server(a.home or default_home(), "127.0.0.1", a.port)
+    clock = None
+    if a.debug_clock:
+        from .debug_clock import DebugClock
+        clock = DebugClock()
+        print("Time travel is on: the page shows a clock you can move forward. Nothing is sent differently, so don't use it on real data.")
+    srv = make_server(a.home or default_home(), "127.0.0.1", a.port, clock=clock)
     tok = ensure_token(a.home or default_home(), 1)
     print(f"Fuzz core on http://127.0.0.1:{a.port}/ (token in {os.path.join(a.home or default_home(), 'tokens.json')})")
     print(f"Open your queue: http://127.0.0.1:{a.port}/?token={tok}  (once per browser; it remembers)", flush=True)
@@ -676,6 +681,7 @@ def parser():
     s = sub.add_parser("serve", help="run the HTTP API, event stream and UI on 127.0.0.1")
     s.add_argument("--port", type=int, default=8765)
     s.add_argument("--show-token", action="store_true")
+    s.add_argument("--debug-clock", action="store_true", help="a clock you can move forward from the page, to try what only shows after time passes")
     s.set_defaults(fn=cmd_serve)
 
     s = sub.add_parser("start", help="keep fuzz serve running and open the browser, signed in")

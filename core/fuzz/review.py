@@ -47,7 +47,8 @@ def due(core, limit):
     rows = core.all("SELECT * FROM tasks WHERE user_id=? AND state='parked' AND COALESCE(state_changed_at,'') < ? "
                     "AND (reviewed_at IS NULL OR reviewed_at < ?) ORDER BY COALESCE(reviewed_at, state_changed_at), id",
                     (core.user_id, rested, again))
-    return [t for t in rows if "woke" not in (t.get("variant_tags") or [])][:limit]
+    # a note from a dump is kept, not a decision waiting: it is never asked about
+    return [t for t in rows if not {"woke", "note"} & set(t.get("variant_tags") or [])][:limit]
 
 
 def _day(core, ts):

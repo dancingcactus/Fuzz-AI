@@ -1,11 +1,11 @@
 # Onboarding: the proposed flow
 
-Proposed, not built. This is part of [onboarding](onboarding.md); the flow that exists today is under
-[As built](onboarding.md#as-built). Related: [Dump mode](dump-mode.md), [the slow reveal](slow-reveal.md), [pointing at things](pointing.md).
+**Built 2026-11-26** (steps 1 to 11). This is part of [onboarding](onboarding.md); what was built is under
+[As built](onboarding.md#as-built), and where it differs from this document is under
+[Where the build differs from the docs](onboarding.md#where-the-build-differs-from-the-docs). Related: [Dump mode](dump-mode.md), [the slow reveal](slow-reveal.md), [pointing at things](pointing.md).
 
 
-Drafted 2026-11-24 in conversation; open to iteration. It replaces the current flow (described under
-[As built](onboarding.md#as-built)) once it's settled. Everything here is a hypothesis, like the principles.
+Drafted 2026-11-24 in conversation; open to iteration. It replaced the earlier flow. Everything here is a hypothesis, like the principles.
 
 ## The arc
 
@@ -34,16 +34,16 @@ Steps 1 to 4 set up Safe: the promise (2) and the tips (3) say it, and working h
 
 | # | Step | Goal (what we achieve) | Practice (what they learn) |
 | --- | --- | --- | --- |
-| 1 | **One paste, then the short form** (name, app) | No stall points, and Fuzz is running | None. Onboarding principle 9: one paste, then the browser |
-| 2 | **Fuzz introduces himself**, with the trust promise | They can repeat what they agreed to | None. Fuzz works for you. Nothing goes out without a yes, and what you do inside Fuzz can be undone |
+| 1 | **One paste, then the short form** (name, app). A line under the app question says Fuzz works best when that app is connected to the calendar, email and files (built 2026-11-30) | No stall points, and Fuzz is running | None. Onboarding principle 9: one paste, then the browser |
+| 2 | **Fuzz introduces himself**, with what's different about him and the trust promise. The difference is one line, from the principles: he shows his work, gives one decision at a time, and goes lighter on tired days (built 2026-11-30) | They can say what makes him different, and repeat what they agreed to | None. Fuzz works for you. Nothing goes out without a yes, and what you do inside Fuzz can be undone |
 | 3 | **The three guilt-free tips** | Lower the stakes before asking for anything | One queue, not a pile. Ask Fuzz to change things or hand a task back. Missing a session loses nothing |
 | 4 | **Working hours**, as the first Triage card | An easy first win, and Fuzz can place a time | Your time has edges, and Fuzz adapts to yours |
-| 5 | **Fuzz's task: schedule 30 minutes of Triage time** | A recurring event on their calendar, and the first trust moment | Decide at a fixed time and place; consistent beats optimal. The first action: Assign. Undo is shown in use |
+| 5 | **Fuzz's task: schedule 30 minutes of Triage time** | A recurring event on their calendar, and the first trust moment | Decide at a fixed time and place; consistent beats optimal. The first action: Assign. Undo is shown in use (Undo works until the event reaches the calendar) |
 | 5a | *Branch:* **calendar check**, only when there's no calendar access | Calendar works, or the calendar file | None. Access comes when it buys something |
-| 6 | **The New task page, with Dump mode** | The user's own content in Fuzz's hands | Get it out of your head. Don't sort while you dump. A small dump counts |
+| 6 | **The New task page, with Dump mode**, and a simple starter task already in the box, "Help me find a time for a regular check-in", which Fuzz introduces as "Let's start with a simple task" (built 2026-11-30) | The user's own content in Fuzz's hands | Get it out of your head. Don't sort while you dump. A small dump counts |
 | 7 | **The wait: Fuzz gets to know you, then what you can do with a task** | Don't lose them at the hand-off, and Fuzz learns what he can't read from a source | Check Triage instead of holding it in mind. Fuzz works while you're away. Every card is one choice. Hand it to Fuzz, or tell him anything about it |
 | 8 | **The first dump cards** | Their first real decisions | Decide small, one card at a time. Later and Book time come in the slow reveal, when Fuzz thinks a card suits one |
-| 9 | **The Guide, one part at a time** | They know where to start tomorrow | Start from the Guide, not from the pile |
+| 9 | **The Guide, one part at a time** (three parts: Triage was taught on the way in at step 7) | They know where to start tomorrow | Start from the Guide, not from the pile |
 | 10 | **Sources: email, then IM** (Fuzz's "Let me find your asks" task) | Fuzz finds asks they'd have to remember | Don't be the memory. Each source is answered on its own |
 | 11 | **Hand-over** | End on a start, with no setup debt | None. Setup cards and later tips take over |
 
@@ -63,7 +63,7 @@ Steps 1 to 4 set up Safe: the promise (2) and the tips (3) say it, and working h
 - **Step 6** is the first time the user hands Fuzz their own words. [Dump mode](dump-mode.md) is a toggle on the New task page (N), so
   there's no new screen. Fuzz asks for three things, not everything, with "add more any time". Nothing is committed
   until the user has seen Fuzz's split.
-- **Step 7 is two parts, both in Triage, while Fuzz works on the dump.** The Triage tab is ringed, as built.
+- **Step 7 is two parts, both in Triage, while Fuzz works on the dump.** Triage is on the Guide, so the way there is hinted: the Fuzz link, logo and name (demo), then Start with Triage picked on the Guide. There is no tab to ring (built 2026-11-30).
   - **Part 1, a few cards that help Fuzz get to know you.** Two or three, one tap each, in this order. Each is skippable
     (Esc), and answering counts as progress while skipping never counts against anyone. They are the setup-card kind:
     "Not now" comes back at most once, and nothing builds up. If the dump lands first, the unanswered ones wait and
@@ -98,6 +98,13 @@ Steps 1 to 4 set up Safe: the promise (2) and the tips (3) say it, and working h
 
 ## Open questions
 
+Answered with a default on 2026-11-26. Each stays a hypothesis.
+
 1. **Step 7's wait** needs a real executor run for the dump. How long is it, and is two or three cards the right number?
    If the dump is back in seconds, part 1 is skipped and part 2 moves into step 8, on the first card.
+   *Default, built:* three cards in part 1 (what gets in your way, how you like Fuzz to write, a look), then part 2; and if the dump is
+   already back when the wait would begin, part 1 is skipped and part 2 comes with the first card. The length of a real run hasn't been
+   measured, so three is a guess. A card skipped (Not now) never holds the dump up, and comes back once as a setup card.
 2. **Where does the first Triage time go** when working hours are "no fixed hours"?
+   *Default, built:* 3 pm on weekdays, kept fixed. With fixed hours it's 60% of the way through the day, to the half hour, never at the
+   start (8:00 to 18:30 gives 2:30 pm). Moving it is the user's call.

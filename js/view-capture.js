@@ -81,6 +81,27 @@
     return h;
   }
   var IDLE_LINE = 'Get it out of your head. I’ll sort it later.';
+  var STARTER_LINE = 'Let’s start with a simple task. Change it if you like.';
+  var starterShown = false;   /* the starter is put in the box once per page load */
+  var DUMP_LINE = 'Put it all in. Don’t sort it as you go. I’ll do that.';
+  /* Dump mode (docs/dump-mode.md): the same box, for everything on your mind at once. Fuzz splits it and you check it
+     before anything is made. The groups are Fuzz's guess from the wording, so each item can be moved. */
+  var dumpOn = false, dumpItems = null;
+  var DUMP_GROUPS = [['task', 'Tasks I’ll look into'], ['note', 'Kept as notes'], ['later', 'For later'], ['done', 'Already done, or not yours']];
+  function dumpHTML() {
+    if (!dumpItems) return '';
+    var h = '<h1 id="dump-h" class="cap-title" tabindex="-1">Here’s how I’d sort it</h1><p class="meta">Untick anything you don’t want. Nothing is made until you say.</p>';
+    DUMP_GROUPS.forEach(function (g) {
+      var rows = dumpItems.map(function (it, i) { return it.kind === g[0] ? { it: it, i: i } : null; }).filter(Boolean);
+      if (!rows.length) return;
+      h += '<fieldset class="dump-group"><legend>' + g[1] + '</legend><ul class="dump-list">' + rows.map(function (r) {
+        return '<li class="dump-item"><label class="check dump-keep"><input type="checkbox" data-dk="' + r.i + '"' + (r.it.keep ? ' checked' : '') + '><span class="sr">Keep: ' + esc(r.it.text) + '</span></label>' +
+          '<input class="fld dump-text" type="text" data-dt="' + r.i + '" value="' + esc(r.it.text) + '" aria-label="Item ' + (r.i + 1) + '">' +
+          '<select class="dump-kind" data-dg="' + r.i + '" aria-label="Where it goes">' + DUMP_GROUPS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.it.kind ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></li>';
+      }).join('') + '</ul></fieldset>';
+    });
+    return h + '<div class="actions cap-actions"><button type="button" class="btn primary" id="dump-go">Keep these</button><button type="button" class="btn" id="dump-back">Edit my words</button></div>';
+  }
 
   function statusFor(c) {
     var it = c.ref ? Store.item(c.ref) : null;
@@ -116,7 +137,9 @@
     var startSeries = !!(info && info.params && info.params.series === 'start');
     if (startSeries) serPick = { start: true };
     /* The first New task screen teaches dictation; during the onboarding, Esc leads back to it */
-    var ob = Onboard.onCapture();
+    var ob = Onboard.onCapture(), canDump = Live.on();
+    if (ob && ob.dump) dumpOn = true;
+    if (ob && ob.review) dumpItems = ob.review.map(function (x) { return Object.assign({}, x); });
     /* Same shape as Triage: the full Fuzz on a perch with his speech bubble, then one card.
        He's for looking at; the capture confirmation reaches screen readers through Say.announce. */
     root.innerHTML = '<section class="capture" aria-labelledby="cap-h"><div class="stage cap-stage" id="stage">' +
@@ -134,14 +157,61 @@
           '<div class="cap-dropzone" aria-hidden="true"><b>Drop it here</b><small>Fuzz reads it along with your task.</small></div>' +
           '<input type="file" id="file" multiple hidden></div>' +
         (ob && ob.tip && Dictate.supported ? '<p class="cap-tip" id="cap-tip">' + Fuzz.mini('good', { cls: 'tip-fz' }) + '<span>' + esc(ob.tip) + '</span></p>' : '') +
-        '<div class="actions cap-actions"><button type="button" class="btn primary" id="cap-go" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Capture</button>' +
-          '</div>' +
-      '</div></div>' +
+        '<div class="actions cap-actions"><button type="button" class="btn primary" id="cap-go" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="cap-golbl">Capture</span></button>' +
+          (canDump ? '<label class="check cap-dumpbtn"><input type="checkbox" id="cap-dump"' + (dumpOn ? ' checked' : '') + '> <span>Dump mode</span></label>' : '') + '</div>' +
+      '</div>' +
+      '<div class="card cap-card dump-review" id="dump-review" aria-labelledby="dump-h"' + (dumpItems ? '' : ' hidden') + '>' + dumpHTML() + '</div></div>' +
       '<section class="recent"><h2>Captured recently</h2><ul class="cap-list" id="cap-list"></ul>' +
         '<p class="fine">Tasks from email, Slack and meetings arrive in triage on their own, so you only need to capture the ones that start in your head.</p></section></section>';
     var $ = function (s) { return root.querySelector(s); };
     var ta = $('#cap-text'), go = $('#cap-go');
-    function sync() { go.disabled = ta.value.trim() === '' && attached.length === 0; }
+    function sync() { go.disabled = ta.value.trim() === '' && (dumpOn || attached.length === 0); }
+    /* Dump mode changes what the box says and what the button does; the words you've typed stay */
+    function paintMode() {
+      ta.placeholder = dumpOn ? 'Everything on your mind, in any order. For example: reply to Dana about the venue, the printer needs toner, call the dentist' : 'For example: send Sam the slides from Tuesday';
+      ta.rows = dumpOn ? 8 : 4; $('#cap-golbl').textContent = dumpOn ? 'Sort it' : 'Capture'; sync();
+    }
+    function showReview(on) {
+      var rv = $('#dump-review'), card0 = root.querySelector('.cap-card:not(.dump-review)');
+      rv.hidden = !on; card0.hidden = on;
+      if (on) { rv.innerHTML = dumpHTML(); var hh = $('#dump-h'); if (hh) hh.focus({ preventScroll: true }); } else ta.focus();
+    }
+    function splitDump(text) {
+      go.disabled = true;
+      var asked = Onboard.active() ? Onboard.dumpSplit(text) : Live.dumpSplit(text);
+      asked.then(function (r) {
+        dumpItems = r.items.map(function (x) { return Object.assign({}, x); });
+        showReview(true);
+        var line = 'Here’s how I’d sort it. Nothing is made until you say.'; Fuzz.say(line, { type: false }); Say.announce(line);
+      }, function (e) { sync(); Fuzz.say(e.message, { type: false }); });
+    }
+    function backToWords() {
+      var words = (dumpItems || []).map(function (x) { return x.text; }).join('\n');
+      dumpItems = null; if (Onboard.active()) Onboard.dumpDiscard().catch(function () {});
+      ta.value = words; draft = words; showReview(false); sync();
+    }
+    function keepDump() {
+      var go2 = $('#dump-go'); if (go2) go2.disabled = true;
+      Store.dumpCommit(dumpItems.map(function (x) { return { text: x.text, kind: x.kind, keep: x.keep }; }), 'Sorted your dump').then(function (res) {
+        dumpItems = null; ta.value = ''; draft = ''; showReview(false); sync();
+        Fuzz.pAnim('hop'); Fuzz.checkGlyph(1300);
+        if (Onboard.active()) return Onboard.dumped(res);
+        return Live.sync().then(function () {
+          confirm = res.tasks.length ? 'Got all of it. I’m looking into the tasks now, and the rest is kept.' : 'Nothing needed doing, so I’ve kept it all. Nothing is lost.';
+          paintSay(); Say.announce(confirm);
+        });
+      }, function (e) { if (go2) go2.disabled = false; Fuzz.say('I couldn’t save that: ' + e.message, { type: false }); });
+    }
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('#dump-go')) keepDump(); else if (e.target.closest('#dump-back')) backToWords();
+    });
+    root.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.id === 'cap-dump') { dumpOn = t.checked; paintMode(); paintSay(); return; }
+      if (t.dataset.dk != null) dumpItems[+t.dataset.dk].keep = t.checked;
+      else if (t.dataset.dg != null) { var it = dumpItems[+t.dataset.dg]; it.kind = t.value; if (t.value === 'done') it.keep = false; else if (!it.keep && it.kind !== 'done') it.keep = true; $('#dump-review').innerHTML = dumpHTML(); }
+    });
+    root.addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.dt != null) dumpItems[+e.target.dataset.dt].text = e.target.value; });
     function paintFiles() { $('#files').innerHTML = pickHTML() + attachedHTML(); sync(); }
     function paintPlus() { $('#cap-plusrow').innerHTML = plusHTML(); }
     function closePlus(focus) { plusOpen = false; panel = null; panelQ = ''; paintPlus(); if (focus) $('#cap-plus').focus(); }
@@ -224,9 +294,13 @@
     function paintList() { $('#cap-list').innerHTML = listHTML(); }
     /* What you've typed survives leaving the page, so Esc never costs you a half-written thought. */
     ta.value = draft;
-    ta.addEventListener('input', function () { draft = ta.value; sync(); nudge(); if (confirm) { confirm = ''; paintSay(); } });
+    /* The first sitting's blank page starts with a simple task already in the box (Onboard.onCapture), once: it is the user's to
+       change or clear, and Fuzz says so until they do. */
+    var starterOn = false;
+    if (ob && ob.starter && !draft && !starterShown) { ta.value = draft = ob.starter; starterShown = starterOn = true; }
+    ta.addEventListener('input', function () { draft = ta.value; if (starterOn && ta.value !== ob.starter) { starterOn = false; paintSay(); } sync(); nudge(); if (confirm) { confirm = ''; paintSay(); } });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } });
-    function paintSay() { Fuzz.say(confirm || (ob && ob.back ? 'One real thing on your plate. I’m listening.' : IDLE_LINE), { type: false }); }
+    function paintSay() { Fuzz.say(confirm || (starterOn ? STARTER_LINE : dumpOn ? DUMP_LINE : ob && ob.back ? 'One real thing on your plate. I’m listening.' : IDLE_LINE), { type: false }); }
     /* Mood for a moment, then back to idle (unless something else has changed it since). */
     function moodFor(m, ms) {
       clearTimeout(moodTimer); Fuzz.setMood(m);
@@ -275,6 +349,7 @@
 
     function submit() {
       var text = ta.value.trim();
+      if (dumpOn && canDump) { if (text) splitDump(text); return; }   /* Dump mode: Fuzz splits it, and nothing is made yet */
       if (!text && !attached.length) return;
       var picked = attached.slice(), docs = picked.map(function (f) { return f.name; }), into = serPick, extra = refs;
       if (into && into.start && !text) { Fuzz.say('Say what the series is about first: that note is where Fuzz starts.', { type: false }); ta.focus(); return; }
@@ -294,7 +369,8 @@
     }
     go.addEventListener('click', submit);
     Fuzz.mount(root, {});
-    paintFiles(); paintList(); paintSay(); nudge();
+    paintFiles(); paintList(); paintSay(); nudge(); paintMode();
+    if (dumpItems) { var cc = root.querySelector('.cap-card:not(.dump-review)'); cc.hidden = true; Fuzz.say('Here’s how I’d sort it. Nothing is made until you say.', { type: false }); }
     if (startSeries) Fuzz.say('Say what the series is about. I’ll gather what goes with it, and you check it in Triage.', { type: false });
     unsub = Store.on(function () { paintList(); });
     timer = setInterval(paintList, 2000);
@@ -302,13 +378,14 @@
     escKey = function (e) {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
       e.preventDefault();
+      if (dumpItems) { backToWords(); return; }   /* back from Fuzz's split to your words */
       if (plusOpen && panel) { backToList(); return; }   /* in a panel, Esc goes back to the list first */
       if (plusOpen) { closePlus(true); return; }
       /* Escape stops listening first, keeping what was heard */
       if (Dictate.active()) Dictate.stop(); else App.navigate(ob && ob.back && Onboard.active() ? ob.back : '#/guide');   /* back to the Guide, like the label says */
     };
     document.addEventListener('keydown', escKey);
-    ta.focus();
+    if (!dumpItems) ta.focus();
   };
   V.unmount = function () {
     document.removeEventListener('keydown', escKey);

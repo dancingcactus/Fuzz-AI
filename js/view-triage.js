@@ -1408,7 +1408,8 @@
     var sc = $('#setupcard'); sc.hidden = false; sc.className = 'card setupcard enter';
     paintSetup();
     $('#sc-h').focus({ preventScroll: true });
-    Fuzz.setMood('eager'); Fuzz.say({ hours: 'First, a quick question.', lookup: 'One thing that would help me help you.', folder: 'Quick one, while I think of it.', theme: 'Fancy a change of scenery?' }[c.name], { type: false });
+    Fuzz.setMood('eager'); Fuzz.say({ hours: 'First, a quick question.', lookup: 'One thing that would help me help you.', folder: 'Quick one, while I think of it.', theme: 'Fancy a change of scenery?',
+      blocker: 'A quick one, while I look into your tasks.', style: 'One more quick one.', actions: 'One thing before your first card.' }[c.name], { type: false });
     return true;
   }
   function appName() { var e = scState.card.engine; return e === 'copilot' ? 'Copilot' : 'Claude Code'; }
@@ -1418,11 +1419,15 @@
   function paintSetup() {
     var c = scState.card, sc = $('#setupcard'), h = '<div class="tagrow"><span class="src">From Fuzz</span></div>', not = scBtn('later', 'Not now', 'Esc', 'Escape');
     if (c.name === 'hours') h = hoursHTML(c);
-    else if (c.name === 'folder') {
+    else if (KNOW[c.name]) h = knowHTML(c, h, not);
+    else if (c.name === 'actions') {
+      h += '<h2 id="sc-h" tabindex="-1">Every card is one choice</h2><p>You can hand it to me, and I’ll take it from there. Press <kbd>E</kbd> to tell me anything about it: who it’s really for, or what’s changed.</p>' +
+        scActions(scBtn('yes', 'Got it', '↵'), []);
+    } else if (c.name === 'folder') {
       h += '<h2 id="sc-h" tabindex="-1">Can I save files for you?</h2><p>Some tasks end in a document, a spreadsheet or a checklist. I’d keep them in <b>Documents › Fuzz</b>, one folder per task. Nothing in it is sent anywhere.</p>' +
         scActions(scBtn('yes', 'Yes, use Documents › Fuzz', '↵'), [not]);
     } else if (c.name === 'theme') {
-      h += '<h2 id="sc-h" tabindex="-1">Want a different colour?</h2><p>Pick one and it changes straight away. This is the only time I’ll ask; Settings has the rest.</p>' +
+      h += '<h2 id="sc-h" tabindex="-1">Want a different colour?</h2><p>Pick one and it changes straight away. Settings has the rest.</p>' +
         '<div class="palettes sc-pals" role="group" aria-label="Theme">' + Themes.list.map(function (t) {
           var p = Themes.palette(t.id, Themes.resolveMode(App.prefs().mode), App.prefs().contrast), on = t.id === App.prefs().theme;
           return '<button type="button" class="pal" data-sc-theme="' + t.id + '" aria-pressed="' + on + '"><span class="pal-sw" style="background:' + p.bg + ';border-color:' + p.line + '"><i style="background:' + p.accent + '"></i><i style="background:' + p.link + '"></i><i style="background:' + p.ink + '"></i></span><span class="pal-n">' + esc(t.name) + '</span></button>';
@@ -1445,6 +1450,19 @@
       }
     }
     sc.innerHTML = h;
+  }
+  /* Step 7, part 1 (docs/onboarding-flow.md): two one-tap questions that help Fuzz get to know you. Not now (Esc) is an
+     answer: it comes back once, as a setup card. */
+  var KNOW = {
+    blocker: { q: 'What usually gets in your way?', p: 'I can’t read this from anywhere. I’ll use it to pick what I offer first.',
+      opts: [['starting', 'Starting'], ['remembering', 'Remembering'], ['too_many', 'Too many things at once'], ['interrupted', 'Being interrupted']] },
+    style: { q: 'How do you like me to write?', p: 'I’ll keep it as a starting guess. Drafts don’t use it yet, so tell me what to change when I write one.',
+      opts: [['short_plain', 'Short and plain'], ['short_warm', 'Short and warm'], ['fuller_plain', 'A bit fuller, plain'], ['fuller_warm', 'A bit fuller, warm']] }
+  };
+  function knowHTML(c, h, not) {
+    var k = KNOW[c.name], pick = function (o, n) { return { n: n, act: '', label: o[1], attrs: 'data-sc="ans:' + o[0] + '"' }; };
+    return h + '<h2 id="sc-h" tabindex="-1">' + esc(k.q) + '</h2><p>' + esc(k.p) + '</p>' + CardActions.render({ cls: 'sc', lead: { answer: pick(k.opts[0], 1) }, row: [
+      { answer: pick(k.opts[1], 2) }, { answer: pick(k.opts[2], 3), menu: { theme: 'answers', label: 'Other ways to answer', items: [{ answer: pick(k.opts[3], 4) }] } }, not] });
   }
   /* Fuzz's first question during the onboarding: when you work. The usual hours are the first answer, so
      one key does it; Different hours opens a picker. Esc keeps the usual hours for now. */
@@ -1516,10 +1534,14 @@
   function setupAnswer(what) {
     var c = scState.card;
     if (c.name === 'hours') return hoursAnswer(what);
+    var oops = function (e) { Say.tell('I couldn’t save that: ' + e.message, { stay: true }); };
+    if (c.name === 'actions') return Onboard.answerSetup('actions', 'yes').then(function () { Onboard.knowDone('actions'); closeSetup(null); }, oops);
+    if (KNOW[c.name] && what.indexOf('ans:') === 0)   /* what gets in your way, how you like me to write */
+      return Onboard.answerKnow(c.name, what.slice(4)).then(function () { closeSetup('Thanks. That helps.'); }, oops);
     if (what === 'later') {
       if (c.name === 'theme' && App.prefs().theme !== scState.theme) App.setTheme(scState.theme);
-      Onboard.answerSetup(c.name, 'not_now');
-      return closeSetup('Okay.');
+      /* the answer is in before the next card is chosen, or the same one would come straight back */
+      return Onboard.answerSetup(c.name, 'not_now').then(function () { closeSetup('Okay.'); }, function () { closeSetup('Okay.'); });
     }
     if (what === 'look') { scState.error = null; return lookUp(); }
     if (what === 'allow') {
@@ -1561,6 +1583,15 @@
     var old = stack.querySelector('.empty'); if (old) old.remove();
     var working = Store.inState('working', 'queued'), review = Store.inState('review'), s = Store.stats();
     var e = document.createElement('div'); e.className = 'empty';
+    /* The first sitting's wait (step 7): Fuzz is on your dump, and the decisions will wait here */
+    var wk = Onboard.waiting();
+    if (wk) {
+      e.innerHTML = wk === 'sources' ? '<h2>I’m asking your app what it can reach</h2><p class="meta">A question for each source will wait here. I only read, and nothing goes out without your yes.</p>' +
+        '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually about a minute.</p>'
+        : '<h2>I’m looking into what you gave me</h2><p class="meta">Your tasks will wait here, one card at a time, so you don’t have to hold them in your head.</p>' +
+        '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually a minute or two.</p>';
+      stack.appendChild(e); e.querySelector('h2').tabIndex = -1; return;
+    }
     var h = '', n = cleared(), sentN = Store.sentCount(), wait = Store.deferredCount(), next = upNextHTML();
     /* End on what you did (peak-end): a short recap of the session */
     var recap = n ? '<p class="recap">You cleared ' + n + (n === 1 ? ' card' : ' cards') + (sentN ? ' and sent ' + sentN : '') + '.' + (working.length ? ' Fuzz has ' + working.length + ' going.' : '') + '</p>' : '';
