@@ -589,7 +589,12 @@
   /* Live, the hours card has already shown the question and the decision; the demo has no hours card, so its first card shows all */
   var WALKS = { card: { list: function () { return Live.on() ? CARD_TOUR.slice(1, 4) : CARD_TOUR; }, key: 'cardtour' },
     hours: { list: function () { return HOURS_TOUR; }, key: 'hourstour' } };
-  var tourAt = 0, tourTimer = 0, tourKind = 'guide', tourSpotKey = '';
+  var tourAt = 0, tourTimer = 0, tourKind = 'guide', tourSpotKey = '', tourSpot = null;
+  /* The walk's ring, and only the walk's: the pointer (js/pointer.js) rings its control with the same class */
+  function tourRing(el) {
+    if (tourSpot && tourSpot !== el) tourSpot.classList.remove('onb-spot', 'onb-new');
+    tourSpot = el; if (el) el.classList.add('onb-spot');
+  }
   function walk() { return WALKS[tourKind]; }
   function tourList() { return walk() ? walk().list() : TOUR; }
   function hoursCardShown() { var sc = document.getElementById('setupcard'); return !!(sc && !sc.hidden && sc.querySelector('[data-hq]')); }
@@ -648,10 +653,9 @@
     if (!tourOK()) return tourEnd(true);
     var el = tourEl();
     /* the ring stays put while it's on the right part, so it never restarts its settle */
-    document.querySelectorAll('.onb-spot').forEach(function (b) { if (b !== el) b.classList.remove('onb-spot', 'onb-new'); });
+    tourRing(el);
     if (!el) { tip.classList.add('free'); tip.style.left = tip.style.top = ''; return; }
     tip.classList.remove('free');
-    el.classList.add('onb-spot');
     var spotKey = tourKind + ':' + tourAt;
     if (tourSpotKey !== spotKey) { el.classList.add('onb-new'); tourSpotKey = spotKey; }   /* the settle is once per stop, not each time the page redraws it */
     var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 14;
@@ -666,7 +670,7 @@
   function tourEnd(quiet) {
     clearInterval(tourTimer); tourTimer = 0;
     window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace);
-    document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot', 'onb-new'); });
+    tourRing(null);
     tourSpotKey = '';
     var tip = document.getElementById('onb-tour'); if (tip) tip.remove();
     if (quiet) tourAt = 0;

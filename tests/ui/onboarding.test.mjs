@@ -73,6 +73,15 @@ test('the demo sitting, end to end: type one task, the wait points at Triage, th
   assert.equal(await page.locator('.card [data-act="schedule"], .card [data-act="book"]').count(), 0, 'Later and Book time are not shown yet');
   /* the first card is walked part by part: the question first, and Skip ends only that walk */
   await page.locator('#onb-tour h2').filter({ hasText: 'The question' }).waitFor();
+  /* the ring stays on while the walk is on that part: the pointer's quiet ticks used to take it off and the walk put it
+     back, a blink twice a second */
+  const blinks = await page.evaluate(() => new Promise(res => {
+    const el = document.querySelector('.card #ask'); let off = el.classList.contains('onb-spot') ? 0 : 1;
+    const mo = new MutationObserver(() => { if (!el.classList.contains('onb-spot')) off++; });
+    mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(() => { mo.disconnect(); res(off); }, 1500);
+  }));
+  assert.equal(blinks, 0, 'the ring on the question never goes off');
   await page.locator('#onb-tour [data-tour="skip"]').click();
   await page.locator('#onb-tour').waitFor({ state: 'detached' });
   await page.locator('.card .ca-lead-btn[data-act="assign"]').click();

@@ -17,11 +17,14 @@
   }
   /* how: 'took' when the user used what was pointed at; anything else, it just went */
   function unpoint(how) {
+    var ring = ptr.target;
     if (ptr.offer) {   /* an offer is made once: whatever came next, it has been said */
       var key = ptr.key; ptr = {};
       offerGone(key, how === 'took' ? 'took' : 'passed');
     }
-    document.querySelectorAll('.onb-spot').forEach(function (b) { b.classList.remove('onb-spot', 'onb-new'); });
+    /* only the ring this pointer put up: the card walks (js/onboarding.js) ring their parts with the same class, and
+       clearing theirs on every quiet tick made the ring blink on and off */
+    if (ring) ring.classList.remove('onb-spot', 'onb-new');
     var p = document.getElementById('onb-pointer'); if (p) p.remove();
     window.removeEventListener('resize', place);
     ptr = { key: '', target: null };
