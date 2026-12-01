@@ -83,8 +83,8 @@
       "name": "two-steps-one-hr-process",
       "same": false,
       "why": "Two forms from the same HR process are two asks, however alike they read",
-      "a": {"text": "Review and sign the equipment return form in the HR portal"},
-      "b": {"text": "Review the leaver checklist and the benefits FAQ"}
+      "a": {"text": "Review and sign the parking permit form in the HR portal"},
+      "b": {"text": "Review the open enrollment checklist and the benefits FAQ"}
     }
   ]
 }

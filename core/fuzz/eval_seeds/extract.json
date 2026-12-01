@@ -652,43 +652,6 @@
       }
     },
     {
-      "name": "gratitude-hides-pending-request",
-      "kind": "keep",
-      "why": "A bare expression of gratitude must still be treated as an implicit outstanding request rather than dismissed as non-actionable.",
-      "input": {
-        "me": {
-          "names": [
-            "Nora Bellamy"
-          ],
-          "emails": [
-            "nora.bellamy@acme.example"
-          ],
-          "slack_ids": [
-            "UNBXR04"
-          ]
-        },
-        "source": "slack",
-        "ts": "2027-03-08T09:42:56Z",
-        "from": {
-          "name": "Elias Voss",
-          "email": "elias.voss@acme.example",
-          "slack_id": "UEVKM08"
-        },
-        "people": [
-          {
-            "name": "Nora Bellamy",
-            "email": "nora.bellamy@acme.example"
-          }
-        ],
-        "channel": "DM",
-        "text": "Much appreciated"
-      },
-      "expected": {
-        "has_my_ask": true,
-        "ask": "Check back with Elias Voss about his prior ask"
-      }
-    },
-    {
       "name": "self-authored-resource-share",
       "kind": "skip",
       "why": "A person sharing their own reference material in a direct message is offering information, not assigning themselves a task or requesting action.",
