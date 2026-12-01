@@ -104,7 +104,7 @@
     Store.queue().filter(function (it) {
       return it.kind === 'task' && it.state === 'triage' && (!it.cardKind || it.cardKind === 'task') &&
         !it.handedBack && !it.result && !it.review && !it.checkBack && !it.foundOut && !it.blockEnd &&
-        !it.kickoff && !it.group && !it.joinReply && !it.needsPermission && !it.nudged;
+        !it.kickoff && !it.askOnly && !it.group && !it.joinReply && !it.needsPermission && !it.nudged;
     }).forEach(add);
     return out;
   }

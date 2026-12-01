@@ -26,7 +26,7 @@ class Jump(CoreCase):
 
     def test_early_steps_have_no_hours_and_no_tasks(self):
         v = debug_steps.jump(self.core, "hours")
-        self.assertEqual((v["hours_set"], v["hours"]["hours"], self.n()), (False, None, 1), "only the Triage time you asked for")
+        self.assertEqual((v["hours_set"], v["hours"]["hours"], self.n()), (False, None, 2), "only the Triage time you asked for, and Fuzz's question made with the app")
         v = debug_steps.jump(self.core, "intro")
         self.assertEqual((v["name"], v["app"]), (None, None))
 

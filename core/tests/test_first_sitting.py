@@ -264,18 +264,16 @@ class GetToKnowYou(CoreCase):
             if not c:
                 break
             names.append(c["name"])
-            if c["name"] == "blocker":
-                onboarding.answer_setup(self.core, "blocker", "not_now")   # skipped: it isn't asked again here
-            else:
-                onboarding.answer_setup(self.core, c["name"], "yes")
-        self.assertEqual(names, ["blocker", "theme"])   # how Fuzz writes is held back; what a task offers is a bubble, not a card
+            onboarding.answer_setup(self.core, c["name"], "not_now")   # skipped: it isn't asked again here
+        # how Fuzz writes is held back; what gets in your way is a task in Triage; what a task offers is a bubble
+        self.assertEqual(names, ["theme"])
         onboarding.update(self.core, {"done": True})
         onboarding.answer_setup(self.core, "lookup", "yes")
         onboarding.answer_setup(self.core, "folder", "yes")
         self.clock.advance(days=1)
         c = onboarding.view(self.core)["setup_card"]
-        self.assertEqual((c["name"], c["again"]), ("blocker", True))   # back once, as a setup card
-        onboarding.answer_know(self.core, "blocker", "interrupted")
+        self.assertEqual((c["name"], c["again"]), ("theme", True))   # back once, as a setup card
+        onboarding.answer_setup(self.core, "theme", "yes")
         self.assertIsNone(onboarding.view(self.core)["setup_card"], "style never comes back while it's held")
 
     def test_answers_are_kept_and_checked(self):
@@ -313,3 +311,34 @@ class Routes(Server):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GetsInTheWay(CoreCase):
+    """"What usually gets in your way?" is a task of Fuzz's in Triage, made when the app is set up."""
+    def test_made_once_when_the_app_is_set_with_its_answers(self):
+        self.assertIsNone(onboarding.blocker_task_id(self.core))
+        onboarding.update(self.core, {"ack": "intro", "name": "Sam", "app": "claude-code"})
+        tid = onboarding.blocker_task_id(self.core)
+        t = tasks.get(self.core, tid)
+        self.assertEqual(t["state"], "triage")
+        self.assertEqual(t["question"], "What usually gets in your way?")
+        self.assertEqual(t["quick_answers"], list(onboarding.BLOCKER_LABELS.values()))
+        onboarding.update(self.core, {"name": "Sam"})
+        self.assertEqual(onboarding.blocker_task_id(self.core), tid, "made once")
+        self.assertNotIn(tid, onboarding.load(self.core)["task_ids"], "not part of the dump")
+
+    def test_an_answer_is_kept_and_clears_the_task(self):
+        onboarding.update(self.core, {"ack": "intro", "app": "claude-code"})
+        tid = onboarding.blocker_task_id(self.core)
+        with self.assertRaises(FuzzError):
+            actions.task_action(self.core, tid, "assign", {"instructions": "Laziness."})
+        out, _ = actions.task_action(self.core, tid, "assign", {"instructions": "Too many things at once.\nmostly mornings"})
+        self.assertEqual((out["answer"], out["state"]), ("too_many", "done"))
+        self.assertEqual(onboarding.load(self.core)["answers"]["blocker"], "too_many")
+        self.assertEqual(self.core.config["me"]["gets_in_the_way"], "too_many")
+
+
+class NothingToDumpYet(CoreCase):
+    def test_nothing_right_now_goes_on_to_the_guide_tour(self):
+        self.assertEqual(debug_steps.jump(self.core, "dump")["step"], "dump")
+        self.assertEqual(onboarding.update(self.core, {"ack": "nodump"})["step"], "tour")

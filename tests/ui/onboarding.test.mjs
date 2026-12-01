@@ -188,10 +188,10 @@ test('the tour points at Something else, New task, the menu and the way back to 
     await tip.locator('h2').waitFor();
     assert.doesNotMatch(await tip.textContent(), /\d+ of \d+/);
     await page.locator('.onb-spot').waitFor();   /* the spotlight follows the Guide's rows, which redraw: it lands within a beat */
-    seen.push([(await tip.locator('h2').textContent()).trim(), await page.evaluate(() => { const e = document.querySelector('.onb-spot'); return e && (e.classList.contains('brand') ? 'brand' : e.dataset.pick || e.id || e.textContent.trim()); })]);
+    seen.push([(await tip.locator('h2').textContent()).trim(), await page.evaluate(() => { const e = document.querySelector('.onb-spot'); return e && (e.dataset.pick || e.id || e.textContent.trim()); })]);
     await tip.locator('[data-tour="next"]').click();
   }
-  assert.deepEqual(seen, [['Something else', 'else'], ['New task', 'g-new'], ['Everything else', 'menubtn'], ['Back to the Guide', 'brand']]);
+  assert.deepEqual(seen, [['Something else', 'else'], ['New task', 'g-new'], ['Everything else', 'menubtn'], ['Back to the Guide', 'where']]);
   await page.waitForFunction(() => !document.querySelector('#onb-tour') && !Onboard.active());
   assert.equal(await page.locator('.onb-spot').count(), 0);
 });

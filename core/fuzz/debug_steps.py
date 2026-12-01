@@ -110,7 +110,7 @@ def jump(core, step):
     target, notes = sitting.index(step), []
     old = onboarding.load(core)
     st = onboarding._blank()
-    keep = ["kickoff_task"]
+    keep = ["kickoff_task", "blocker_task"]   # Fuzz's own tasks are made once, whatever the jump
     if target > sitting.index("ask"):
         keep += ["triage_task", "triage_at", "triage_via", "triage_options", "triage_asked"]
     else:   # asking again: the earlier Triage time task is let go if it's still waiting (never deleted), and forgotten

@@ -100,7 +100,8 @@ STEPS = [
     Step("calendar", "5a · Calendar check", "#/welcome", lambda c: c.triage_state == "queued", blocks_capture=True),
     Step("booked", "5 · Triage time booked", "#/welcome",
          lambda c: c.triage_state == "done" and bool(c.st.get("triage_via")) and not c.acked("booked"), talk=True, blocks_capture=True),
-    Step("dump", "6 · New, in Dump mode", "#/welcome", lambda c: not c.dumped and c.st.get("dump") is None),
+    # "Nothing right now" (the nodump ack) passes it, the wait and the first cards, on to the Guide tour
+    Step("dump", "6 · New, in Dump mode", "#/welcome", lambda c: not c.dumped and c.st.get("dump") is None and not c.acked("nodump")),
     Step("review", "6 · Check Fuzz’s split", "#/capture", lambda c: c.st.get("dump") is not None),
     # Fuzz is looking into the dump (or a plain capture hasn't reached the core yet), and nothing has landed in Triage
     Step("wait", "7 · The wait", "#/guide",
@@ -116,7 +117,7 @@ STEPS = [
 BY_NAME = {s.name: s for s in STEPS}
 NAMES = tuple(s.name for s in STEPS) + ("done",)
 TALK = tuple(s.name for s in STEPS if s.talk)
-ACKABLE = TALK + ("hours", "dump", "first_cards")   # the facts only the page sees: skipped hours, a capture on its way, the first decision
+ACKABLE = TALK + ("hours", "dump", "nodump", "first_cards")   # the facts only the page sees: skipped hours, a capture on its way, the first decision
 RENAMED = {"question": "hours", "cards": "first_cards", "how": "ask", "capture": "dump", "card": "first_cards",
            "checkin": "tour"}   # step names an earlier build saved, and what they are now
 
@@ -144,4 +145,4 @@ def at(name):
 def acks_before(name):
     """The acks a sitting saved as a cursor at `name` had already given: how an earlier build's file carries on."""
     i = index(name)
-    return {a: True for a in ACKABLE if index(a) < i}
+    return {a: True for a in ACKABLE if a in NAMES and index(a) < i}   # nodump is a fact, not a step: no earlier build saved it

@@ -91,7 +91,8 @@ and 9 to 11 are Let Fuzz carry it.
     "Not now" comes back at most once, and nothing builds up. If the dump lands first, the unanswered ones wait and
     come back later as setup cards, so they never delay step 8.
     - **What usually gets in your way?** Starting, remembering, too many things at once, or being interrupted. Fuzz
-      can't read this from any source. It sets which practices he offers first in the slow reveal (see its open
+      can't read this from any source. (Since 2026-12-01 it's a real task in Triage, made when the app is set up, not a
+      card in the wait.) It sets which practices he offers first in the slow reveal (see its open
       question on who gets first offer).
     - *(Held back, 2026-12-01: **How do you like me to write?** waits until drafts use the answer. It comes back by adding
       `style` to `KNOW_CARDS` and `SETUP_CARDS` in `core/fuzz/onboarding.py`.)*

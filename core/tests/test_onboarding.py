@@ -108,27 +108,41 @@ class SetupCards(CoreCase):
         c = onboarding.view(self.core)["setup_card"]
         return c and c["name"]
 
+    def hours_set(self):
+        onboarding.set_hours(self.core, {"hours": [9, 17], "weekends": False})
+
     def test_none_until_the_onboarding_is_over(self):
         self.assertIsNone(self.card())
         onboarding.update(self.core, {"done": True})
+        self.assertEqual(self.card(), "hours")   # skipped in the sitting: it comes back first, once
+        self.hours_set()
+        self.assertEqual(self.card(), "lookup")
+
+    def test_skipped_hours_come_back_once(self):
+        onboarding.update(self.core, {"done": True})
+        onboarding.answer_setup(self.core, "hours", "not_now")
+        self.clock.advance(days=1)
+        c = onboarding.view(self.core)["setup_card"]
+        self.assertEqual((c["name"], c["again"]), ("hours", True))
+        onboarding.answer_setup(self.core, "hours", "not_now")
         self.assertEqual(self.card(), "lookup")
 
     def test_in_order_one_at_a_time(self):
+        self.hours_set()
         onboarding.update(self.core, {"done": True})
         onboarding.answer_setup(self.core, "lookup", "yes")
         self.assertEqual(self.card(), "folder")
         v = onboarding.answer_setup(self.core, "folder", "yes")
         self.assertEqual(outputs.folder(self.core), self.folder)
         self.assertTrue(os.path.isdir(self.folder))
-        # what the first sitting left unanswered comes back, in order: what gets in your way, then the look (how Fuzz
-        # writes is held back until drafts use it)
-        self.assertEqual(v["setup_card"]["name"], "blocker")
-        onboarding.answer_know(self.core, "blocker", "starting")
-        self.assertEqual(self.card(), "theme")
+        # what the first sitting left unanswered comes back: the look (how Fuzz writes is held back until drafts use it,
+        # and what gets in your way is a task in Triage)
+        self.assertEqual(v["setup_card"]["name"], "theme")
         onboarding.answer_setup(self.core, "theme", "yes")
         self.assertIsNone(self.card())
 
     def test_not_now_comes_back_at_most_once(self):
+        self.hours_set()
         onboarding.update(self.core, {"done": True})
         onboarding.answer_setup(self.core, "lookup", "not_now")
         self.assertIsNone(self.card())   # it holds its place; nothing jumps ahead of it
@@ -144,8 +158,9 @@ class SetupCards(CoreCase):
         cfg["read"]["tools"]["copilot"] = ["Glean"]
         self.core.save_config(cfg)
         setup.set_folder(self.core, self.folder)
+        self.hours_set()
         onboarding.update(self.core, {"done": True})
-        self.assertEqual(self.card(), "blocker")   # the first sitting's unanswered questions still come back
+        self.assertEqual(self.card(), "theme")   # the first sitting's unanswered questions still come back
 
     def test_unknown_cards_and_answers_are_refused(self):
         with self.assertRaises(FuzzError):

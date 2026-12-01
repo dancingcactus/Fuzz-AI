@@ -215,8 +215,8 @@ works it out from what has happened (the first step still pending) and from the 
   and later items are parked, tagged `note` or `later`; done items are left out. A note is never asked about in the parked review.
   Items can be retitled, regrouped or unticked. `DELETE /dump` drops a split. The commit offers Undo ("Sorted your dump"); if the dump is
   undone during the wait, the sitting goes back to the page for your own words. At step 3 the checkbox isn't there.
-- **Step 7 (`know_card`).** Two cards, in order: `blocker` (starting, remembering, too many things, interrupted), then the colour
-  theme. `style` (short or fuller, plain or warm) is held back until drafts use it. A skipped card ("Not now") isn't asked again here and
+- **Step 7 (`know_card`).** The colour theme card. What gets in your way (starting, remembering, too many things, interrupted) is a task in
+  Triage, made when the app is set up. `style` (short or fuller, plain or warm) is held back until drafts use it. A skipped card ("Not now") isn't asked again here and
   comes back once, as a setup card after the sitting. What you can do with a task is the last stop of the first dump card's walk (`DECIDE`
   in `js/onboarding.js`), not a card.
 - **Step 8.** `firstCard()` prefers a card that isn't big, isn't booked-time, isn't waiting on someone, isn't a result and isn't due.
@@ -366,6 +366,13 @@ Nothing here was changed silently. Each is a decision, or a limit.
     buttons, and Fuzz's line there is about that card (it used to keep "Reading the thread for…"); the wait's empty Triage has New task; the
     Guide tour names Series and ends on the way back to the Guide (Fuzz, top left); the first check-in ever, in the sitting or after, has a
     bubble on its answers saying what each does (`checkintour`); and the closing line no longer says "first sitting".
+24e. **From storyboard round two (2026-12-01):** "What usually gets in your way?" is a task of Fuzz's in Triage
+    (`gets_in_the_way`, `onboarding.make_blocker`), made when the app is set up, with its four answers as numbered buttons;
+    an answer is kept (`answers.blocker`, `me.gets_in_the_way`) and clears it, and Done clears it with no answer. It is no
+    longer a get-to-know-you card, so the wait shows only the colour card, then that task. Step 6 has a way out, "Nothing
+    right now" (the `nodump` fact), which goes on to the Guide tour. Working hours skipped in the sitting come back once,
+    first, as a setup card, and the hours walk says so. The wait's Guide line sends you to Triage. The tour's last stop
+    rings the Guide link (`#where`), not the logo.
 25. **Debugging tools, not in the docs:** `fuzz serve --debug-clock` (`core/fuzz/debug_clock.py`, `js/debug-clock.js`) adds a small pill to the page. It
     moves the clock forward to try the slow reveal (docs/slow-reveal.md), and its **Onboarding step** menu jumps to any step of the first
     sitting so each can be iterated on (`core/fuzz/debug_steps.py`, `POST /debug/onboarding {step}`; the menu's list is

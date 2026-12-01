@@ -21,9 +21,10 @@ from .db import FuzzError
 STEPS = sitting.NAMES   # the first sitting, in order: core/fuzz/sitting.py
 LEGACY = sitting.RENAMED   # steps an earlier build saved: carry on from the nearest
 # "How do you like me to write?" (style) is held back until drafts use it: answer_know still takes it, and putting it back
-# in these two lists, after blocker, brings the card back.
-SETUP_CARDS = ("lookup", "folder", "blocker", "theme")
-KNOW_CARDS = ("blocker", "theme")    # step 7: a few cards that help Fuzz get to know you, in this order
+# in these two lists brings the card back. "What usually gets in your way?" is a task of its own in Triage (BLOCKER_TAG),
+# made when the app is set up. Working hours skipped in the sitting come back once, first, as a setup card.
+SETUP_CARDS = ("hours", "lookup", "folder", "theme")
+KNOW_CARDS = ("theme",)    # step 7: the cards that help Fuzz get to know you while he looks into the dump, in this order
 LATER_AGAIN_DAYS = 1        # a card you said Not now to can come back once, a day later at the soonest
 BLOCKERS = ("starting", "remembering", "too_many", "interrupted")
 STYLES = ("short_plain", "short_warm", "fuller_plain", "fuller_warm")
@@ -88,7 +89,7 @@ def _blank():
     return {"acks": {}, "dumped": False, "done": False, "skipped": False, "started_at": None, "finished_at": None,
             "task_id": None, "name": None, "app": None, "hours_set": False, "first_read": None,
             "tips": [], "reveal": _blank_reveal(), "setup": {}, "kickoff_task": None,
-            "triage_task": None, "triage_via": None, "dump": None, "dump_tasks": 0, "task_ids": [], "answers": {}}
+            "triage_task": None, "triage_via": None, "blocker_task": None, "dump": None, "dump_tasks": 0, "task_ids": [], "answers": {}}
 
 
 def load(core):
@@ -168,7 +169,7 @@ def update(core, body):
         raise FuzzError("The step is worked out from what you've done: send ack with the step you've seen through", "step")
     if body.get("again"):   # Settings > Show me around again: the intro and the tips, from the start
         # the slow reveal's record stays: what Fuzz has already offered you isn't offered again
-        keep = {k: st.get(k) for k in ("setup", "first_read", "name", "app", "hours_set", "kickoff_task", "triage_task",
+        keep = {k: st.get(k) for k in ("setup", "first_read", "name", "app", "hours_set", "kickoff_task", "triage_task", "blocker_task",
                                        "triage_at", "triage_via", "answers", "reveal")}
         booked = st["acks"].get("booked")
         st = _blank()
@@ -212,7 +213,59 @@ def update(core, body):
     if body.get("first_read"):
         st["first_read"] = core.now_iso()
     save(core, st)
+    if st.get("app") and not st["done"]:
+        make_blocker(core)   # the app is set up: Fuzz's first question waits in Triage
     return view(core)
+
+
+# ---------------------------------------------------------------- "What usually gets in your way?", a task in Triage
+
+BLOCKER_TAG = "gets_in_the_way"
+BLOCKER_LABELS = {"starting": "Starting", "remembering": "Remembering", "too_many": "Too many things at once",
+                  "interrupted": "Being interrupted"}
+
+
+def blocker_task_id(core):
+    tid = load(core).get("blocker_task")
+    return tid if tid and tasks.get(core, tid) else None
+
+
+def is_blocker(core, task_id):
+    t = tasks.get(core, task_id) if task_id else None
+    return bool(t and BLOCKER_TAG in (t.get("variant_tags") or []))
+
+
+def make_blocker(core):
+    """Fuzz's question, as a task in Triage with the answers as its choices. Made once, when the app is set up; an answer
+    (or Done) clears it like any card. It can't be read from a source, and it picks what the slow reveal offers first."""
+    st = load(core)
+    if st.get("blocker_task") or (st.get("answers") or {}).get("blocker"):
+        return None
+    tid = tasks.capture(core, "Tell Fuzz what gets in your way", actor="fuzz:onboarding")
+    with core.tx("fuzz:onboarding"):
+        ch = events.Changes()
+        ch.task(tid, variant_tags=[BLOCKER_TAG], effort_mins=1,
+                question="What usually gets in your way?",
+                reason="I can’t read this from anywhere, and it helps me pick what to offer you first.",
+                summary="Pick the closest. It only changes which ideas I offer you first, and in what order.",
+                quick_answers=list(BLOCKER_LABELS.values()))
+        events.emit(core, "task.brief_updated", task_id=tid, changes=ch,
+                    data={"fields": ["question", "reason", "summary", "quick_answers"]})
+    st = load(core)
+    st["blocker_task"] = tid
+    save(core, st)
+    return tid
+
+
+def answer_blocker(core, task_id, text):
+    """One of the task's answers, as the card sends it (its label, maybe with a note after it): kept, and the task is done."""
+    first = (text or "").strip().split("\n")[0].rstrip(".").strip().lower()
+    key = next((k for k, lab in BLOCKER_LABELS.items() if lab.lower() == first), None)
+    if not key:
+        raise FuzzError(f"Pick one of the answers: {', '.join(BLOCKER_LABELS.values())}", "instructions")
+    answer_know(core, "blocker", key)
+    tasks.done(core, task_id)
+    return {"task_id": task_id, "state": tasks.get(core, task_id)["state"], "answer": key}
 
 
 def reveal_summary(core):
@@ -284,6 +337,8 @@ def next_setup_card(core, st=None):
         if rec.get("status") in ("answered", "declined"):
             continue
         if name == "lookup" and (_lookup_set(core) or st.get("kickoff_task")):
+            continue
+        if name == "hours" and st.get("hours_set"):
             continue
         if name == "folder" and outputs.folder(core):
             continue

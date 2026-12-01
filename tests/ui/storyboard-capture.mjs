@@ -151,13 +151,16 @@ async function main() {
     await page.locator('.onb-pointer').waitFor().catch(() => {});
     await snap(c, page, F, 'wait-guide', 'Made the tasks');
     await page.locator('#dw-go').click();
-    for (let i = 0; i < 2; i++) {
-      await page.locator('#setupcard h2').waitFor({ timeout: 15000 });
-      await page.waitForTimeout(300);
-      await snap(c, page, F, `wait-card-${i + 1}`, i ? 'Answered the card before' : 'Pressed Start');
-      if (i === 0) await page.locator('#setupcard [data-sc^="ans:"]').first().click();
-      else await page.locator('#setupcard [data-sc="yes"]').click();
-      await page.waitForTimeout(500);
+    /* the colour card, Fuzz's "what gets in your way?" task and maybe the check-in, in whichever order Triage brings them */
+    for (let i = 1; i <= 4; i++) {
+      await page.locator('#setupcard h2:visible, #card h2:visible, #checkin h2:visible, .empty h2:visible').first().waitFor({ timeout: 30000 });
+      await page.waitForTimeout(900);
+      if (await page.locator('.empty h2').filter({ hasText: 'looking into' }).isVisible()) break;
+      await snap(c, page, F, `wait-card-${i}`, i === 1 ? 'Pressed Start' : 'Answered the card before');
+      if (await page.locator('#checkin:not([hidden])').count()) await page.locator('#checkin button', { hasText: 'Okay' }).first().click();
+      else if (await page.locator('#setupcard:not([hidden])').count()) await page.locator('#setupcard [data-sc="yes"]').click();
+      else await page.locator('#card [data-quick="0"]').click();
+      await page.waitForTimeout(2500);   /* the answered card leaves before the next comes in */
     }
     await page.locator('.empty h2').waitFor();
     await snap(c, page, F, 'wait-empty', 'Answered the last get-to-know-you card');
@@ -242,6 +245,11 @@ async function main() {
     await waitStep(c, 'dump');
     await page.locator('.onb-ask').waitFor();
     await snap(c, page, F, 'declined-dump', 'Marked the Triage time card Done instead of picking a time');
+    await page.locator('[data-onb="nodump"]').click();
+    await waitStep(c, 'tour');
+    await page.locator('#onb-tour h2').waitFor();
+    await page.waitForTimeout(600);
+    await snap(c, page, F, 'nodump-tour', 'Pressed “Nothing right now”');
   } finally { c.done(); }
 
   writeFileSync(join(OUT, 'frames.json'), JSON.stringify(frames, null, 2));

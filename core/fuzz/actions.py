@@ -80,6 +80,10 @@ def answer_card(core, card_id, option, value=None):
             and triage_time.is_triage_time(core, card["task_id"]):
         label = (value or {}).get("text") if option == "quick" and isinstance(value, dict) else None
         return _triage_time(core, card["task_id"], card, label=label)
+    if card["status"] == "open" and card["kind"] == "task" and option in ("assign", "quick") \
+            and onboarding.is_blocker(core, card["task_id"]):
+        v = value if isinstance(value, dict) else {}
+        return onboarding.answer_blocker(core, card["task_id"], v.get("text") or v.get("instructions")), []
     kickoff = card["status"] == "open" and onboarding.is_kickoff(core, card["task_id"])
     if kickoff and card["kind"] == "task" and option in ("assign", "quick"):
         return _kickoff(core, card["task_id"], card)
@@ -139,6 +143,8 @@ def task_action(core, task_id, verb, body=None):
         return _kickoff(core, task_id)
     if verb == "assign" and triage_time.is_triage_time(core, task_id) and tasks.get(core, task_id)["state"] == "triage":
         return _triage_time(core, task_id)
+    if verb == "assign" and onboarding.is_blocker(core, task_id) and tasks.get(core, task_id)["state"] == "triage":
+        return onboarding.answer_blocker(core, task_id, body.get("instructions")), []
     do, starts = TASK_VERBS[verb]
     do(core, task_id, body)
     follow = [{"kind": k, "task_id": task_id} for k in starts]

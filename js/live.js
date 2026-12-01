@@ -242,7 +242,7 @@
     var state = STATE[t.state] || t.state;
     var f = {
       id: 't' + t.id, coreId: t.id, kind: 'task', state: state, title: t.title || t.ask || 'Untitled',
-      source: origin ? (origin.title || 'Found by Fuzz') : tags.indexOf('kickoff') > -1 || tags.indexOf('triage_time') > -1 ? 'A task for Fuzz' : 'Captured by you', who: '',
+      source: origin ? (origin.title || 'Found by Fuzz') : tags.indexOf('gets_in_the_way') > -1 ? 'A question from Fuzz' : tags.indexOf('kickoff') > -1 || tags.indexOf('triage_time') > -1 ? 'A task for Fuzz' : 'Captured by you', who: '',
       age: ago(t.created_at) || 'Just now', stage: tags.indexOf('stale') > -1 ? 'stale' : 'fresh',
       mins: t.effort_mins || 5, energy: t.energy || 'normal',
       /* its categories from the core (priority.py), and its estimate for momentum: 15 minutes when there's none */
@@ -264,6 +264,8 @@
       updated: tags.indexOf('returning') > -1 || tags.indexOf('reopened') > -1 || tags.indexOf('woke') > -1,
       woke: tags.indexOf('woke') > -1, gathering: tags.indexOf('gather') > -1, kickoff: tags.indexOf('kickoff') > -1 || tags.indexOf('triage_time') > -1,
       ttime: tags.indexOf('triage_time') > -1,   /* Triage time: its times are the choices, each a numbered button */
+      askOnly: tags.indexOf('triage_time') > -1 || tags.indexOf('gets_in_the_way') > -1,   /* the answers are the whole choice */
+      blockerQ: tags.indexOf('gets_in_the_way') > -1,   /* "What usually gets in your way?": the sitting holds it until the wait */
       /* A parked task back to ask if you still want it; after a few keeps the card leans toward letting go */
       review: tags.indexOf('review') > -1 && state === 'triage', leansGo: !!(c && c.suggested === 'drop'),
       /* A waiting task back to ask if they got back to you; and one you said was someone else's */
@@ -491,6 +493,11 @@
     });
     var order = [], seen = {};
     cards.forEach(function (c) { var id = c.task ? 't' + c.task.id : 'c' + c.id; if (id && !seen[id] && keep[id]) { seen[id] = true; order.push(id); } });
+    /* The first sitting holds back a card that isn't its turn yet (js/onboarding.js holds) */
+    if (window.Onboard && Onboard.holds) {
+      var byId = {}; items.forEach(function (x) { byId[x.id] = x; });
+      order = order.filter(function (id) { if (!byId[id] || !Onboard.holds(byId[id])) return true; delete seen[id]; return false; });
+    }
     /* The card on screen stays first, so nothing jumps while you read it */
     var restart = unpin, front = unpin ? null : (Store.shown() || st.queue[0]);
     if (unpin) st.shown = null;

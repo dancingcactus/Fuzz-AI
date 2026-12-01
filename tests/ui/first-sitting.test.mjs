@@ -174,20 +174,22 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   /* Step 7: Fuzz is on the dump (an app is set, so tasks go to him first). A few cards help him get to know you; the
      first two are one tap each, and Not now is an answer. The theme card is the one with a preview. */
   await waitStep(c, 'wait');
+  assert.equal(await c.sql("select count(*) from tasks where title like '%Dana%'"), '1', 'the dump is made once');
   /* the way to Triage is the Guide: Triage is picked there, and Start is pointed at */
   await page.locator('.g-row[data-pick="triage"]').waitFor();
   await page.locator('.onb-pointer').filter({ hasText: 'Start opens Triage' }).waitFor();
   await page.locator('#dw-go').click();
   const asks = [];
-  for (let i = 0; i < 2; i++) {
-    await page.locator('#setupcard h2').waitFor({ timeout: 15000 });
-    asks.push((await page.locator('#setupcard h2').textContent()).trim().slice(0, 20));
-    if (i === 1) await page.keyboard.press('Escape');   /* skip the colour card: no harm */
-    else await page.locator('#setupcard [data-sc^="ans:"]').first().click();
-    await page.waitForTimeout(500);
-  }
+  await page.locator('#setupcard h2').waitFor({ timeout: 15000 });
+  asks.push((await page.locator('#setupcard h2').textContent()).trim().slice(0, 20));
+  await page.keyboard.press('Escape');   /* skip the colour card: no harm */
+  /* what gets in your way is a task of Fuzz's in Triage, made when the app was set up: its answers are numbered */
+  await page.locator('#card').filter({ hasText: 'What usually gets in your way?' }).waitFor({ timeout: 15000 });
+  assert.match(await page.locator('#card .tagrow').first().textContent(), /A question from Fuzz/);
+  asks.push('What usually gets in');
+  await page.locator('#card [data-quick="0"]').click();
   /* how Fuzz writes is held back until drafts use it; what you can do with a task is a bubble on the first card */
-  assert.deepEqual(asks, ['What usually gets in', 'Want a different col']);
+  assert.deepEqual(asks, ['Want a different col', 'What usually gets in']);
   await page.locator('.empty h2').filter({ hasText: 'looking into what you gave me' }).waitFor();
   assert.equal(await page.locator('.empty a[href="#/capture"]').filter({ hasText: 'New task' }).count(), 1, 'New task is there while you wait');
   assert.equal(await step(c), 'wait', 'the dump has not landed yet');
@@ -304,6 +306,17 @@ test('a dump with nothing to act on is kept, and the sitting goes straight on to
   await waitStep(c, 'tour');
   await page.locator('#onb-tour h2').waitFor();
   assert.equal(await c.sql("select count(*) from tasks where state='parked'"), '2', 'both are kept, parked');
+  assert.deepEqual(page.errors, []);
+});
+
+test('nothing to dump yet: "Nothing right now" goes on to the Guide tour', { skip, timeout: 300000 }, async () => {
+  const c = await startCore({}, DBG);
+  const page = await open(c, '#/welcome');
+  await jumpTo(c, 'dump');
+  await page.reload();
+  await page.locator('[data-onb="nodump"]').click();
+  await waitStep(c, 'tour');
+  await page.locator('#onb-tour h2').filter({ hasText: 'Something else' }).waitFor();
   assert.deepEqual(page.errors, []);
 });
 

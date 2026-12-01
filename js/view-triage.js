@@ -419,9 +419,11 @@
         lead: { verb: 'book', menu: { theme: 'who', label: 'Take it another way', items: ['helpstart', { verb: 'claude', label: wi }] } },
         row: ['assign', LATER(['afterothers']), { verb: 'done', menu: DONE }] });
     }
-    if (asks && it.ttime && ans.length <= 3) {
-      /* Triage time: the times are the whole choice, so each is a numbered button of its own, then Done (which says no) */
-      return CardActions.render({ lead: { answer: ans[0] }, row: ans.slice(1).map(function (a) { return { answer: a }; }).concat([{ verb: 'done', menu: DONE }]) });
+    if (asks && it.askOnly) {
+      /* Fuzz's own questions (Triage time, what gets in your way): the answers are the whole choice, so each is a numbered
+         button of its own, then Done (which says no). A fourth answer waits behind the third's chevron (rule: three in the row). */
+      var more = ans.slice(1), slots = more.length <= 2 ? more.map(function (a) { return { answer: a }; }) : [{ answer: more[0] }, answerSlot(more.slice(1))];
+      return CardActions.render({ lead: { answer: ans[0] }, row: slots.concat([{ verb: 'done', menu: DONE }]) });
     }
     if (asks) {
       /* Fuzz's answers: the first leads (pressing it is the hand-off). The others share the row with Later and Done. */
@@ -1413,7 +1415,7 @@
     paintSetup();
     $('#sc-h').focus({ preventScroll: true });
     Fuzz.setMood('eager'); Fuzz.say({ hours: 'First, a quick question.', lookup: 'One thing that would help me help you.', folder: 'Quick one, while I think of it.', theme: 'Fancy a change of scenery?',
-      blocker: 'A quick one, while I look into your tasks.', style: 'One more quick one.' }[c.name], { type: false });
+      style: 'One more quick one.' }[c.name], { type: false });
     return true;
   }
   function appName() { var e = scState.card.engine; return e === 'copilot' ? 'Copilot' : 'Claude Code'; }
@@ -1454,9 +1456,8 @@
   }
   /* Step 7, part 1 (docs/onboarding-flow.md): two one-tap questions that help Fuzz get to know you. Not now (Esc) is an
      answer: it comes back once, as a setup card. */
+  /* (What gets in your way is a task in Triage now, made when the app is set up: core/fuzz/onboarding.py make_blocker.) */
   var KNOW = {
-    blocker: { q: 'What usually gets in your way?', p: 'I can’t read this from anywhere. I’ll use it to pick what I offer first.',
-      opts: [['starting', 'Starting'], ['remembering', 'Remembering'], ['too_many', 'Too many things at once'], ['interrupted', 'Being interrupted']] },
     style: { q: 'How do you like me to write?', p: 'I’ll keep it as a starting guess. Drafts don’t use it yet, so tell me what to change when I write one.',
       opts: [['short_plain', 'Short and plain'], ['short_warm', 'Short and warm'], ['fuller_plain', 'A bit fuller, plain'], ['fuller_warm', 'A bit fuller, warm']] }
   };
@@ -1470,7 +1471,7 @@
   function span(h) { return Onboard.clock(h[0]) + ' to ' + Onboard.clock(h[1]); }
   function hoursHTML(c) {
     var cur = (c.hours && c.hours.hours) || [8, 18.5], usual = span(cur);
-    var h = '<aside class="onb-guide" aria-label="How Triage works">' + Fuzz.mini('good', { cls: 'guide-fz' }) + '<div><h3>This is Triage</h3><p>I bring you one card at a time, each with one decision. Here’s an easy one to start.</p></div></aside>' +
+    var h = (Onboard.active() ? '<aside class="onb-guide" aria-label="How Triage works">' + Fuzz.mini('good', { cls: 'guide-fz' }) + '<div><h3>This is Triage</h3><p>I bring you one card at a time, each with one decision. Here’s an easy one to start.</p></div></aside>' : '') +
       '<div class="tagrow"><span class="src">A question from Fuzz</span></div>' +
       '<h2 id="sc-h" tabindex="-1">When do you work?</h2><p>I read for new asks during these hours, and stay quiet outside them. Pick the closest; you can change it any time.</p>';
     if (scState.step === 'other') {
@@ -1491,7 +1492,10 @@
   }
   function hoursAnswer(what) {
     var cur = (scState.card.hours && scState.card.hours.hours) || [8, 18.5], body;
-    if (what === 'later') { Onboard.skipHours(); closeSetup(null); return Onboard.questionDone(); }
+    if (what === 'later') {
+      if (!Onboard.active()) return Onboard.answerSetup('hours', 'not_now').then(function () { closeSetup('Okay. The usual hours for now.'); }, function () { closeSetup('Okay.'); });
+      Onboard.skipHours(); closeSetup(null); return Onboard.questionDone();   /* in the sitting: it comes back once, after it */
+    }
     if (what === 'other' || what === 'back') { scState.step = what === 'other' ? 'other' : 'ask'; paintSetup(); var f = $(what === 'other' ? '#sc-from' : '#sc-h'); if (f) f.focus({ preventScroll: true }); return; }
     if (what === 'save') {
       var a = parseFloat($('#sc-from').value), b = parseFloat($('#sc-until').value);
@@ -1499,6 +1503,7 @@
       body = { hours: [a, b], weekends: $('#sc-wkd').checked };
     } else body = what === 'none' ? { hours: null, weekends: true } : { hours: cur, weekends: what === 'everyday' };
     Onboard.answerHours(body).then(function () {
+      if (!Onboard.active()) return closeSetup('Got it. I’ll keep to those hours.');   /* the card came back after the sitting */
       closeSetup(null); Onboard.questionDone();   /* next, Fuzz asks for one real task */
     }, function (e) { Say.tell('I couldn’t save that: ' + e.message, { stay: true }); });
   }
