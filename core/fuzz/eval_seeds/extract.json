@@ -650,6 +650,445 @@
       "expected": {
         "has_my_ask": false
       }
+    },
+    {
+      "name": "gratitude-hides-pending-request",
+      "kind": "keep",
+      "why": "A bare expression of gratitude must still be treated as an implicit outstanding request rather than dismissed as non-actionable.",
+      "input": {
+        "me": {
+          "names": [
+            "Nora Bellamy"
+          ],
+          "emails": [
+            "nora.bellamy@acme.example"
+          ],
+          "slack_ids": [
+            "UNBXR04"
+          ]
+        },
+        "source": "slack",
+        "ts": "2027-03-08T09:42:56Z",
+        "from": {
+          "name": "Elias Voss",
+          "email": "elias.voss@acme.example",
+          "slack_id": "UEVKM08"
+        },
+        "people": [
+          {
+            "name": "Nora Bellamy",
+            "email": "nora.bellamy@acme.example"
+          }
+        ],
+        "channel": "DM",
+        "text": "Much appreciated"
+      },
+      "expected": {
+        "has_my_ask": true,
+        "ask": "Check back with Elias Voss about his prior ask"
+      }
+    },
+    {
+      "name": "self-authored-resource-share",
+      "kind": "skip",
+      "why": "A person sharing their own reference material in a direct message is offering information, not assigning themselves a task or requesting action.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellison"
+          ],
+          "emails": [
+            "mara.ellison@acme.example"
+          ],
+          "slack_ids": [
+            "UHZPK47"
+          ]
+        },
+        "source": "slack",
+        "ts": "2025-04-17T13:42:08Z",
+        "from": {
+          "name": "Mara Ellison",
+          "email": "mara.ellison@acme.example"
+        },
+        "people": [
+          {
+            "name": "Mara Ellison",
+            "email": "mara.ellison@acme.example"
+          },
+          {
+            "name": "Dorian Vale",
+            "email": "dorian.vale@acme.example"
+          }
+        ],
+        "channel": "DM with Dorian Vale",
+        "text": "Hello! I've drafted an overview of warehouse slotting plus a few neighboring topics, in case you find it useful: logistics-notes.acme.example (https://logistics-notes.acme.example/)"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "news-alert-promotional-imperatives",
+      "kind": "skip",
+      "why": "A mass-distributed news alert contains promotional and account-settings commands, none of which is a personal task for its recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellison"
+          ],
+          "emails": [
+            "mara.ellison@acme.example"
+          ],
+          "slack_ids": [
+            "UMREL07"
+          ]
+        },
+        "source": "email",
+        "ts": "2027-04-23T16:38:19Z",
+        "from": {
+          "name": "The Beacon Ledger",
+          "email": "alerts@beaconledger.example"
+        },
+        "people": [
+          {
+            "name": "Mara Ellison",
+            "email": "mara.ellison@acme.example"
+          }
+        ],
+        "title": "News flash: Velorin chair quits over concealed investments",
+        "text": "OUTSIDE SENDER: Treat unfamiliar attachments and destinations carefully.\nShe acknowledged holding an undisclosed stake in a supplier awarded lucrative contracts.\nOpen the web edition\nApril 23, 2027, 5:34 p.m. BST\nPhotograph: Tessa Vale / The Beacon Ledger\nElara Venn Leaves Velorin Amid Investment Inquiry\nThe veteran leader of the industrial battery manufacturer acknowledged secretly owning shares in a supplier that secured major contracts during her tenure. Directors are also examining whether another investment benefited from confidential acquisition discussions.\nTrack the developing coverage\nElsewhere in the headlines\nHow opaque ownership structures conceal conflicts in corporate procurement. →\nCoalition leaders demanded answers after several ministers departed before a crucial budget debate. →\nEmergency crews rescued seventeen passengers after a ferry struck a breakwater near Bellhaven. →\nIndependent candidate Orin Marsh secured the governorship following a campaign focused on rural hospitals. →\nUnlocked articles\nAre increasingly complex household appliances becoming harder to repair? →\nA museum conservator explains why a celebrated portrait has remained out of public view for decades. →\nTry our Capital Compass briefing.\nColumnist Niko Arden and the Ledger economics desk untangle commercial developments, regulatory shifts and the institutions influencing your working week. Each edition pairs clear explanations with reporting from the people closest to the story.\nStart receiving the briefing.\nWas this edition forwarded to you? Register for your own delivery.\nQuestions about delivery? Consult the subscriber support desk or message our service team.\nThis alert reached your address through your registration for the Ledger's urgent reporting service.\nLeave this alert list to end these messages. Adjust communication preferences separately to control offers from the Ledger group, including those concerning our culture magazine and events program.\nBecome a memberDownload our mobile reader\nFind the Ledger across social platforms:\nUpdate delivery addressData protection statementReader servicesRegional disclosures"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "copied-on-answered-storage-questions",
+      "kind": "skip",
+      "why": "A copied recipient is mentioned in a lengthy technical reply containing embedded questions and a verification request that the sender already answers, but receives no personal assignment.",
+      "input": {
+        "me": {
+          "names": [
+            "Maya Bellamy"
+          ],
+          "emails": [
+            "maya.bellamy@acme.example"
+          ],
+          "slack_ids": [
+            "UMBELL01"
+          ]
+        },
+        "source": "email",
+        "ts": "2027-04-23T09:42:18Z",
+        "from": {
+          "name": "Dorian Voss",
+          "email": "dorian.voss@acme.example"
+        },
+        "people": [
+          {
+            "name": "Leena Shore",
+            "email": "leena.shore@acme.example"
+          },
+          {
+            "name": "Celia Frost",
+            "email": "celia.frost@acme.example"
+          },
+          {
+            "name": "Maya Bellamy",
+            "email": "maya.bellamy@acme.example"
+          },
+          {
+            "name": "Hugo Trent",
+            "email": "hugo.trent@acme.example"
+          },
+          {
+            "name": "Nico Serrano",
+            "email": "nico.serrano@acme.example"
+          }
+        ],
+        "title": "Archive retention policy boundaries",
+        "text": "Hello Leena,\nYour understanding of the restrictions matches mine; copying @Celia Frost and @Maya Bellamy for visibility. Regarding the capacity calculation, the storage report already adjusts physical usage for compression and duplicate blocks. Feeding an independently compressed estimate into that report would count the saving twice. Supply the original byte count instead of a previously adjusted size; the reporting layer handles the adjustment itself.\nAnswers to the remaining points are interleaved below.\n\nCan an organization-wide retention rule coexist with folder-specific retention rules during a migration rehearsal?\nLeena understood that the archive service allowed a central policy alongside local exceptions.\nIt does. Local rules can extend the retention period, but cannot shorten the centrally required minimum. Both remain visible in the policy inspector, which also identifies the rule responsible for the effective expiration timestamp.\n\nWhich checks are advisable before reserving 7% of capacity for recovery copies?\nLeena suggested checking the reservation and eligible objects, then enabling protection for a small folder, inspecting copy creation and expiration, and only afterward covering the remaining folders.\nThat sequence makes sense. A fixed reservation can be expensive for an entire organization with uneven daily ingestion, whereas a narrowly scoped folder with predictable volume is easier to size. The rehearsal should include a burst of writes so the team can observe how the reservation behaves near its limit.\n\nDoes retention protect scanned attachments and externally uploaded documents as well?\nNico's interpretation was that enforcement happens after ingestion, making the original upload route irrelevant.\nThat interpretation is accurate. Once an object reaches managed storage, the same retention evaluator processes it regardless of whether it arrived through the scanner connector, browser uploader, or scheduled import.\n\nWhat occurs if we alter the retention settings on folders that are receiving files?\nNico cautioned that disconnecting and reconnecting an ingestion feed might clear its checkpoint and cause duplicate imports. Tessa Rowan suggested bundling the adjustment with the next maintenance window, especially for feeds launching after August 19.\nAn ingestion freeze is sufficient; removing the feed is unnecessary. Existing checkpoints survive the freeze, and queued files resume processing after the policy revision finishes:\nhttps://docs.copperleaf.example/archive/administration/ingestion-freeze\n\nCan administrators define several organization-wide policies and pick a different active policy for each folder?\nLeena believed the controls demonstrated by Dorian allowed this. Please verify whether each folder can select its own central policy.\nThat selection is unavailable. Several policy definitions can be saved, but only a single central definition governs an organization at any given moment. Folder-specific extensions are separate from choosing a different central definition. This could be evaluated as an enhancement later; copying @Hugo Trent for awareness.\n\nCan folders be enrolled separately in central retention, or does enabling it immediately enroll every folder?\nLeena's reading of the demonstration was that each folder exposed an enrollment switch, with policy selection available when switching it on.\nEnrollment is indeed controlled separately for each folder. The switch determines participation, not which central policy is used. Newly created folders inherit the organization's enrollment default, while existing folders retain their current enrollment state."
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "automated-permission-change",
+      "kind": "skip",
+      "why": "An automated entitlement notice includes conditional troubleshooting advice and generic support prompts, not a personal action request.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellison"
+          ],
+          "emails": [
+            "mara.ellison@acme.example"
+          ],
+          "slack_ids": [
+            "UMARE01"
+          ]
+        },
+        "source": "email",
+        "ts": "2027-03-09T08:24:13Z",
+        "from": {
+          "name": "Latticebay",
+          "email": "notifications@latticebay.example"
+        },
+        "people": [
+          {
+            "name": "Mara Ellison",
+            "email": "mara.ellison@acme.example"
+          }
+        ],
+        "title": "Permission update for Latticebay Media Shelf",
+        "text": "Your remaining Latticebay subscriptions are unchanged.\nHello Mara,\nYour membership for Media Shelf within the Acme Studio Production workspace, Preview Library instance, has been removed.\nAny separately assigned Latticebay tools remain available under their existing permissions. If this removal seems unexpected, reach out to the administrator responsible for your workspace.\nReview profile preferences\nOpen the subscriber portal to inspect active subscriptions, sign-in protections, billing preferences, and the latest feature announcements. Explore the portal: https://profile.latticebay.example/home\nFind guidance from the community\nBrowse the Latticebay discussion hub for explanations from specialists, practical examples shared by members, and ideas for getting more from your remaining tools. Explore discussions: https://community.latticebay.example/discussions\nLooking for assistance?\nOur service desk is available by telephone whenever you would like additional guidance. Support options: https://help.latticebay.example/contact"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "conservation-podcast-newsletter",
+      "kind": "skip",
+      "why": "A noisy mass-mailed podcast newsletter contains promotional commands and instructional episode topics, none of which assigns work to the recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellery"
+          ],
+          "emails": [
+            "mara.ellery@acme.example"
+          ],
+          "slack_ids": [
+            "UMARE01"
+          ]
+        },
+        "source": "email",
+        "ts": "2025-03-19T16:27:48Z",
+        "from": {
+          "email": "inez@quietcraft.example"
+        },
+        "people": [],
+        "title": "Behind the glass: rescuing fragile fabrics | Celia Voss, conservation director at Loomhaven",
+        "text": "OUTSIDE SENDER: Verify unfamiliar destinations before following URLs or downloading files.Play episode (47 minutes) | Celia Voss explores textile rescue, the limits of laboratory measurements, and her inspect-stabilize-display approach to caring for irreplaceable collections. ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   ‌   , , \u0002\u0000, , Received a copy from a friend? Join the mailing list,Quiet Craft Audio: Museums | Ma…Behind the glass: rescuing fragi…, \u0002\u0000, , ,Sample clip — 46:17 total, \u0002\u0000,Play episodeBehind the glass: rescuing fragile fabrics | Celia Voss, conservation director at Loomhaven\u0002\u0000Celia Voss explores textile rescue, the limits of laboratory measurements, and her inspect-stabilize-display approach to caring for irreplaceable collections\u0002\u0000, Inez Calder, Mar 19 , ,, · , , Sample, \u0002\u0000, OPEN THE READER, ,\u0002\u0000Celia Voss oversees conservation at Loomhaven, where her team cares for woven banners, embroidered maps, ceremonial garments, and experimental fiber sculptures. Her previous work includes the Threadmere archive and the traveling exhibition Soft Evidence.Hear the conversation through Earwell, Soundgrove, or the Quiet Craft player.In this conversation:\u0002\u0000Why repairing an object can erase the very evidence a curator needsThe hidden work behind a room that looks perfectly stillWhat a conservation director actually decides during an exhibition changeoverCelia’s inspect-stabilize-display approach to balancing access with long-term careDraft a condition report before choosing a treatmentWhy experienced stitchers notice problems instruments missSupported by:\u0002\u0000, ,\u0002\u0000Cabinetry Vault—Keep collection records, loan paperwork, and treatment photographs togetherHumidity Harbor—Environmental monitoring for galleries, archives, and storage roomsConnect with our guest:\u0002\u0000• Field journal: https://celiavoss.example/notes• Professional profile: https://makerscircle.example/celia-vossFurther reading and episode resources:\u0002\u0000• Loomhaven collections: https://loomhaven.example/collections• Threadmere archive: https://threadmere.example/archive• Soft Evidence exhibition: https://softevidence.example/exhibition• Fiber identification atlas: https://weftatlas.example/materials• The mending table: https://quietcraft.example/episodes/mending-table• Conservator Renata Fell’s field notes: https://renatabell.example/journal• Light exposure without guesswork: https://galleryweather.example/articles/light-budgets• A closer look at weighted silk: https://clothstudy.example/library/weighted-silk• Storing folded objects safely: https://archivebench.example/guides/folded-textiles• When a patch becomes part of the story: https://quietcraft.example/essays/visible-repairs• Dyed yarn reference cabinet: https://chromaskein.example/reference• Curator Oren Vale on recording uncertainty: https://makerscircle.example/oren-vale• The traveling case problem: https://cratepractice.example/reports/travel-cases• Small museums, shared equipment: https://collectioncommons.example/projects/equipment-library• An interview with Amara Quill, exhibition fabricator: https://quietcraft.example/episodes/amara-quill• Why adhesive ages differently under glass: https://materialwatch.example/research/display-adhesives• A practical introduction to raking light: https://objectlens.example/lessons/raking-light• Woven histories oral archive: https://wovenhistories.example/interviews• Felt, friction, and hidden damage: https://fiberdesk.example/articles/felt-friction• Public access and fragile collections: https://openstoreroom.example/discussions/access• The case for keeping old repair threads: https://treatmentrecord.example/essays/repair-threads• Photographing translucent fabrics: https://objectlens.example/guides/translucency• Collection manager Soren Pike’s reading shelf: https://sorenpike.example/books• Pest monitoring beyond sticky traps: https://storeroomscience.example/resources/pest-monitoring• A glossary of loom structures: https://weftatlas.example/glossary/structures• Notes from a community repair afternoon: https://needleassembly.example/stories/repair-afternoon• Listening to the people who made the object: https://collectioncommons.example/essays/maker-testimony• The Quiet Craft guide to archival boxes: https://quietcraft.example/guides/archival-boxes• Dyes that shift under exhibition lighting: https://chromaskein.example/studies/lighting-shifts• How a costume mount distributes weight: https://mountwork.example/notebooks/weight-distribution• Collections without permanent galleries: https://openstoreroom.example/features/mobile-collections• Inside the restoration studio | Beatrice Fen, paper conservator: https://quietcraft.example/episodes/beatrice-fen• The overlooked history of packing cloth: https://cratepractice.example/essays/packing-cloth• Loomhaven’s approach to community loans: https://loomhaven.example/stories/community-loans• Working notes from the director of the"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "acknowledgment-not-request",
+      "kind": "skip",
+      "why": "A one-word acknowledgment from another person contains no request or action for the recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellis"
+          ],
+          "emails": [
+            "mara.ellis@acme.example"
+          ],
+          "slack_ids": [
+            "UMREL01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2025-08-22T09:34:48Z",
+        "from": {
+          "name": "Theo Voss"
+        },
+        "people": [
+          {
+            "name": "Mara Ellis",
+            "email": "mara.ellis@acme.example"
+          },
+          {
+            "name": "Theo Voss"
+          }
+        ],
+        "channel": "dm-mara-theo",
+        "text": "Okay"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "conditional-access-alert",
+      "kind": "skip",
+      "why": "An automated access alert ends with a conditional security instruction, not an actual task assigned to the recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellison"
+          ],
+          "emails": [
+            "mara.ellison@acme.example"
+          ],
+          "slack_ids": [
+            "UMREL01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2025-08-07T09:41:12Z",
+        "from": {
+          "name": "AccessSentry"
+        },
+        "people": [
+          {
+            "name": "Mara Ellison",
+            "email": "mara.ellison@acme.example"
+          }
+        ],
+        "channel": "DM",
+        "text": "Hello Mara Ellison! A login to LedgerNest Workspace was recorded for your account. Don't recognize this activity? Notify your security coordinator right away."
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "newsletter-guidance-not-personal-assignment",
+      "kind": "skip",
+      "why": "A mass-distributed newsletter contains imperative nomination guidance near the bottom, but its generic promotional language does not assign work to the individual recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellison"
+          ],
+          "emails": [
+            "mara.ellison@acme.example"
+          ],
+          "slack_ids": [
+            "UMREL07"
+          ]
+        },
+        "source": "email",
+        "ts": "2028-04-23T16:42:08Z",
+        "from": {
+          "name": "Graham Voss",
+          "email": "bulletin@updates.larkspur.example"
+        },
+        "people": [
+          {
+            "name": "Mara Ellison",
+            "email": "mara.ellison@acme.example"
+          }
+        ],
+        "title": "Partner Dispatch: Larkspur Assembly special issue",
+        "text": "APRIL 23, 2028\nCOMPANYWIDE\tPRISM WORKSHOP\n\nLarkspur joins forces with Copperfin Museums to turn archival collections into interactive discoveries.\n\nLet exhibit designers experiment with responsive displays that adapt to visitor interests while protecting the character of each collection.\n\nPost to Townsquare\n\nPartner spotlight\nCOMPANYWIDE\tSIGNAL DESK, ROUTEBOARD\n\nHow Wrenvale Foods is making specialist expertise available across its distributor circle.\n\nRegional coordinators can locate approved answers during planning rather than waiting for a specialist to check every document.\n\nPost to Townsquare\n\nCOMPANYWIDE\tPRISM BATCH, PRISM TUNER, ROUTEBOARD, MEDIA LOCKER, SKETCHPAD\n\nFrom scattered requests to ready-to-publish catalog pages: How seven retailers rebuilt seasonal production with Prism Batch.\n\nConsistent layouts and reusable components reduce repetitive preparation without flattening each retailer's identity.\n\nPost to Townsquare\n\nCOMPANYWIDE\tPRISM, INKROOM, CLIP HARBOR\n\nLarkspur's Small Wonders collection puts everyday ingenuity in the spotlight.\n\nAn editorial experiment follows independent makers as they combine familiar materials with unexpected techniques, documenting the choices behind each finished piece.\n\nPost to Townsquare\n\nCOMPANYWIDE\tPRISM, INKROOM, CLIP HARBOR, ROUTEBOARD\n\nInside the production of Small Wonders.\n\nContributors from 24 studios across nine regions describe the sketches, rejected concepts, and practical constraints that shaped the final collection.\n\nPost to Townsquare\n\nNORTHERN REGION\tVISITOR SUITE\n\nA fresh approach to welcoming audiences at the Alderwick Science Festival.\n\nConnected schedules and accessible wayfinding help school groups, exhibitors, and returning visitors build a visit around their own interests.\n\nPost to Townsquare\n\nWESTERN REGION\tROUTEBOARD, CAMPAIGN LOOM, SKETCHPAD TEAMS, PRISM TUNER, AUDIENCE MAP, PATHFINDER, PRISM BATCH, SIGNAL DESK\n\nWhy Bracken Utilities replaced disconnected campaign handoffs with a shared planning rhythm.\n\nCampaign coordinators reclaimed 46 hours during each launch cycle by removing duplicate sign-offs and making ownership visible.\n\nPost to Townsquare\n\nAcross the partner circle\nWESTERN REGION\tINKROOM HUB\n\nLess filing, faster answers: How Bellweather Housing connected resident records across 27 service offices.\n\nPost to Townsquare\n\nNORTHERN REGION\tSKETCHPAD, PRISM, PRISM TUNER, DISCOVERY GAUGE\n\nA different welcome for curious travelers.\n\nPost to Townsquare\n\nAssembly Conversations: When Every Surface Can Speak, What Deserves an Audience?\n\nAt Assembly, six guest speakers examine the gap between producing material and earning genuine interest. Their talks explore how organizations recognize a useful idea, decide which details deserve emphasis, and retain a distinctive voice when production becomes easier. Rather than treating every available channel as another publishing obligation, the speakers ask what an audience actually needs and which opportunities are better left alone.\n\nThe program includes perspectives from Kestrel Footwear, Bracken Utilities, Juniper Instruments, Hearthline Transit, Sable Clinics, and Wrenvale Foods. Each discussion follows a practical example from the first rough proposal through revisions, unexpected obstacles, and the eventual public response. Recordings and discussion notes will appear in the employee training library after the gathering.\n\nBring Remarkable Partner Achievements to the Recognition Circle\n\nYou see the inventive ways organizations use Larkspur Visitor Suite every day. The Larkspur Partner Distinction program honors the people who turn those possibilities into useful services. A thoughtful nomination can give their efforts a wider audience, strengthen an established partnership, and acknowledge the contributors whose work often stays behind the scenes.\n\nInvite your partners to identify an achievement they can explain clearly. Ask them to browse the six recognition tracks and compare the eligibility notes before settling on a direction. Help them collect evidence of the original problem, the approach they chose, and the difference it made for the people using the service. Bring the relevant reviewers into the conversation while there is still room to refine the narrative and secure the necessary permissions.\n\nUseful starting points:\nView the short orientation recording for advice on selecting supporting evidence.\nBrowse an annotated entry showing how reviewers connect claims with outcomes.\nDownload the planning worksheet to organize a nomination before opening the entry form.\n\nMeet the Entry Navigator (Employee access)\nThis guided assistant reads unfinished nominations and returns"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "promotional-webinar-not-assigned-work",
+      "kind": "skip",
+      "why": "A vendor's mass-marketing webinar invitation uses action-oriented registration prompts but assigns no personal task to the recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Morgan Vale"
+          ],
+          "emails": [
+            "morgan.vale@acme.example"
+          ],
+          "slack_ids": [
+            "UMVTR01"
+          ]
+        },
+        "source": "email",
+        "ts": "2030-03-19T14:26:08Z",
+        "from": {
+          "name": "LatticeHarbor",
+          "email": "events@latticeharbor.example"
+        },
+        "people": [
+          {
+            "name": "Morgan Vale",
+            "email": "morgan.vale@acme.example"
+          }
+        ],
+        "title": "287% return. Unpack the calculation.",
+        "text": "OUTSIDE SENDER: Check unfamiliar destinations and files before accessing them.\nDiscover the financial upside of automated warehouse planning during our April 24 webcast.\nBrowser edition: https://news.latticeharbor.example/browser/spring-briefing\nCan smarter inventory decisions pay for themselves?\nA new LatticeHarbor-sponsored analysis by Alderwick Research modeled a representative distributor achieving a 287% return and $8.6 million in discounted benefits across four years.\nOur upcoming broadcast features research director Elena Quill explaining the assumptions behind those results, the operational changes responsible for the savings, and a practical framework for estimating potential gains at your own organization.\nYou'll hear which expenses were included, how implementation effort affected the payback period, and which questions finance teams raised during the research.\nComplete your complimentary enrollment: https://events.latticeharbor.example/inventory-value\nResearch credit: Measuring Inventory Automation Value, independent analysis prepared by Alderwick Research with funding from LatticeHarbor, February 2030.\nReserve admission\nFollow our updates"
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "vendor-access-offer",
+      "kind": "skip",
+      "why": "A vendor's follow-up offers trial access as a question, which is sales outreach rather than an actionable task for the recipient.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Ellison"
+          ],
+          "emails": [
+            "mara.ellison@acme.example"
+          ],
+          "slack_ids": [
+            "UMARA07"
+          ]
+        },
+        "source": "email",
+        "ts": "2027-03-09T14:28:52Z",
+        "from": {
+          "name": "Theo Vance",
+          "email": "theo@stockpilot.example",
+          "signed_as": "Theo"
+        },
+        "people": [
+          {
+            "name": "Mara Ellison",
+            "email": "mara.ellison@acme.example"
+          }
+        ],
+        "title": "Enjoyed your inventory planning article",
+        "text": "Hi Mara,\nChecking back after my earlier note. Interested in having me share a trial pass? Our software turns warehouse spreadsheets into replenishment forecasts within a minute, with options to view recommendations in a dashboard or export purchase orders straight into whichever purchasing system your team already uses."
+      },
+      "expected": {
+        "has_my_ask": false
+      }
+    },
+    {
+      "name": "deferred-chat-followup",
+      "kind": "keep",
+      "why": "A brief, self-authored suggestion to resume a conversation later implies a follow-up task despite lacking an explicit request.",
+      "input": {
+        "me": {
+          "names": [
+            "Mara Fenwick"
+          ],
+          "emails": [
+            "mara.fenwick@acme.example"
+          ],
+          "slack_ids": [
+            "UMRFK01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2028-03-16T08:23:41Z",
+        "from": {
+          "name": "Mara Fenwick",
+          "email": "mara.fenwick@acme.example"
+        },
+        "people": [
+          {
+            "name": "Mara Fenwick",
+            "email": "mara.fenwick@acme.example"
+          }
+        ],
+        "channel": "direct-message",
+        "text": "Happy to revisit this after your vacation ends."
+      },
+      "expected": {
+        "has_my_ask": true,
+        "ask": "Follow up on Mara Fenwick's message"
+      }
     }
   ]
 }
