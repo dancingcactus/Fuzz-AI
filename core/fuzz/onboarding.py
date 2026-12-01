@@ -20,8 +20,10 @@ from .db import FuzzError
 
 STEPS = sitting.NAMES   # the first sitting, in order: core/fuzz/sitting.py
 LEGACY = sitting.RENAMED   # steps an earlier build saved: carry on from the nearest
-SETUP_CARDS = ("lookup", "folder", "blocker", "style", "theme")
-KNOW_CARDS = ("blocker", "style", "theme")    # step 7, part 1: a few cards that help Fuzz get to know you, in this order
+# "How do you like me to write?" (style) is held back until drafts use it: answer_know still takes it, and putting it back
+# in these two lists, after blocker, brings the card back.
+SETUP_CARDS = ("lookup", "folder", "blocker", "theme")
+KNOW_CARDS = ("blocker", "theme")    # step 7: a few cards that help Fuzz get to know you, in this order
 LATER_AGAIN_DAYS = 1        # a card you said Not now to can come back once, a day later at the soonest
 BLOCKERS = ("starting", "remembering", "too_many", "interrupted")
 STYLES = ("short_plain", "short_warm", "fuller_plain", "fuller_warm")
@@ -298,7 +300,7 @@ def answer_setup(core, name, answer):
     stays away for good. Settings still has everything."""
     if name not in SETUP_CARDS + ("actions",):
         raise FuzzError(f"No setup card {name!r}", "name", 404)
-    if name == "actions":   # step 7, part 2: a card that only says something. Any answer is the answer, and it never comes back
+    if name == "actions":   # an earlier build's card that only said something (now a bubble on the first card): kept for its pages
         answer = "yes"
     if answer not in ("yes", "not_now"):
         raise FuzzError("answer is yes or not_now", "answer")
@@ -321,20 +323,16 @@ def answer_setup(core, name, answer):
 # ---------------------------------------------------------------- step 7: Fuzz gets to know you
 
 def know_card(core, st=None, at=None):
-    """What the wait in Triage shows next while Fuzz works on the dump: two or three one-tap questions, then one card on
-    what you can do with a task. A card skipped (Not now) is not asked again here: it waits and comes back as a setup
-    card. {name} or None."""
+    """What the wait in Triage shows next while Fuzz works on the dump: a few one-tap questions. A card skipped (Not now)
+    is not asked again here: it waits and comes back as a setup card. What you can do with a task isn't a card: it's a
+    bubble on the first dump card (js/onboarding.js CARD_TOUR). {name} or None."""
     st = st or load(core)
     at = at or step(core, st)
-    if st["done"] or at not in ("wait", "first_cards"):
+    if st["done"] or at != "wait":
         return None
-    if at == "first_cards":   # the dump was back before the wait began: only part 2 moves here, on the first card
-        return None if (st["setup"].get("actions") or {}).get("status") else {"name": "actions"}
     for name in KNOW_CARDS:
         if not (st["setup"].get(name) or {}).get("status"):
             return {"name": name}
-    if not (st["setup"].get("actions") or {}).get("status"):
-        return {"name": "actions"}
     return None
 
 

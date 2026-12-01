@@ -180,18 +180,18 @@ test('the slow reveal offers Book time once, on a big card, and says why', async
   assert.deepEqual([then.offer, then.what, then.card], ['offer_book', 'then:done', rec.log[0].card]);
 });
 
-test('the tour points at Something else, New task and the menu (Triage was taught on the way), with no count, then the onboarding is over', async () => {
+test('the tour points at Something else, New task, the menu and the way back to the Guide (Triage was taught on the way), with no count, then the onboarding is over', async () => {
   await at('tour', '#/guide');
   const tip = page.locator('#onb-tour');
   const seen = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await tip.locator('h2').waitFor();
     assert.doesNotMatch(await tip.textContent(), /\d+ of \d+/);
     await page.locator('.onb-spot').waitFor();   /* the spotlight follows the Guide's rows, which redraw: it lands within a beat */
-    seen.push([(await tip.locator('h2').textContent()).trim(), await page.evaluate(() => { const e = document.querySelector('.onb-spot'); return e && (e.dataset.pick || e.id || e.textContent.trim()); })]);
+    seen.push([(await tip.locator('h2').textContent()).trim(), await page.evaluate(() => { const e = document.querySelector('.onb-spot'); return e && (e.classList.contains('brand') ? 'brand' : e.dataset.pick || e.id || e.textContent.trim()); })]);
     await tip.locator('[data-tour="next"]').click();
   }
-  assert.deepEqual(seen, [['Something else', 'else'], ['New task', 'g-new'], ['Everything else', 'menubtn']]);
+  assert.deepEqual(seen, [['Something else', 'else'], ['New task', 'g-new'], ['Everything else', 'menubtn'], ['Back to the Guide', 'brand']]);
   await page.waitForFunction(() => !document.querySelector('#onb-tour') && !Onboard.active());
   assert.equal(await page.locator('.onb-spot').count(), 0);
 });

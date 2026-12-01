@@ -352,6 +352,7 @@
   function guideLine(sug, p) {
     var L = E.link, r = E.recap;
     if (E.gone) return E.gone;
+    var ob = Onboard.guideLine && Onboard.guideLine(); if (ob) return ob;   /* the first sitting has its own line here */
     if (L && L.until) {
       var it = pickedTask(p);
       if (p === 'typed' && L.what) return 'Your calendar has this time for “' + L.what + '”, until ' + fmt(E.until) + '. It’s new, so I’ll set it up as you start.';

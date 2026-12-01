@@ -93,6 +93,8 @@ async function toTriageTime(c, page) {
   await waitStep(c, 'hours');
   await page.waitForFunction(() => location.hash.indexOf('#/guide') === 0);
   await page.locator('.onb-pointer').filter({ hasText: /Triage is first|Start opens Triage/ }).waitFor();
+  /* Fuzz says what Triage is here, not the Guide's everyday line */
+  await page.locator('#bubble').filter({ hasText: 'where I bring you things to decide' }).waitFor();
   if (await page.locator('.g-row[data-pick="triage"]').getAttribute('aria-checked') !== 'true') await page.locator('.g-row[data-pick="triage"]').click();
   await page.locator('#dw-go').click();
   await page.locator('#setupcard [data-hq]').first().waitFor();
@@ -124,6 +126,8 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
      Book time aren't offered yet */
   assert.match(await page.locator('.card').first().textContent(), /Find 20 minutes for my daily triage/);
   assert.equal(await page.locator('.card [data-quick]').count(), 3, 'a few times to choose from');
+  assert.equal(await page.locator('.card .card-actions [data-quick]:visible').count(), 3, 'each time is a numbered button, none behind a menu');
+  /* step 4's line on the Guide said what Triage is (checked in toTriageTime) */
   await page.locator('.onb-pointer').waitFor();
   assert.match(await page.locator('.onb-pointer').textContent(), /Pick a time/);
   assert.equal(await page.locator('.onb-spot').count(), 1);
@@ -175,16 +179,17 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   await page.locator('.onb-pointer').filter({ hasText: 'Start opens Triage' }).waitFor();
   await page.locator('#dw-go').click();
   const asks = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     await page.locator('#setupcard h2').waitFor({ timeout: 15000 });
     asks.push((await page.locator('#setupcard h2').textContent()).trim().slice(0, 20));
-    if (i === 1) await page.keyboard.press('Escape');   /* skip "how do you like me to write?": no harm */
-    else if (i === 0) await page.locator('#setupcard [data-sc^="ans:"]').first().click();
-    else await page.locator('#setupcard [data-sc="yes"]').click();
+    if (i === 1) await page.keyboard.press('Escape');   /* skip the colour card: no harm */
+    else await page.locator('#setupcard [data-sc^="ans:"]').first().click();
     await page.waitForTimeout(500);
   }
-  assert.deepEqual(asks, ['What usually gets in', 'How do you like me t', 'Want a different col', 'Every card is one ch']);
+  /* how Fuzz writes is held back until drafts use it; what you can do with a task is a bubble on the first card */
+  assert.deepEqual(asks, ['What usually gets in', 'Want a different col']);
   await page.locator('.empty h2').filter({ hasText: 'looking into what you gave me' }).waitFor();
+  assert.equal(await page.locator('.empty a[href="#/capture"]').filter({ hasText: 'New task' }).count(), 1, 'New task is there while you wait');
   assert.equal(await step(c), 'wait', 'the dump has not landed yet');
   await page.reload();   /* closing and reopening comes back to the wait, on the Guide: Start opens Triage, and the answered cards stay answered */
   await page.locator('.onb-pointer').filter({ hasText: 'Start opens Triage' }).waitFor();
@@ -192,7 +197,7 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   await page.locator('.empty h2').filter({ hasText: 'looking into what you gave me' }).waitFor();
   const mid = await c.api('GET', '/onboarding');
   assert.equal(mid.answers.blocker, 'starting');
-  assert.equal(mid.setup.style.status, 'later', 'the skipped one waits, and comes back once as a setup card');
+  assert.equal(mid.setup.theme.status, 'later', 'the skipped one waits, and comes back once as a setup card');
 
   /* Step 8: the dump lands, and the first card is one to hand over, with the row pointed at once */
   c.gather();
@@ -210,9 +215,11 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
     await next.click();
     if (last) break;
   }
-  /* only what a task card adds: the hours card already showed the question and the decision */
+  /* only what a task card adds (the hours card already showed the question), and last what you can do with it */
   assert.ok(parts.includes('Details'), parts.join(', '));
   assert.ok(!parts.includes('The question') && !parts.includes('Your decision'), parts.join(', '));
+  assert.equal(parts[parts.length - 1], 'Every card is one choice');
+  assert.doesNotMatch(await page.locator('#bubble').textContent(), /Reading the thread/, 'Fuzz talks about the card in front of you');
   await page.locator('#onb-tour').waitFor({ state: 'detached' });
   assert.ok((await c.api('GET', '/onboarding')).tips.includes('cardtour'), 'seen once, kept');
   assert.equal(await page.locator('.card [data-act="schedule"], .card [data-act="book"]').count(), 0);
@@ -226,7 +233,16 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   await waitStep(c, 'tour');
   await page.locator('#onb-tour h2').waitFor();
   assert.doesNotMatch(await page.locator('#onb-tour').textContent(), /\d+ of \d+/);
-  for (let i = 0; i < 3; i++) { await page.locator('#onb-tour [data-tour="next"]').click(); await page.waitForTimeout(150); }
+  const stops = [];
+  for (;;) {
+    await page.locator('#onb-tour h2').waitFor();
+    stops.push((await page.locator('#onb-tour h2').textContent()).trim());
+    const next = page.locator('#onb-tour [data-tour="next"]');
+    const last = /Got it/.test(await next.textContent());
+    await next.click(); await page.waitForTimeout(150);
+    if (last) break;
+  }
+  assert.deepEqual(stops, ['Something else', 'New task', 'Everything else', 'Back to the Guide'], 'it ends on the way back here');
 
   /* Step 10: Fuzz's own task, first in Triage. Closing here resumes here */
   await waitStep(c, 'sources');
@@ -302,9 +318,8 @@ test('a dump that is back at once (nothing gathers): part 2 comes with the first
   await page.locator('#cap-go').click();
   await page.locator('#dump-go').click();
   await waitStep(c, 'first_cards');
-  await page.locator('#setupcard h2').filter({ hasText: 'Every card is one choice' }).waitFor();
-  await page.locator('#setupcard [data-sc="yes"]').click();
   await page.locator('#card .ca-lead-btn[data-act="assign"]').waitFor();
+  await page.locator('#onb-tour h2').waitFor();   /* the card's walk, which ends on what you can do with it */
   /* the questions it skipped over come back later, as setup cards, never now */
   assert.equal(await page.locator('#setupcard').isHidden(), true);
   await page.locator('#card .ca-lead-btn[data-act="assign"]').click();
@@ -513,10 +528,8 @@ test('step jumping (--debug-clock): the Steps menu starts the sitting at any ste
   await jump('tour');
   await page.locator('#onb-tour h2').filter({ hasText: 'Something else' }).waitFor();
 
-  /* step 8: Fuzz's own "every card is one choice" card comes first, then the first card's walk plays (and plays again after another jump) */
+  /* step 8: the first card's walk plays (and plays again after another jump) */
   const firstCard = async () => {
-    await page.locator('#setupcard h2').filter({ hasText: 'Every card is one choice' }).waitFor();
-    await page.locator('#setupcard [data-sc="yes"]').click();
     await page.locator('#onb-tour h2').filter({ hasText: /What I did|I’ll do this|Details/ }).waitFor();
   };
   await jump('first_cards');

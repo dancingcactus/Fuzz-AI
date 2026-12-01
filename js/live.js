@@ -263,6 +263,7 @@
       quick: t.quick_answers && t.quick_answers.length ? t.quick_answers : null,
       updated: tags.indexOf('returning') > -1 || tags.indexOf('reopened') > -1 || tags.indexOf('woke') > -1,
       woke: tags.indexOf('woke') > -1, gathering: tags.indexOf('gather') > -1, kickoff: tags.indexOf('kickoff') > -1 || tags.indexOf('triage_time') > -1,
+      ttime: tags.indexOf('triage_time') > -1,   /* Triage time: its times are the choices, each a numbered button */
       /* A parked task back to ask if you still want it; after a few keeps the card leans toward letting go */
       review: tags.indexOf('review') > -1 && state === 'triage', leansGo: !!(c && c.suggested === 'drop'),
       /* A waiting task back to ask if they got back to you; and one you said was someone else's */

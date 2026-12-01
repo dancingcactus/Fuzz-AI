@@ -368,7 +368,8 @@
     if (live && st.step === 'ask') {   /* step 3: the first thing you ask Fuzz for is Triage time, already in the box */
       root.innerHTML = '<section class="onb onb-intro" aria-labelledby="onb-h">' +
         '<div class="onb-top">' + fzHTML(true) + '<div><h1 id="onb-h">Let’s start with a simple task' + esc(name) + '.</h1><p class="meta">Ask me for something, and I’ll take it from there.</p></div></div>' +
-        '<div class="onb-ask"><h2>A daily time to decide things</h2><p>I’ve put one in the box for you: 20 minutes a day for Triage, where I bring you things to decide. Hand it to me and I’ll come back with a few times.</p>' +
+        '<div class="onb-ask"><h2>A daily time to decide things</h2><p>It helps to have a regular time on your calendar to look over what needs deciding. I’ve put the ask in the box for you: 20 minutes of Triage a day. Hand it to me and I’ll find a time and set it up.</p>' +
+        '<p>I’ll find most of your tasks myself, in the apps you connect. New is for anything else you want to add.</p>' +
         '<p>Press the <b>New</b> button, or <kbd>N</kbd> from anywhere. It’s always there.</p></div>' +
         skipLink() + '</section>';
       react('standEager', 'thumb', 2400);
@@ -392,6 +393,8 @@
   /* A task Fuzz recommends for the blank page: the first thing to type is the hardest, and the user doesn't yet know what he can do. It only
      fills the box, so it's theirs to change, and it goes through the same split and check as anything they write. */
   var STARTER = 'Find 20 minutes for my daily triage';   /* step 3: core/fuzz/triage_time.py STARTER */
+  /* Step 4, on the Guide: what Triage is, before the first card there. The Guide says it in place of its everyday line. */
+  var HOURS_LINE = 'Got it. Next is Triage, where I bring you things to decide, one card at a time. Let’s start on a few.';
 
   /* ---------- What to point at (js/pointer.js draws it, docs/pointing.md) ---------- */
   /* During the sitting, the step decides; after it, the slow reveal does (js/reveal.js). Each says what the control gives
@@ -566,9 +569,12 @@
     { sel: '.g-row[data-pick="else"]', title: 'Something else',
       line: 'Got spare time? Pick a task I have ready, or search for one. When a task is big, book a time for it in Triage instead, and your calendar link starts it for you.' },
     { sel: '#g-new', title: 'New task',
-      line: 'Not a task yet? This opens the New box: tell me what you want to do, in your own words.' },
+      line: 'Want to start on something I don’t know about yet? This opens the New box: tell me what it is, in your own words.' },
     { sel: '#menubtn', title: 'Everything else',
-      line: 'Lineup shows who has the ball on every task. Artifacts is what I’ve made. Settings is in here too. New (N) is always at the top.' }
+      line: 'Lineup shows who has the ball on every task. Series keeps the tasks that belong to one piece of work together. Artifacts is what I’ve made. Settings is in here too.' },
+    /* Last: how to get back here, so "start from the Guide" means something */
+    { sel: '.brand', title: 'Back to the Guide',
+      line: 'This page is the Guide, and it’s where to start each time. Click Fuzz, up here, to come back to it from anywhere.' }
   ];
   /* The parts of a card, walked once each with the same bubble as the Guide's tour (Next and Skip). The hours card, the first
      card in Triage, shows the parts every card has; the first dump card then shows only what a task card adds. A part a card
@@ -586,9 +592,18 @@
     { sel: '.card #details', title: 'Details', line: 'Where it came from, who’s involved and the sources, in case you want to check my work.' },
     { sel: '.card .card-actions', title: 'Your decision', line: 'The first button is what I’d do. The others are always there, and Not now is an answer too.' }
   ];
-  /* Live, the hours card has already shown the question and the decision; the demo has no hours card, so its first card shows all */
-  var WALKS = { card: { list: function () { return Live.on() ? CARD_TOUR.slice(1, 4) : CARD_TOUR; }, key: 'cardtour' },
-    hours: { list: function () { return HOURS_TOUR; }, key: 'hourstour' } };
+  /* Live, the hours card has already shown the question, so the first dump card shows what a task adds, then what you can
+     do with it: a bubble on its buttons (it was a card of its own). The demo has no hours card, so its first card shows all. */
+  var DECIDE = { sel: '.card .card-actions', title: 'Every card is one choice',
+    line: 'Hand it to me and I’ll take it from there. Or press E first to tell me anything about it: who it’s really for, or what’s changed.' };
+  /* The first check-in, once: what each answer does (view-triage.js asks for it) */
+  var CHECKIN_TOUR = [
+    { sel: '#ci-moods', title: 'What each answer does',
+      line: 'Good or Okay, and we carry on. Tired, and gentle ones come first; the rest waits for tomorrow. Overloaded, and it’s only what can’t wait, quickest first. Skip is fine too.' }
+  ];
+  var WALKS = { card: { list: function () { return Live.on() ? CARD_TOUR.slice(1, 4).concat([DECIDE]) : CARD_TOUR; }, key: 'cardtour' },
+    hours: { list: function () { return HOURS_TOUR; }, key: 'hourstour' },
+    checkin: { list: function () { return CHECKIN_TOUR; }, key: 'checkintour' } };
   var tourAt = 0, tourTimer = 0, tourKind = 'guide', tourSpotKey = '', tourSpot = null;
   /* The walk's ring, and only the walk's: the pointer (js/pointer.js) rings its control with the same class */
   function tourRing(el) {
@@ -601,6 +616,7 @@
   function visibleEl(sel) { var el = document.querySelector(sel); if (!el) return null; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? el : null; }
   /* Whether the walkthrough still has somewhere to be: the Guide's on the Guide, the card's on the first card in Triage */
   function tourOK() {
+    if (tourKind === 'checkin') return !!st && location.hash.indexOf('#/triage') === 0 && !!visibleEl('#ci-moods');   /* also after the sitting */
     if (!st || !active()) return false;
     if (tourKind === 'card') return st.step === 'first_cards' && !!guidedId && location.hash.indexOf('#/triage') === 0 && !!document.querySelector('.card #ask');
     if (tourKind === 'hours') return st.step === 'hours' && location.hash.indexOf('#/triage') === 0 && hoursCardShown();
@@ -608,7 +624,7 @@
   }
   function cardTourDue() {
     var sc = document.getElementById('setupcard');
-    return active() && st.step === 'first_cards' && (st.tips || []).indexOf('cardtour') < 0 && (!Live.on() || ((st.setup || {}).actions || {}).status !== undefined)
+    return active() && st.step === 'first_cards' && (st.tips || []).indexOf('cardtour') < 0
       && !!guidedId && location.hash.indexOf('#/triage') === 0 && !!document.querySelector('.card #ask') && !(sc && !sc.hidden) && !document.getElementById('onb-tour');
   }
   function startCardTour() { tourKind = 'card'; tourAt = 0; setTimeout(tourShow, 300); }
@@ -617,6 +633,14 @@
       && hoursCardShown() && !document.getElementById('onb-tour');
   }
   function startHoursTour() { tourKind = 'hours'; tourAt = 0; setTimeout(tourShow, 300); }
+  /* The first check-in ever (in the sitting or after it): a bubble on its answers. Kept as seen as soon as it shows, so
+     answering straight away doesn't bring it back. True when it shows, so Triage doesn't say its own tip as well. */
+  function checkinWalk() {
+    if (!st || !Live.on() || (st.tips || []).indexOf('checkintour') > -1 || document.getElementById('onb-tour')) return false;
+    st.tips = (st.tips || []).concat(['checkintour']); save({ tips: ['checkintour'] });
+    tourKind = 'checkin'; tourAt = 0; setTimeout(tourShow, 500);
+    return true;
+  }
   /* The first card is decided: the Guide tour is next */
   function toTour() { return ack('first_cards').then(startTour); }
   function startTour() { tourEnd(); tourKind = 'guide'; tourAt = 0; App.navigate('#/guide'); setTimeout(tourShow, 400); }
@@ -674,6 +698,7 @@
     tourSpotKey = '';
     var tip = document.getElementById('onb-tour'); if (tip) tip.remove();
     if (quiet) tourAt = 0;
+    if (tourKind === 'checkin') tourKind = 'guide';   /* answered or gone: it was already kept as seen */
   }
   function walkDone() { var k = walk().key; tourEnd(); tourKind = 'guide'; save({ tips: [k] }); }
   function onGuide() { var h = location.hash; return h === '' || h === '#' || h === '#/' || /^#\/(guide|work|deepwork)([/?]|$)/.test(h); }
@@ -706,7 +731,6 @@
     ack('wait');   /* the demo: the card is in front of you */
     if (location.hash.indexOf('#/triage') < 0) App.navigate('#/triage'); else if (window.App && App.refresh) App.refresh();   /* already there: came by the Guide */
   }
-  function mark(key) { var s = st.setup || (st.setup = {}); s[key] = s[key] || { status: 'answered' }; }
   /* Triage asks for the lesson on the card in front. Triage time is Fuzz's own, so it carries a line of its own (the
      pointer rings Assign); the dump's cards carry nothing: one choice each, and the row is pointed at once. In the demo
      the one task you typed carries the old lesson. */
@@ -719,6 +743,8 @@
           html: '<aside class="onb-guide" data-ob="tt" aria-labelledby="guide-h">' + Fuzz.mini('good', { cls: 'guide-fz' }) + '<div><h3 id="guide-h">I found a few times</h3>' +
             '<p>They fit your working hours. The first is the one I’d pick. Choose one and I’ll put it on your calendar, every working day.</p></div></aside>' };
       }
+      /* The first dump card: what Fuzz says on it (its walk then rings each part, and last the buttons) */
+      if (st.step === 'first_cards' && it.id === guidedId) return { line: 'Here’s your first one, ready to decide.', html: '' };
       return null;
     }
     if (['wait', 'first_cards'].indexOf(st.step) < 0) return null;
@@ -862,7 +888,7 @@
       quietUntil = Date.now() + 12000;   /* and no later tip talks over it */
       if (how === 'skip') Say.tell('Okay. Settings has the tour if you want it.');
       else if (how === 'lost') Say.tell('Okay. That one’s gone. Start from the Guide whenever you’re ready.');
-      else if (Live.on()) Say.tell('That’s the first sitting. Next time, start from the Guide. I’ll have it ready.', { ms: 9000 });
+      else if (Live.on()) Say.tell('That’s you set up. Whenever you come back, start here, on the Guide. I’ll have it ready.', { ms: 9000 });
       else Say.tell('For now I only know what you type. Connect a source and I’ll find asks myself.', { ms: 9000 });
       if (how === 'acted') Reveal.tip('undo');   /* Undo was shown in use at step 5; it isn't said again */
       App.navigate('#/guide');
@@ -883,12 +909,11 @@
   /* peek: whether one would show, without using up this visit's one */
   function setupCard(cleared, peek) {
     if (hoursQuestion()) return { name: 'hours', hours: hours || st.hours || { hours: [8, 18.5], weekends: false } };
-    /* Step 7, part 1 (a few cards that help Fuzz get to know you), and part 2 (what you can do with a task). They show
-       whatever else is waiting, and never wait on "real work": they are what the wait is for. */
+    /* Step 7: a few cards that help Fuzz get to know you. They show whatever else is waiting, and never wait on "real
+       work": they are what the wait is for. (What you can do with a task is a bubble on the first card, CARD_TOUR.) */
     if (st && Live.on() && active() && st.know_card) {
       var k = st.know_card;
-      /* A step that has just moved on may still hold the last step's card: at the first card only part 2 is asked */
-      if (st.step === 'first_cards') { if (((st.setup || {}).actions || {}).status) return null; k = { name: 'actions' }; }
+      if (st.step !== 'wait') return null;   /* a step that has just moved on may still hold the last step's card */
       if (k.name === 'theme' && App.prefs().theme !== 'terracotta') { answerSetup('theme', 'yes'); return null; }   /* already picked */
       return k;
     }
@@ -989,7 +1014,7 @@
       return Live.triageTimeAsk(text).then(function (r) {
         st = r;
         return Live.sync().then(function () {
-          Say.tell('Got it. I’ve found a few times. First, a quick question in Triage: the way there is the Guide.', { ms: 9000 });
+          Say.tell(HOURS_LINE, { ms: 9000 });
           App.navigate('#/guide');
         });
       });
@@ -1022,6 +1047,10 @@
       }).then(mine, function (e) { mine(); throw e; });
     },
     guide: guide,
+    /* What Fuzz says on the Guide during the sitting, in place of its everyday line, or null */
+    guideLine: function () { return st && active() && Live.on() && st.step === 'hours' ? HOURS_LINE : null; },
+    /* The first check-in: true when Fuzz explains its answers (a bubble on them), once */
+    checkinWalk: checkinWalk,
     skipGuide: function () { finish('skip'); },
     tip: function (key, peek) { return Reveal.tip(key, peek); },
     setupCard: setupCard,
@@ -1033,7 +1062,6 @@
     skipHours: function () { hoursSkipped = true; },
     /* Step 7's two questions: one tap each; Not now (Esc) is an answer and comes back once as a setup card */
     answerKnow: answerKnow,
-    knowDone: function (name) { if (name === 'actions') mark('actions'); },
     /* Fuzz's line while he works on the dump and there's nothing else to show */
     waiting: function () {
       if (!st || !active() || !Live.on()) return null;

@@ -93,12 +93,12 @@ and 9 to 11 are Let Fuzz carry it.
     - **What usually gets in your way?** Starting, remembering, too many things at once, or being interrupted. Fuzz
       can't read this from any source. It sets which practices he offers first in the slow reveal (see its open
       question on who gets first offer).
-    - **How do you like me to write?** Short and to the point, or a bit fuller; and plain or warm. It's a starting guess
-      for drafts that Voice and style refines later (`docs/voice.md`).
+    - *(Held back, 2026-12-01: **How do you like me to write?** waits until drafts use the answer. It comes back by adding
+      `style` to `KNOW_CARDS` and `SETUP_CARDS` in `core/fuzz/onboarding.py`.)*
     - **Pick a look** (colour theme, with the live preview). It's the one with an effect on screen, so it's a small
       reward in the wait.
-  - **Part 2, what you can do with a task.** One short card from Fuzz, once the questions are done or skipped, and
-    before the dump lands. It says that **every card is one choice, and you can hand it to Fuzz**, and that **Tell
+  - **Part 2, what you can do with a task.** Not a card of its own (since 2026-12-01): the last stop of the first dump
+    card's walk, a bubble on its buttons. It says that **every card is one choice, and you can hand it to Fuzz**, and that **Tell
     Fuzz (E) lets you say anything about a card**. This is the action row (the standing row in `docs/card-actions.md`).
     **Later and Book time are not named here.** The first dump cards are chosen so only Assign and Tell Fuzz make sense,
     and Fuzz offers Later and Book time in the slow reveal, the first time he thinks a card suits one (see
@@ -123,8 +123,8 @@ Answered with a default on 2026-11-26. Each stays a hypothesis.
 
 1. **Step 7's wait** needs a real executor run for the dump. How long is it, and is two or three cards the right number?
    If the dump is back in seconds, part 1 is skipped and part 2 moves into step 8, on the first card.
-   *Default, built:* three cards in part 1 (what gets in your way, how you like Fuzz to write, a look), then part 2; and if the dump is
-   already back when the wait would begin, part 1 is skipped and part 2 comes with the first card. The length of a real run hasn't been
+   *Default, built:* two cards in part 1 (what gets in your way, a look; how Fuzz writes is held back), and part 2 is a bubble on the
+   first dump card's buttons, wherever the wait ended. The length of a real run hasn't been
    measured, so three is a guess. A card skipped (Not now) never holds the dump up, and comes back once as a setup card.
 2. **Which times does Fuzz offer for Triage time** when working hours are "no fixed hours", and which come first?
    *Default, built (2026-11-30):* three times. First the one he'd pick: 60% of the way through the day, to the half hour,

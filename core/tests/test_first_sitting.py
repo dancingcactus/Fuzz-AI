@@ -265,18 +265,18 @@ class GetToKnowYou(CoreCase):
                 break
             names.append(c["name"])
             if c["name"] == "blocker":
-                onboarding.answer_know(self.core, "blocker", "interrupted")
-            elif c["name"] == "style":
-                onboarding.answer_setup(self.core, "style", "not_now")   # skipped: it isn't asked again here
+                onboarding.answer_setup(self.core, "blocker", "not_now")   # skipped: it isn't asked again here
             else:
                 onboarding.answer_setup(self.core, c["name"], "yes")
-        self.assertEqual(names, ["blocker", "style", "theme", "actions"])
+        self.assertEqual(names, ["blocker", "theme"])   # how Fuzz writes is held back; what a task offers is a bubble, not a card
         onboarding.update(self.core, {"done": True})
         onboarding.answer_setup(self.core, "lookup", "yes")
         onboarding.answer_setup(self.core, "folder", "yes")
         self.clock.advance(days=1)
         c = onboarding.view(self.core)["setup_card"]
-        self.assertEqual((c["name"], c["again"]), ("style", True))   # back once, as a setup card
+        self.assertEqual((c["name"], c["again"]), ("blocker", True))   # back once, as a setup card
+        onboarding.answer_know(self.core, "blocker", "interrupted")
+        self.assertIsNone(onboarding.view(self.core)["setup_card"], "style never comes back while it's held")
 
     def test_answers_are_kept_and_checked(self):
         self.at_wait()
@@ -287,10 +287,8 @@ class GetToKnowYou(CoreCase):
             onboarding.answer_know(self.core, "blocker", "laziness")
 
     def test_an_unanswered_know_card_never_holds_up_the_first_cards(self):
-        # leaving the wait leaves the questions for later; only part 2 (what you can do with a task) moves to the first card
+        # leaving the wait leaves the questions for later; what you can do with a task is a bubble on the first card
         debug_steps.jump(self.core, "first_cards")
-        self.assertEqual(onboarding.view(self.core)["know_card"], {"name": "actions"})
-        onboarding.answer_setup(self.core, "actions", "yes")
         self.assertIsNone(onboarding.view(self.core)["know_card"])
         self.assertNotIn("blocker", onboarding.view(self.core)["setup"])
 

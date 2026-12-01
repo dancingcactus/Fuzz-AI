@@ -419,6 +419,10 @@
         lead: { verb: 'book', menu: { theme: 'who', label: 'Take it another way', items: ['helpstart', { verb: 'claude', label: wi }] } },
         row: ['assign', LATER(['afterothers']), { verb: 'done', menu: DONE }] });
     }
+    if (asks && it.ttime && ans.length <= 3) {
+      /* Triage time: the times are the whole choice, so each is a numbered button of its own, then Done (which says no) */
+      return CardActions.render({ lead: { answer: ans[0] }, row: ans.slice(1).map(function (a) { return { answer: a }; }).concat([{ verb: 'done', menu: DONE }]) });
+    }
     if (asks) {
       /* Fuzz's answers: the first leads (pressing it is the hand-off). The others share the row with Later and Done. */
       var rest = ans.slice(1), slot1 = rest.length ? answerSlot(rest) : { verb: 'assign', label: 'Hand it to Fuzz' };
@@ -1409,7 +1413,7 @@
     paintSetup();
     $('#sc-h').focus({ preventScroll: true });
     Fuzz.setMood('eager'); Fuzz.say({ hours: 'First, a quick question.', lookup: 'One thing that would help me help you.', folder: 'Quick one, while I think of it.', theme: 'Fancy a change of scenery?',
-      blocker: 'A quick one, while I look into your tasks.', style: 'One more quick one.', actions: 'One thing before your first card.' }[c.name], { type: false });
+      blocker: 'A quick one, while I look into your tasks.', style: 'One more quick one.' }[c.name], { type: false });
     return true;
   }
   function appName() { var e = scState.card.engine; return e === 'copilot' ? 'Copilot' : 'Claude Code'; }
@@ -1420,10 +1424,7 @@
     var c = scState.card, sc = $('#setupcard'), h = '<div class="tagrow"><span class="src">From Fuzz</span></div>', not = scBtn('later', 'Not now', 'Esc', 'Escape');
     if (c.name === 'hours') h = hoursHTML(c);
     else if (KNOW[c.name]) h = knowHTML(c, h, not);
-    else if (c.name === 'actions') {
-      h += '<h2 id="sc-h" tabindex="-1">Every card is one choice</h2><p>You can hand it to me, and I’ll take it from there. Press <kbd>E</kbd> to tell me anything about it: who it’s really for, or what’s changed.</p>' +
-        scActions(scBtn('yes', 'Got it', '↵'), []);
-    } else if (c.name === 'folder') {
+    else if (c.name === 'folder') {
       h += '<h2 id="sc-h" tabindex="-1">Can I save files for you?</h2><p>Some tasks end in a document, a spreadsheet or a checklist. I’d keep them in <b>Documents › Fuzz</b>, one folder per task. Nothing in it is sent anywhere.</p>' +
         scActions(scBtn('yes', 'Yes, use Documents › Fuzz', '↵'), [not]);
     } else if (c.name === 'theme') {
@@ -1535,7 +1536,6 @@
     var c = scState.card;
     if (c.name === 'hours') return hoursAnswer(what);
     var oops = function (e) { Say.tell('I couldn’t save that: ' + e.message, { stay: true }); };
-    if (c.name === 'actions') return Onboard.answerSetup('actions', 'yes').then(function () { Onboard.knowDone('actions'); closeSetup(null); }, oops);
     if (KNOW[c.name] && what.indexOf('ans:') === 0)   /* what gets in your way, how you like me to write */
       return Onboard.answerKnow(c.name, what.slice(4)).then(function () { closeSetup('Thanks. That helps.'); }, oops);
     if (what === 'later') {
@@ -1589,7 +1589,8 @@
       e.innerHTML = wk === 'sources' ? '<h2>I’m asking your app what it can reach</h2><p class="meta">A question for each source will wait here. I only read, and nothing goes out without your yes.</p>' +
         '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually about a minute.</p>'
         : '<h2>I’m looking into what you gave me</h2><p class="meta">Your tasks will wait here, one card at a time, so you don’t have to hold them in your head.</p>' +
-        '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually a minute or two.</p>';
+        '<p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Usually a minute or two.</p>' +
+        '<p class="meta">Thought of something else meanwhile?</p><a class="btn linklike" href="#/capture">New task<kbd aria-hidden="true">N</kbd></a>';
       stack.appendChild(e); e.querySelector('h2').tabIndex = -1; return;
     }
     var h = '', n = cleared(), sentN = Store.sentCount(), wait = Store.deferredCount(), next = upNextHTML();
@@ -1719,7 +1720,8 @@
       return;
     }
     refocus($('#ci-h'));
-    var ct = !demo && Onboard.tip('checkin');
+    /* The first check-in ever: a bubble on the answers says what each does, in place of the one-line tip */
+    var ct = !demo && !Onboard.checkinWalk() && Onboard.tip('checkin');
     Fuzz.say(ct || ask[1], { type: false });
     if (ct) Say.announce(ct);
   }

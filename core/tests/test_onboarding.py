@@ -120,11 +120,10 @@ class SetupCards(CoreCase):
         v = onboarding.answer_setup(self.core, "folder", "yes")
         self.assertEqual(outputs.folder(self.core), self.folder)
         self.assertTrue(os.path.isdir(self.folder))
-        # what the first sitting left unanswered comes back, in order: how Fuzz writes and what gets in your way, then the look
+        # what the first sitting left unanswered comes back, in order: what gets in your way, then the look (how Fuzz
+        # writes is held back until drafts use it)
         self.assertEqual(v["setup_card"]["name"], "blocker")
         onboarding.answer_know(self.core, "blocker", "starting")
-        self.assertEqual(self.card(), "style")
-        onboarding.answer_know(self.core, "style", "short_plain")
         self.assertEqual(self.card(), "theme")
         onboarding.answer_setup(self.core, "theme", "yes")
         self.assertIsNone(self.card())
