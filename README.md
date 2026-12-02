@@ -57,5 +57,5 @@ you can ignore any of it.
 
 - [`docs/reference.md`](docs/reference.md): the screens, cards, themes, what's simulated in the demo, and the layout of the code.
 - [`core/`](core/README.md): the store, the scheduler, the HTTP API and the installer for Claude Code and Copilot.
-- [`docs/onboarding.md`](docs/onboarding.md): the first run as built, its principles, and what's proposed next ([the flow](docs/onboarding-flow.md), [Dump mode](docs/dump-mode.md), [the slow reveal](docs/slow-reveal.md), [pointing](docs/pointing.md)). [`docs/fuzz-tone.md`](docs/fuzz-tone.md): how Fuzz writes.
+- [`docs/onboarding.md`](docs/onboarding.md): the first run as built, its principles, and what's proposed next ([the flow](docs/onboarding-flow.md), [Dump mode](docs/dump-mode.md), [the slow reveal](docs/slow-reveal.md), [pointing](docs/pointing.md), [storyboarding a flow](docs/storyboarding.md)). [`docs/fuzz-tone.md`](docs/fuzz-tone.md): how Fuzz writes.
 - [`docs/principles.md`](docs/principles.md): the design principles, and where each shows in the app. [`PRODUCT.md`](PRODUCT.md): who it's for.

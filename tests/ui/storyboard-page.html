@@ -1,0 +1,232 @@
+<!-- Storyboard review page. Copy it next to a capture's frames/, fill in the CAPS placeholders, frames.json, STEPS,
+     FLOW, FLAGS and CHANGED, then publish the page and frames/ together. See docs/storyboarding.md. -->
+<title>Storyboard: FLOW NAME, round N</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a review sheet for one person to mark up
+   IDEA a film storyboard sheet: numbered frames in rows, a caption under each, a margin for the director's notes
+   PICTURE the state diagram of the flow, then the frames themselves
+   COLOUR Fuzz's own cream ground, warm brown ink, terracotta accent, moss for "right"
+   TYPE Nunito 800 display + Nunito text (Fuzz's rounded voice)
+   LAYOUT laptop: step rail left (sticky) with the doc's intent, frames grid right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fbf5ec,#1b1511);--surface:light-dark(#fffaf3,#271e18);--ink:light-dark(#33241c,#f3e7da);--muted:light-dark(#76604f,#b9a593);--line:light-dark(#ead9c6,#45362c);--accent:light-dark(#bf4f28,#ec7d50);--accent-soft:light-dark(#f8e3d8,#3d261b);--ok:light-dark(#3d7a4a,#7fc28d);--ok-soft:light-dark(#e1efe2,#1f3324);--flag:light-dark(#8a5a00,#e9b75a);--flag-soft:light-dark(#fbf0d6,#3a2d12)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,ui-rounded,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-weight:800;font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:0}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px}
+a{color:var(--accent)}
+.lede{font-size:18px;max-width:62ch;color:var(--muted)}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start}
+.how{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px}
+.how ol{margin:6px 0 0;padding-left:20px}
+.how li{margin-bottom:4px}
+.progress{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;font-weight:700}
+.bar{flex:1 1 160px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-x:auto}
+.diagram pre{margin:0;background:none;text-align:center}
+.diagram figcaption{font-size:14px;color:var(--muted);padding:8px 6px 2px}
+.overall{margin-top:16px}
+.step{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;border-top:1px solid var(--line);padding-block:32px}
+.rail{position:sticky;top:16px;align-self:start}
+.num{font-size:15px;font-weight:800;color:var(--accent)}
+.rail h2{margin:2px 0 12px}
+.intent{font-size:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.intent b{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+.intent b:first-child{margin-top:0}
+.rail code{font-size:13px;color:var(--muted)}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:22px}
+.frame{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.frame.ok{border-color:var(--ok)}
+.frame.change{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.shot{display:block;width:100%;aspect-ratio:1280/820;border:0;padding:0;background:var(--line);cursor:zoom-in}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.cap{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.fhead{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.fno{font-weight:800}
+.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:20px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.did{font-size:14px;color:var(--muted)}
+.row{font-size:14px;display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
+.row>span:first-child{color:var(--muted);font-weight:700}
+.row q{quotes:none;white-space:pre-line}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:0 6px}
+details{font-size:14px}
+details pre{white-space:pre-wrap;font:13px/1.45 Nunito,system-ui,sans-serif;background:var(--bg);border-radius:8px;padding:8px;margin:6px 0 0;max-height:240px;overflow:auto}
+.flag{font-size:14px;background:var(--flag-soft);color:var(--ink);border-left:3px solid var(--flag);border-radius:6px;padding:6px 10px}
+.flag b{color:var(--flag)}
+.changed{font-size:14px;background:var(--ok-soft);color:var(--ink);border-left:3px solid var(--ok);border-radius:6px;padding:6px 10px}
+.changed b{color:var(--ok)}
+.changed q{display:block;color:var(--muted);margin-top:4px}
+.changed q::before{content:"Your note: "}
+.note{border-top:1px dashed var(--line);padding-top:10px;margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.verdict{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.verdict button{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:6px 14px;min-height:36px;cursor:pointer}
+.verdict button[aria-pressed=true][data-v=ok]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.verdict button[aria-pressed=true][data-v=change]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.verdict button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.saved{font-size:13px;color:var(--muted);margin-left:auto}
+textarea{font:16px/1.45 Nunito,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;min-height:64px;resize:vertical}
+.off{font-size:14px;color:var(--muted)}
+dialog{border:0;padding:0;background:transparent;max-width:min(96vw,1400px)}
+dialog::backdrop{background:rgb(0 0 0/.75)}
+dialog img{display:block;max-width:100%;max-height:90vh;border-radius:8px}
+dialog p{color:#fff;margin:8px 0 0;font-size:15px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr);gap:16px}.rail{position:static}}
+</style>
+
+<section class="band">
+<div class="wrap top">
+  <div>
+    <h1>FLOW NAME, round N</h1>
+    <p class="lede">Every screen a new user sees in FLOW NAME, as built at COMMIT on BRANCH, captured DATE from a fresh store with invented data. <!-- Round 2 on: say frames with a green <b>Changed</b> box answer an earlier note, and link the earlier round here. --></p>
+    <div class="how">
+      <h3>How to mark it up</h3>
+      <ol>
+        <li>Each step shows what <code>FLOW DOC</code> says it's for, next to what the build shows.</li>
+        <li>On each frame, choose <b>Right</b> or <b>Change</b>. For Change, say what it should be: exact words, what to remove, or what should happen instead.</li>
+        <li>Your notes save as you type. When you're done, tell Claude, who reads them back and turns them into the script and the test.</li>
+      </ol>
+    </div>
+    <div class="progress"><span id="count">0 frames marked</span><div class="bar"><i id="fill"></i></div></div>
+    <div class="overall note" data-id="overall">
+      <h3>About the whole flow</h3>
+      <textarea id="n-overall" placeholder="Order, pacing, anything that's missing or shouldn't be there at all"></textarea>
+      <div class="verdict"><span class="saved" id="s-overall"></span></div>
+    </div>
+  </div>
+  <figure class="diagram" style="margin:0">
+<pre class="mermaid">
+stateDiagram-v2
+  direction TB
+  [*] --> first_step
+  first_step --> next_step: what the user did
+  next_step --> [*]
+</pre>
+    <figcaption>The steps as CODE THAT ORDERS THE FLOW works them out. Say here what isn’t an arrow (skips, Undo).</figcaption>
+  </figure>
+</div>
+</section>
+
+<main class="band" style="padding-top:0"><div class="wrap" id="steps"></div></main>
+
+<dialog id="zoom"><img alt=""><p></p></dialog>
+
+<script id="data" type="application/json">[]</script>
+<script>
+{
+const FRAMES = JSON.parse(document.getElementById('data').textContent);
+/* [step id as frames.json has it, step number, label, goal per the flow doc, what they learn] */
+const STEPS = [
+];
+/* branch flow name → tag shown on its frames; 'main' gets no tag */
+const FLOW = {};
+/* frame id → a "Noticed" note, e.g. something only the test rig shows */
+const FLAGS = {};
+/* Round 2 on: frame id → [the earlier round's note, what was built for it] */
+const CHANGED = {};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const id = f => f.file.replace(/\.jpg$/, '');
+const row = (k, v) => v ? `<div class="row"><span>${k}</span><q>${esc(v)}</q></div>` : '';
+const frameHTML = f => `
+  <article class="frame" id="f-${id(f)}" data-id="${id(f)}">
+    <button class="shot" type="button" data-zoom="${esc(f.file)}" aria-label="Enlarge frame ${esc(f.file.slice(0,2))}"><img loading="lazy" src="frames/${esc(f.file)}" alt="Frame ${esc(f.file.slice(0,2))}: ${esc((f.headings||[])[0]||f.name)}"></button>
+    <div class="cap">
+      <div class="fhead"><span class="fno">#${esc(f.file.slice(0,2))}</span>${FLOW[f.flow] ? `<span class="tag">${FLOW[f.flow]}</span>` : ''}</div>
+      <div class="did">After: ${esc(f.did)}</div>
+      ${row('Pointer', f.pointer)}
+      ${row('Ringed', f.pointer ? f.pointsAt : '')}
+      ${row('Fuzz says', f.bubble)}
+      ${row('Walk', f.walk && f.walk.replace(/\n?(Next|Got it)\s*↵?\s*\n?Skip.*$/s, ''))}
+      ${f.buttons && f.buttons.length ? `<div class="row"><span>Buttons</span><div class="chips">${f.buttons.map(b => `<span>${esc(b)}</span>`).join('')}</div></div>` : ''}
+      ${f.copy ? `<details><summary>All text on screen</summary><pre>${esc(f.copy)}</pre></details>` : ''}
+      ${FLAGS[id(f)] ? `<div class="flag"><b>Noticed:</b> ${esc(FLAGS[id(f)])}</div>` : ''}
+      ${CHANGED[id(f)] ? `<div class="changed"><b>Changed:</b> ${esc(CHANGED[id(f)][1])}${CHANGED[id(f)][0] ? `<q>${esc(CHANGED[id(f)][0])}</q>` : ''}</div>` : ''}
+      <div class="note">
+        <div class="verdict">
+          <button type="button" data-v="ok" aria-pressed="false">Right</button>
+          <button type="button" data-v="change" aria-pressed="false">Change</button>
+          <span class="saved" id="s-${id(f)}"></span>
+        </div>
+        <textarea id="n-${id(f)}" placeholder="What should this frame be?" aria-label="Note on frame ${esc(f.file.slice(0,2))}"></textarea>
+      </div>
+    </div>
+  </article>`;
+document.getElementById('steps').innerHTML = STEPS.map(([k, n, label, goal, practice]) => {
+  const fs = FRAMES.filter(f => f.step === k);
+  if (!fs.length) return '';
+  return `<section class="step" id="step-${k}">
+    <div class="rail"><div class="num">Step ${n}</div><h2>${label}</h2>
+      <div class="intent"><b>Goal, per the doc</b>${goal}<b>What they learn</b>${practice}</div>
+      <p style="margin-top:8px"><code>${k}</code> · ${fs.length} frame${fs.length > 1 ? 's' : ''}</p></div>
+    <div class="frames">${fs.map(frameHTML).join('')}</div></section>`;
+}).join('');
+
+const zoom = document.getElementById('zoom');
+document.addEventListener('click', e => {
+  const z = e.target.closest('[data-zoom]');
+  if (z) { const f = FRAMES.find(x => x.file === z.dataset.zoom); zoom.querySelector('img').src = 'frames/' + f.file; zoom.querySelector('p').textContent = '#' + f.file.slice(0,2) + ' · after: ' + f.did; zoom.showModal(); return; }
+  if (e.target === zoom || e.target.closest('dialog')) zoom.close();
+});
+
+/* Notes: one doc per frame in "notes", shared with Claude */
+const state = {};
+const paint = k => {
+  const n = state[k] || {}, el = document.querySelector(`[data-id="${k}"]`);
+  if (!el) return;
+  const ta = document.getElementById('n-' + k);
+  if (document.activeElement !== ta) ta.value = n.text || '';
+  el.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(n.verdict === b.dataset.v)));
+  el.classList.toggle('ok', n.verdict === 'ok');
+  el.classList.toggle('change', n.verdict === 'change');
+};
+const tally = () => {
+  const done = FRAMES.filter(f => state[id(f)] && state[id(f)].verdict).length;
+  document.getElementById('count').textContent = `${done} of ${FRAMES.length} frames marked`;
+  document.getElementById('fill').style.width = (100 * done / FRAMES.length) + '%';
+};
+const setOff = msg => document.querySelectorAll('.note').forEach(n => { n.querySelectorAll('button,textarea').forEach(x => x.disabled = true); const s = n.querySelector('.saved'); if (s) s.textContent = msg; });
+let col = null;
+const save = async (k, patch) => {
+  state[k] = Object.assign({}, state[k], patch);
+  paint(k); tally();
+  const s = document.getElementById('s-' + k);
+  if (!col) return;
+  s.textContent = 'Saving…';
+  try { await col.doc(k).set({ verdict: state[k].verdict || null, text: state[k].text || '', at: new Date().toISOString() }); s.textContent = 'Saved'; }
+  catch (err) { s.textContent = 'Not saved: ' + (err && err.code || 'error'); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const k = b.closest('[data-id]').dataset.id;
+  save(k, { verdict: (state[k] || {}).verdict === b.dataset.v ? null : b.dataset.v });
+  if (b.dataset.v === 'change') document.getElementById('n-' + k).focus();
+});
+const timers = {};
+document.addEventListener('input', e => {
+  if (e.target.tagName !== 'TEXTAREA') return;
+  const k = e.target.closest('[data-id]').dataset.id, v = e.target.value;
+  clearTimeout(timers[k]); timers[k] = setTimeout(() => save(k, { text: v }), 700);
+});
+tally();
+const wait = setTimeout(() => { if (!col) setOff('Notes can’t be reached yet'); }, 10000);
+(async () => {
+  const db = window.claude && await window.claude.use('db');
+  if (!db) { clearTimeout(wait); setOff('Sign in to claude.ai to leave notes'); return; }
+  col = db.collection('notes');
+  col.onSnapshot(snap => {
+    clearTimeout(wait);
+    snap.docs.forEach(d => { if (d.exists) { state[d.id] = d.data(); paint(d.id); } });
+    tally();
+  }, err => { clearTimeout(wait); setOff('Notes unavailable: ' + (err && err.code || 'error')); });
+})();
+}
+</script>
