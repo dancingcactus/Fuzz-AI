@@ -58,6 +58,15 @@
         ],
         "createdAt": "2026-11-20T00:00:00.000Z",
         "reason": "Claude triage 2026-11-20: the Retro and Technicolor themes' scan-line textures on body::after (pointer-events none, off under high contrast); an opt-in theme texture, not decoration on content"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "tests/ui/storyboard-page.html"
+        ],
+        "createdAt": "2026-12-02T15:36:12.014Z",
+        "reason": "Claude judged: the zoom <dialog> img gets its src in JS before showModal(); it is never shown empty"
       }
     ]
   }
