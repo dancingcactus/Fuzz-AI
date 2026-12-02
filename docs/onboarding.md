@@ -156,7 +156,7 @@ Built 2026-11-26 unless the last column says otherwise. Anything that differs fr
 | --- | --- | --- |
 | Fuzz's Triage time task | Nothing; the 20-minute check-in is the nearest | A first task Fuzz owns, explained as Triage time, ending in a recurring event or a repeating calendar file. **Built** (`core/fuzz/triage_time.py`) |
 | Calendar check branch | The kickoff task asks per source | A calendar-only check, shown only when access is missing. **Built** (5a) |
-| Dump mode | The New task box takes one task | A toggle on N, a splitter, a review list, and a "kept as a note" path. **Built**; the splitter is a wording heuristic |
+| Dump mode | The New task box takes one task | A toggle on N, a splitter, a review list, and a "kept as a note" path. **Built** on Dump mode ([dump-mode.md](dump-mode.md)): in the sitting the split is started with review, so it waits for the review list before anything is made |
 | Get-to-know-you cards (step 7) | Setup cards carry output folder and colour theme only | Two question cards (what gets in your way; how Fuzz should write), the theme card moved earlier, and a way to keep unanswered ones from delaying step 8. **Built**; the answers are stored but nothing reads them yet |
 | "What you can do with a task" (step 7) | The tour covers the Guide, not the action row | One card in Fuzz's words, drawn from the action row in `docs/card-actions.md`. **Built** |
 | Tour after the dump | The tour follows the first card | Move the step, and handle a dump with no tasks. **Built** |
@@ -209,19 +209,21 @@ works it out from what has happened (the first step still pending) and from the 
   weekly top-up keeps going) and the task is done. Without one the task waits, queued, so the `calendar` step is pending, and the page asks. `POST
   /onboarding/triage-time {mode: calendar | file}` answers it. A calendar file is one event that repeats on weekdays
   (`Ics.forSlots`), opening `#/triage?until=HH:MM`.
-- **Step 6 (`core/fuzz/dump.py`, `js/view-capture.js`).** Dump mode is a checkbox on New, on by default while onboarding. With it unticked, a task typed on New is a dump of one and goes on to the wait. `POST
-  /dump/split` returns candidates (tasks, notes, for later, already done) and makes nothing. `POST /dump/commit` makes what's kept as one
-  command, so Undo takes the whole dump back: tasks are captured like any other (so they go to Fuzz first when gathering is on); notes
-  and later items are parked, tagged `note` or `later`; done items are left out. A note is never asked about in the parked review.
-  Items can be retitled, regrouped or unticked. `DELETE /dump` drops a split. The commit offers Undo ("Sorted your dump"); if the dump is
-  undone during the wait, the sitting goes back to the page for your own words. At step 3 the checkbox isn't there.
+- **Step 6 (`core/fuzz/dump.py`, `js/view-capture.js`).** Dump mode ([dump-mode.md](dump-mode.md)): its switch is on by default while
+  onboarding. Switched off, a task typed on New is a dump of one and goes on to the wait. Sort it out starts the split with review
+  (`POST /dumps {review: true}`), which makes this dump the sitting's (`onboarding.note_dump`); the `review` step is pending while the
+  dump is splitting, ready, failed, or undone. The review list shows the groups (tasks, for later, notes, already done); items can be
+  retitled, regrouped or unticked. Keep these is `POST /dumps/<id>/commit {accept, changes}`, one command, so Undo takes the whole dump
+  back ("Sorted your dump") and the list comes back for review. Tasks go to Fuzz first when gathering is on, a later item is parked, a
+  note or a done item is kept with the dump. Edit my words is `DELETE /dumps/<id>`; a failed split offers Keep it as one task
+  (`/one_task`). At step 3 the switch isn't there.
 - **Step 7 (`know_card`).** The colour theme card. What gets in your way (starting, remembering, too many things, interrupted) is a task in
   Triage, made when the app is set up. `style` (short or fuller, plain or warm) is held back until drafts use it. A skipped card ("Not now") isn't asked again here and
   comes back once, as a setup card after the sitting. What you can do with a task is the last stop of the first dump card's walk (`DECIDE`
   in `js/onboarding.js`), not a card.
 - **Step 8.** `firstCard()` prefers a card that isn't big, isn't booked-time, isn't waiting on someone, isn't a result and isn't due.
 - **Pointers (`desired` in `js/onboarding.js`, drawn by `js/pointer.js`).** One ring at a time on the element the user needs, found by selector (Assign
-  `.card .ca-lead-btn[data-act="assign"]`, Undo `#undobtn`, New `.nav-cta`/`#fab`, Dump `#cap-dump`, the action row `.card .card-actions`).
+  `.card .ca-lead-btn[data-act="assign"]`, Undo `#undobtn`, New `.nav-cta`/`#fab`, Dump `#cap-dumpmode`, the action row `.card .card-actions`).
   The bubble is Fuzz's face (dropped over his own card), title and a line, with its tail at the target. A missing target is no ring. The
   ring clears when the target is used or the card changes. Nothing animates in Calm mode or under reduced motion.
 - **Later and Book time (`CardActions.hiding`).** Not shown from step 4 to 10. After the sitting, the first time a card suits one, Fuzz
@@ -293,9 +295,8 @@ the intro and the tips.
 
 Nothing here was changed silently. Each is a decision, or a limit.
 
-1. **The dump's grouping is a heuristic on the wording, not Fuzz's judgment.** [Dump mode](dump-mode.md) says Fuzz splits it. The splitter
-   (`dump.split`) reads bullets, lines, sentences and a few words ("someday", "note:", "already sent"). An unclear item is a task. Letting
-   the executor split it is the next step; the review list is where it would plug in.
+1. **The review is the sitting's only.** On the New task box Sort it out makes the tasks at once ([dump-mode.md](dump-mode.md));
+   in the first sitting the split waits for the review list, because step 6 is where Fuzz shows that you check his work.
 2. **Dump mode needs a core.** The demo has no toggle. The demo keeps the single-task capture.
 3. **Triage time is two weeks of calendar holds, not one recurring event,** when Fuzz adds it himself: a `calendar_hold` draft has no
    recurrence. It's the rhythm's Triage slot, and the weekly top-up keeps it going: one card a week, Triage slots only, even if the Focus
@@ -304,11 +305,9 @@ Nothing here was changed silently. Each is a decision, or a limit.
 4. **5a allows one tool: create an event.** It's a send permission, asked on its own card, found by the app's discovery run. If none is
    found Fuzz says so and offers the file. [The settings table](#settings) still says send tools are never pre-ticked: this one is ticked
    only by the answer to that card.
-5. **The raw dump isn't kept.** (Default for [dump-mode's open question 1](dump-mode.md#open-questions).) The candidates wait in the
-   onboarding state while the user reviews, so closing the page doesn't lose them, and are deleted on commit or discard. They are the user's
-   own words, split; nothing in them is scored.
-6. **Notes and later items are parked tasks** tagged `note` or `later`. No new place to keep a note. Later items come back through the
-   parked review; notes never do.
+5. **The raw dump is kept,** as [dump-mode.md](dump-mode.md) decided: in the `dumps` table, local, never shown yet. Edit my words
+   deletes it.
+6. **Notes stay with the dump; later items are parked tasks** (dump.py). Later items come back through the parked review.
 7. **Part 2's pointer is on the first dump card's action row,** not on a card at step 7: at step 7 there's no card to point at (rule 6). So
    it comes at step 8, once. [Pointing open question 2](pointing.md#open-questions-for-pointing): Tell Fuzz (E) has no pointer of its own in
    the first sitting; the part 2 card says it and the row pointer covers it. The Triage label pointer is on the demo's wait page only.

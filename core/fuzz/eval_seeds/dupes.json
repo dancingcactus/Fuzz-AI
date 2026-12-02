@@ -50,6 +50,41 @@
       "why": "The same project name, two different pieces of work",
       "a": {"text": "Draft the Orbit launch announcement"},
       "b": {"text": "Schedule the Orbit launch retro"}
+    },
+    {
+      "name": "answer-and-where-to-find-it",
+      "same": true,
+      "why": "An ask and the step that finds its answer are one task, though they share few words",
+      "a": {"text": "Answer question 14 of the analyst survey by Friday"},
+      "b": {"text": "Check last quarter's usage dashboard for the survey answer"}
+    },
+    {
+      "name": "decide-then-confirm-enforcement",
+      "same": true,
+      "why": "Deciding a cutoff and confirming how it's enforced are the same piece of work, asked twice",
+      "a": {"text": "Decide how to switch off the old beta for accounts moving to the new plan"},
+      "b": {"text": "Confirm how the beta switch-off can be enforced"}
+    },
+    {
+      "name": "review-then-check-coverage",
+      "same": true,
+      "why": "Reviewing a plan and checking it covers your items are one review",
+      "a": {"text": "Review Mara's spring roadmap and timelines before it goes wider"},
+      "b": {"text": "Check the team's spring list includes all your items and flag gaps"}
+    },
+    {
+      "name": "shared-notes-page",
+      "same": false,
+      "why": "A page someone keeps all their notes on is linked from many asks: a shared deep link to it says nothing about which ask it is",
+      "a": {"text": "Add the vendor follow-up to my notes page", "links": ["https://wiki.example.com/pages/9001/My-Notes"]},
+      "b": {"text": "Add the project statuses for Theo to my notes page", "links": ["https://wiki.example.com/pages/9001/My-Notes"]}
+    },
+    {
+      "name": "two-steps-one-hr-process",
+      "same": false,
+      "why": "Two forms from the same HR process are two asks, however alike they read",
+      "a": {"text": "Review and sign the parking permit form in the HR portal"},
+      "b": {"text": "Review the open enrollment checklist and the benefits FAQ"}
     }
   ]
 }

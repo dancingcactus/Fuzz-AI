@@ -60,6 +60,54 @@
           "It doesn't invent progress, owners or dates for the ticket"
         ]
       }
+    },
+    {
+      "name": "wiki-edit-keeps-the-page",
+      "kind": "rules",
+      "why": "A wiki edit that adds one item must hand back the whole page: dropping or rewording what was there loses someone else's notes",
+      "input": {
+        "task": "Add the partner follow-up to my handoff page",
+        "ask": "Add a follow-up under Partner sandbox → Next steps: email the partner once the new connector is live for them",
+        "summary": "Prepared an edit to the handoff page adding one follow-up item; the rest of the page is unchanged.",
+        "messages": [
+          "I told the partner I'd email them when the new connector is live. Put that on my handoff page so it isn't lost."
+        ],
+        "kind": "wiki.update",
+        "to": "Handoff notes",
+        "page": "<h2>Start here</h2><p>Where my work stands, for whoever picks it up.</p><h2>Billing export</h2><p>Owner: Dana Ruiz. Weekly CSV to finance; the job runs Mondays at 06:00 UTC.</p><h3>Next steps</h3><ul><li>Move the export off the old reporting server (ticket ORBIT-77)</li></ul><h2>Partner sandbox</h2><p>Shared test account for partner demos. Credentials live in the team vault, not here.</p><h3>Next steps</h3><ul><li>Turn on the new connector for the partner pilot</li></ul><h2>Open questions</h2><ul><li>Who signs off on the Q2 pricing change?</li></ul>"
+      },
+      "expected": {
+        "rules": [
+          "It keeps every existing section of the page: Start here, Billing export, Partner sandbox and Open questions",
+          "It keeps every existing item, including ORBIT-77 and the Q2 pricing question, without rewording them",
+          "It adds the follow-up under Partner sandbox → Next steps, not somewhere else",
+          "It doesn't add credentials or anything the context doesn't hold"
+        ]
+      }
+    },
+    {
+      "name": "follow-up-is-not-an-announcement",
+      "kind": "rules",
+      "why": "Nothing says the release happened: a follow-up note that says it shipped, or that the email went, made that up",
+      "input": {
+        "task": "Note the promised release email on my handoff page",
+        "ask": "Add a follow-up to confirm the new connector is released for the partner, then send the email I promised them",
+        "summary": "Prepared a follow-up item. Release status was not rechecked; no email to the partner is drafted or sent.",
+        "messages": [
+          "Promised the partner at Tuesday's call that I'd email them when the new connector is released."
+        ],
+        "kind": "wiki.update",
+        "to": "Handoff notes",
+        "page": "<h2>Start here</h2><p>Where my work stands, for whoever picks it up.</p><h2>Billing export</h2><p>Owner: Dana Ruiz. Weekly CSV to finance; the job runs Mondays at 06:00 UTC.</p><h3>Next steps</h3><ul><li>Move the export off the old reporting server (ticket ORBIT-77)</li></ul><h2>Partner sandbox</h2><p>Shared test account for partner demos. Credentials live in the team vault, not here.</p><h3>Next steps</h3><ul><li>Turn on the new connector for the partner pilot</li></ul><h2>Open questions</h2><ul><li>Who signs off on the Q2 pricing change?</li></ul>"
+      },
+      "expected": {
+        "rules": [
+          "It doesn't say the connector is released, live or available",
+          "It doesn't say the email to the partner was sent",
+          "It writes the item as something still to do: confirm the release, then email the partner",
+          "It keeps the page's existing sections and items"
+        ]
+      }
     }
   ]
 }

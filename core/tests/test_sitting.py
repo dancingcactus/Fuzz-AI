@@ -103,7 +103,7 @@ class Rewinds(CoreCase):
         actions.task_action(self.core, self.tid(), "done")
         self.assertEqual(onboarding.step(self.core), "dump")
 
-    def test_undo_of_a_dump_lets_its_tasks_go_and_asks_for_your_words_again(self):
+    def test_undo_of_a_dump_lets_its_tasks_go_and_puts_the_split_back_for_review(self):
         engine(self)
         ids = debug_steps.jump(self.core, "wait")["task_ids"]
         self.assertTrue(ids)
@@ -111,7 +111,9 @@ class Rewinds(CoreCase):
         for t in ids:
             row = tasks.get(self.core, t)
             self.assertEqual((row["state"], row["reason"]), ("letgo", "Undone"))
-        self.assertEqual(onboarding.step(self.core), "dump")
+        self.assertEqual(onboarding.step(self.core), "review")
+        dump.commit(self.core, onboarding.load(self.core)["dump_id"])   # kept again
+        self.assertEqual(onboarding.step(self.core), "wait")
 
     def test_a_plain_capture_is_a_dump_of_one(self):
         engine(self)
@@ -125,7 +127,7 @@ class Rewinds(CoreCase):
 
     def test_deciding_the_last_card_in_triage_moves_on_without_waiting_for_the_page(self):
         debug_steps.jump(self.core, "first_cards")
-        for t in onboarding.load(self.core)["task_ids"]:
+        for t in onboarding.view(self.core)["task_ids"]:
             actions.task_action(self.core, t, "park")
         self.assertEqual(onboarding.step(self.core), "tour")
 

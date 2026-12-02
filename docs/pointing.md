@@ -86,7 +86,7 @@ Answered with a default on 2026-11-26.
 4. **Do all first-use pointers in the slow reveal stay,** or only the first of a kind? Every first use may read as a drill (onboarding principle 10).
    *Default, built:* the first of a kind, and one a day.
 5. **The selectors are unconfirmed.** Confirmed and used now: Assign `.card .ca-lead-btn[data-act="assign"]`, Undo `#undobtn`, the Dump toggle
-   `#cap-dump`, the action row `.card .card-actions`, Book time `.card [data-act="book"]`, Later `.card [data-act="schedule"]`. Still to check: park
+   `#cap-dumpmode`, the action row `.card .card-actions`, Book time `.card [data-act="book"]`, Later `.card [data-act="schedule"]`. Still to check: park
    and the Guide parts. (Before, only New (`.nav-cta`, `#fab`) and the Triage label (`#where`) are known to exist as
    stable targets. Assign, Undo, the Dump toggle, the action row, Book time, Later, park and the Guide parts each need
    checking before it's built.

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright-core';
 import { acquireCore, releaseCore } from './core-lock.mjs';
+import { stubApps, SPLIT_ROLE } from './stub-apps.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT = process.env.OUT || join(tmpdir(), 'fuzz-storyboard');
@@ -23,8 +24,8 @@ async function startCore(extra = {}) {
   await acquireCore();
   const home = mkdtempSync(join(tmpdir(), 'fuzz-story-'));
   const bin = join(home, 'bin'); mkdirSync(bin);
-  for (const x of ['claude', 'copilot']) { writeFileSync(join(bin, x), '#!/bin/sh\nexit 1\n'); chmodSync(join(bin, x), 0o755); }
-  writeFileSync(join(home, 'config.json'), JSON.stringify(Object.assign({ me: { names: ['Sam'], emails: ['sam@acme.example'], slack_ids: [], folders: {} }, embedder: 'hash', tz: 'UTC' }, extra)));
+  stubApps(bin, ROOT);
+  writeFileSync(join(home, 'config.json'), JSON.stringify(Object.assign({ me: { names: ['Sam'], emails: ['sam@acme.example'], slack_ids: [], folders: {} }, embedder: 'hash', tz: 'UTC', roles: SPLIT_ROLE }, extra)));
   const port = await freePort();
   const proc = spawn('uv', ['run', '--project', join(ROOT, 'core'), 'python', '-m', 'fuzz', '--home', home, 'serve', '--port', String(port)],
     { cwd: join(ROOT, 'core'), stdio: 'ignore', env: Object.assign({}, process.env, { PATH: bin + ':' + process.env.PATH }) });
@@ -137,13 +138,13 @@ async function main() {
     await page.locator('.onb-pointer').waitFor();
     await snap(c, page, F, 'dump', 'Pressed the button on the booked page');
     await page.keyboard.press('n');
-    await page.locator('#cap-dump').waitFor();
+    await page.locator('#cap-dumpmode').waitFor();
     await page.locator('.onb-pointer').filter({ hasText: 'Got a lot?' }).waitFor().catch(() => {});
     await snap(c, page, F, 'dump-new', 'Opened New');
     await page.locator('#cap-text').fill('- Reply to Dana about the venue\n- Book the offsite hotel\nNote: the printer is out of toner\nAlready sent the invoice to Riverbend\nsomeday learn to bake bread');
     await snap(c, page, F, 'dump-typed', 'Typed a dump');
     await page.locator('#cap-go').click();
-    await page.locator('#dump-review').waitFor();
+    await page.locator('#dump-review .dump-item').first().waitFor({ timeout: 120000 });
     await snap(c, page, F, 'review', 'Handed over the dump');
     await page.locator('#dump-go').click();
     await waitStep(c, 'wait');

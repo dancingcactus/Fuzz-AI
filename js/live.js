@@ -708,10 +708,13 @@
         return offerSeriesUndo(r, undoLabel);
       });
     };
-    /* Dump mode (docs/dump-mode.md): make what you kept, as one change Undo takes back whole */
-    S.dumpCommit = function (items, undoLabel) {
+    /* Dump mode's review (docs/dump-mode.md): make what you kept, as you changed it, as one change Undo takes back whole.
+       how: {accept: [ids], changes: [{id, text?, group?}]}, or {oneTask: true} when the split never came. */
+    S.dumpCommit = function (dumpId, how, undoLabel) {
       gen++;
-      return write(function () { return api('POST', '/dump/commit', { items: items }); }).then(function (r) { soon(0); return offerSeriesUndo(r, undoLabel); });
+      return write(function () {
+        return how.oneTask ? api('POST', '/dumps/' + dumpId + '/one_task', {}) : api('POST', '/dumps/' + dumpId + '/commit', { accept: how.accept, changes: how.changes });
+      }).then(function (r) { soon(0); return r.undo_group ? offerSeriesUndo(r, undoLabel) : r; });
     };
     S.seriesPreview = function (coreId, body) { return api('POST', '/series/' + coreId + '/preview', body || {}); };
     S.seriesChoices = function (taskCoreId) { return api('GET', '/tasks/' + taskCoreId + '/series').then(function (r) { return r.choices || []; }); };
@@ -884,6 +887,10 @@
     debugStep: function (step) { return api('POST', '/debug/onboarding', { step: step }); },
     debugSteps: function () { return api('GET', '/debug/onboarding/steps'); },
     /* Lineup's Open again, for a task that's already in Claude */
+    /* Dump mode (docs/dump-mode.md): the split is a short run, and the tasks are made as it comes back */
+    dumpStart: function (text, deepWork, review) { return api('POST', '/dumps', { text: text, deep_work: !!deepWork, review: !!review }); },
+    dumpGet: function (id) { return api('GET', '/dumps/' + id); },
+    dumpDelete: function (id) { return api('DELETE', '/dumps/' + id); },
     /* Deep Work: when the free time you're in ends (your next meeting), from the calendar Fuzz last read */
     deepWorkInfo: function () { return api('GET', '/deepwork'); },
     /* How a Focus time session went, so the block it was in can be judged productive (core/fuzz/rhythm.py) */
@@ -948,8 +955,6 @@
     /* Step 7: what gets in your way, and how you like Fuzz to write */
     know: function (name, answer) { return api('POST', '/onboarding/know/' + name, { answer: answer }); },
     /* Dump mode: split what you wrote (nothing is made), then make what you kept */
-    dumpSplit: function (text) { return api('POST', '/dump/split', { text: text }); },
-    dumpDiscard: function () { return api('DELETE', '/dump'); },
     /* Which server answered: the id changes when it restarts (installing a client restarts it) */
     serverId: function () { return fetch('/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (h) { return h.ok ? h.boot || 'up' : null; }, function () { return null; }); },
     /* The Artifacts tab: what Fuzz wrote in your output folder, and a call whenever the core's events move */

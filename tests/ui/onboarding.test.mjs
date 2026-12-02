@@ -57,7 +57,7 @@ test('the demo sitting, end to end: type one task, the wait points at Triage, th
   await page.locator('.onb-ask').waitFor();
   await page.keyboard.press('n');
   await page.locator('#cap-text').fill('Draft the agenda for the roadmap sync');
-  assert.equal(await page.locator('#cap-dump').count(), 0, 'Dump mode needs a core: the demo has no toggle');
+  assert.equal(await page.locator('#cap-dumpmode').count(), 0, 'Dump mode needs a core: the demo has no toggle');
   await page.locator('#cap-go').click();
   await page.locator('.onb-wait').waitFor();   /* the demo's task is in Triage at once */
   assert.match(await page.locator('.onb-wait h1').textContent(), /in Triage/);

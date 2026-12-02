@@ -6,27 +6,30 @@ pending until the page acknowledges them (acks). So:
 
   - Reordering the sitting, or adding a step, is a change to STEPS and nothing else in the core.
   - Undo rewinds the sitting by itself: undoing Triage time's booking puts its task back in Triage, so that step is
-    pending again; undoing a dump lets its tasks go, so the dump is pending again.
+    pending again; undoing a dump puts it back up for review (core/fuzz/dump.py), so the review is pending again.
   - Jumping to a step for debugging (debug_steps.jump) walks these same steps, doing what completes each in turn, so it
     can't drift from the flow.
 
-This module imports nothing from the package: the task rows come in through get_task, so it stays out of the domain's
-import cycle (core/tests/test_layers.py).
+This module imports nothing from the package: the task rows come in through get_task, and the sitting's dump (Dump mode,
+core/fuzz/dump.py, started with review) through get_dump, so it stays out of the domain's import cycle
+(core/tests/test_layers.py).
 
 The demo has no core; its shorter list is in js/onboarding.js (DEMO_STEPS).
 """
 
 BUSY = ("queued", "working")      # Fuzz is still looking into it
 UNDONE = ("letgo", "Undone")      # what Undo makes of a task its command made (events.TABLES["tasks"].absent)
+REVIEWING = ("splitting", "ready", "failed", "undone")   # a dump's states while its split waits for you (dump.py)
 
 
 class Ctx:
     """What the steps look at, read once per derivation."""
 
-    def __init__(self, st, get_task):
+    def __init__(self, st, get_task, get_dump=None):
         self.st, self._get = st, get_task
         self.acks = st.get("acks") or {}
         self._rows = {}
+        self.dump = get_dump(st["dump_id"]) if get_dump and st.get("dump_id") else None   # None once it's deleted
 
     def row(self, tid):
         if not tid:
@@ -47,23 +50,35 @@ class Ctx:
         return self.state(self.st.get("triage_task"))
 
     @property
+    def reviewing(self):
+        """The dump's split is on its way, waiting for you, failed, or back after an Undo."""
+        return bool(self.dump) and self.dump["state"] in REVIEWING
+
+    @property
+    def committed(self):
+        return bool(self.dump) and self.dump["state"] == "committed"
+
+    @property
     def dump_ids(self):
-        """The dump's tasks, unless Undo took the whole dump back."""
+        """The tasks your own words made: the dump's, or a plain capture's, unless Undo took the capture back."""
+        if self.committed:
+            return [t for t in self.dump.get("task_ids") or [] if self.row(t)]
         ids = [t for t in (self.st.get("task_ids") or []) if self.row(t)]
         if ids and all((self.row(t)["state"], self.row(t).get("reason")) == UNDONE for t in ids):
             return []
         return ids
 
     @property
-    def undone(self):
-        return bool(self.st.get("task_ids")) and not self.dump_ids
+    def capture_undone(self):
+        return not self.committed and bool(self.st.get("task_ids")) and not self.dump_ids
 
     @property
     def dumped(self):
-        """You've handed over your own words: tasks were made, or nothing needed making, or a plain capture is on its way."""
-        if self.undone:
+        """You've handed over your own words: a dump was made (even one with nothing to act on), or a plain capture was,
+        or one is on its way."""
+        if self.reviewing or self.capture_undone:
             return False
-        return bool(self.dump_ids) or bool(self.st.get("dumped")) or self.acked("dump")
+        return self.committed or bool(self.dump_ids) or bool(self.st.get("dumped")) or self.acked("dump")
 
     def any_state(self, states):
         return any(self.state(t) in states for t in self.dump_ids)
@@ -101,8 +116,9 @@ STEPS = [
     Step("booked", "5 · Triage time booked", "#/welcome",
          lambda c: c.triage_state == "done" and bool(c.st.get("triage_via")) and not c.acked("booked"), talk=True, blocks_capture=True),
     # "Nothing right now" (the nodump ack) passes it, the wait and the first cards, on to the Guide tour
-    Step("dump", "6 · New, in Dump mode", "#/welcome", lambda c: not c.dumped and c.st.get("dump") is None and not c.acked("nodump")),
-    Step("review", "6 · Check Fuzz’s split", "#/capture", lambda c: c.st.get("dump") is not None),
+    Step("dump", "6 · New, in Dump mode", "#/welcome", lambda c: not c.dumped and not c.reviewing and not c.acked("nodump")),
+    # Fuzz's split, before anything is made: on its way, waiting for you, or back after an Undo of the dump
+    Step("review", "6 · Check Fuzz’s split", "#/capture", lambda c: c.reviewing),
     # Fuzz is looking into the dump (or a plain capture hasn't reached the core yet), and nothing has landed in Triage
     Step("wait", "7 · The wait", "#/guide",
          lambda c: c.dumped and not c.acked("first_cards") and not c.any_state(("triage",))
@@ -126,11 +142,12 @@ def index(name):
     return NAMES.index(name)
 
 
-def current(st, get_task):
-    """The step you're at: the first that's still pending, or done. get_task(id) is the task's row, or None."""
+def current(st, get_task, get_dump=None):
+    """The step you're at: the first that's still pending, or done. get_task(id) is the task's row, or None; get_dump(id)
+    is the dump's view (dump.view), or None."""
     if st.get("done"):
         return "done"
-    c = Ctx(st, get_task)
+    c = Ctx(st, get_task, get_dump)
     for s in STEPS:
         if s.pending(c):
             return s.name
@@ -146,3 +163,8 @@ def acks_before(name):
     """The acks a sitting saved as a cursor at `name` had already given: how an earlier build's file carries on."""
     i = index(name)
     return {a: True for a in ACKABLE if a in NAMES and index(a) < i}   # nodump is a fact, not a step: no earlier build saved it
+
+
+def made(st, get_task, get_dump=None):
+    """The tasks your own words made in the sitting (the dump's, or a plain capture's), for the page."""
+    return Ctx(st, get_task, get_dump).dump_ids

@@ -89,7 +89,7 @@ def _blank():
     return {"acks": {}, "dumped": False, "done": False, "skipped": False, "started_at": None, "finished_at": None,
             "task_id": None, "name": None, "app": None, "hours_set": False, "first_read": None,
             "tips": [], "reveal": _blank_reveal(), "setup": {}, "kickoff_task": None,
-            "triage_task": None, "triage_via": None, "blocker_task": None, "dump": None, "dump_tasks": 0, "task_ids": [], "answers": {}}
+            "triage_task": None, "triage_via": None, "blocker_task": None, "dump_id": None, "task_ids": [], "answers": {}}
 
 
 def load(core):
@@ -123,10 +123,33 @@ def load(core):
     return st
 
 
+def _dump(core):
+    """The sitting's dump: {state, task_ids}, or None once it's deleted. Read from its table here, not through dump.py,
+    which would join the import cycle this module is in (test_layers). The state is all the sitting needs: a split that's
+    late is still on its way to it, so dump.view's "failed" for a stale one doesn't matter here."""
+    def get(dump_id):
+        r = core.one("SELECT state FROM dumps WHERE id=? AND user_id=?", (dump_id, core.user_id))
+        if not r:
+            return None
+        ids = [x["task_id"] for x in core.all("SELECT task_id FROM dump_items WHERE dump_id=? AND task_id IS NOT NULL ORDER BY id",
+                                               (dump_id,))]
+        return {"state": r["state"], "task_ids": ids}
+    return get
+
+
 def step(core, st=None):
     """The step you're at (core/fuzz/sitting.py)."""
     st = st or load(core)
-    return sitting.current(st, lambda tid: tasks.get(core, tid))
+    return sitting.current(st, lambda tid: tasks.get(core, tid), _dump(core))
+
+
+def note_dump(core, dump_id):
+    """A dump started with review during the sitting is the sitting's: its review step follows it (sitting.py)."""
+    st = load(core)
+    if st["done"]:
+        return
+    st["dump_id"] = dump_id
+    save(core, st)
 
 
 def save(core, st):
@@ -150,6 +173,7 @@ def view(core):
     st = load(core)
     out = dict(st)
     out["step"] = step(core, st)
+    out["task_ids"] = sitting.made(st, lambda tid: tasks.get(core, tid), _dump(core))
     out["at"] = sitting.at(out["step"])
     out["needed"] = not st["done"] and not (st["started_at"] is None and set_up_before(core))
     out["hours"] = hours(core)

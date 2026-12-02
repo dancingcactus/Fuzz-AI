@@ -16,6 +16,10 @@ from .db import FuzzError
 
 SAMPLE = "- Reply to Dana about the venue\n- Book the offsite hotel\nNote: the printer is out of toner\n" \
          "Already sent the invoice to Riverbend\nsomeday learn to bake bread"
+# What the splitter would make of SAMPLE: a jump hands it in itself, so it needs no engine run
+SAMPLE_SPLIT = [{"group": "task", "text": "Reply to Dana about the venue"}, {"group": "task", "text": "Book the offsite hotel"},
+                {"group": "note", "text": "The printer is out of toner"}, {"group": "done", "text": "Sent the invoice to Riverbend"},
+                {"group": "later", "text": "Learn to bake bread"}]
 MAX_MOVES = 3 * len(sitting.STEPS)
 
 
@@ -38,8 +42,19 @@ def _hand_over(core):
     triage_time.start_triage_time(core, triage_time.triage_task_id(core))
 
 
+def _dump(core):
+    """Dump mode with review, as the page starts it during the sitting, and the split back at once."""
+    did = dump.start(core, SAMPLE, review=True)
+    onboarding.note_dump(core, did)
+    dump.submit(core, did, SAMPLE_SPLIT)
+
+
 def _commit(core):
-    actions.dump_commit(core, (dump.pending(core) or dump.split(SAMPLE))["items"])
+    did = onboarding.load(core)["dump_id"]
+    if dump.view(core, did)["state"] not in ("ready", "undone"):   # a split still on its way, or failed: a canned one instead
+        _dump(core)
+        did = onboarding.load(core)["dump_id"]
+    dump.commit(core, did)
 
 
 def _gather(core):
@@ -62,7 +77,7 @@ COMPLETE = {
     "triage_time": _hand_over,
     "calendar": lambda core: triage_time.finish_triage_time(core, "file"),   # a throwaway store has no calendar tool
     "booked": _ack("booked"),
-    "dump": lambda core: dump.start(core, SAMPLE),
+    "dump": _dump,
     "review": _commit,
     "wait": _gather,
     "first_cards": _ack("first_cards"),
@@ -120,7 +135,7 @@ def jump(core, step):
             tasks.let_go(core, tid)
             notes.append("Let go of the earlier Triage time task, so it can be asked for again")
     if target > sitting.index("review"):
-        keep += ["task_ids", "dump_tasks", "dumped"]   # before then, the dump is forgotten (its tasks stay)
+        keep += ["dump_id", "task_ids", "dumped"]   # before then, the dump is forgotten (its tasks stay)
     for k in keep:
         if old.get(k) is not None:
             st[k] = old[k]

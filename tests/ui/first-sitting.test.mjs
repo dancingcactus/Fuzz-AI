@@ -1,7 +1,8 @@
 /* The first sitting end to end, in a browser, against a real core in a throwaway folder (docs/onboarding-flow.md):
    hours, Fuzz's Triage time task (a calendar tool, or a calendar file), Dump mode, the wait, the first card, the tour,
    the sources task, and the Guide. Closing and reopening resumes at each step. Invented data only.
-   The core runs with a `claude` that does nothing, so no real app is ever asked.
+   The core runs with a `claude` that does nothing, so no real app is ever asked, except for Dump mode's split: for that it
+   hands the dump to the scripted splitter through the real MCP tools, as tests/ui/dump-live.test.mjs does.
    Needs uv and sqlite3. Run: cd tests/ui && npm install && npm test */
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright-core';
 import { acquireCore, releaseCore } from './core-lock.mjs';
+import { stubApps, SPLIT_ROLE } from './stub-apps.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const HAVE = spawnSync('uv', ['--version']).status === 0 && spawnSync('sqlite3', ['-version']).status === 0;
@@ -30,8 +32,10 @@ async function startCore(extra = {}, flags = []) {
   await acquireCore();
   const home = mkdtempSync(join(tmpdir(), 'fuzz-sitting-'));
   const bin = join(home, 'bin'); mkdirSync(bin);
-  for (const n of ['claude', 'copilot']) { writeFileSync(join(bin, n), '#!/bin/sh\nexit 1\n'); chmodSync(join(bin, n), 0o755); }
-  writeFileSync(join(home, 'config.json'), JSON.stringify(Object.assign({ me: { names: ['Sam'], emails: ['sam@acme.example'], slack_ids: [], folders: {} }, embedder: 'hash', tz: 'UTC' }, extra)));
+  stubApps(bin, ROOT);
+  /* the splitter runs on claude whatever the engine, so a store with no app set can still dump */
+  writeFileSync(join(home, 'config.json'), JSON.stringify(Object.assign({ me: { names: ['Sam'], emails: ['sam@acme.example'], slack_ids: [], folders: {} }, embedder: 'hash', tz: 'UTC',
+    roles: SPLIT_ROLE }, extra)));
   const port = await freePort();
   const proc = spawn('uv', ['run', '--project', join(ROOT, 'core'), 'python', '-m', 'fuzz', '--home', home, 'serve', '--port', String(port), ...flags],
     { cwd: join(ROOT, 'core'), stdio: 'ignore', env: Object.assign({}, process.env, { PATH: bin + ':' + process.env.PATH }) });
@@ -88,7 +92,7 @@ async function toTriageTime(c, page) {
   await page.keyboard.press('n');
   await page.locator('#cap-text').waitFor();
   assert.equal(await page.locator('#cap-text').inputValue(), 'Find 20 minutes for my daily triage');
-  assert.equal(await page.locator('#cap-dump').count(), 0, 'no Dump mode yet');
+  assert.equal(await page.locator('#cap-dumpmode').count(), 0, 'no Dump mode yet');
   await page.locator('#cap-go').click();
   await waitStep(c, 'hours');
   await page.waitForFunction(() => location.hash.indexOf('#/guide') === 0);
@@ -153,14 +157,14 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   await page.locator('.onb-pointer').waitFor();
   assert.match(await page.locator('.onb-pointer').textContent(), /Anything on your mind/);
   await page.keyboard.press('n');
-  await page.locator('#cap-dump').waitFor();
-  assert.equal(await page.locator('#cap-dump').isChecked(), true, 'Dump mode is on while onboarding');
+  await page.locator('#cap-dumpmode').waitFor();
+  assert.equal(await page.locator('#cap-dumpmode').getAttribute('aria-checked'), 'true', 'Dump mode is on while onboarding');
   /* the box starts empty (the starter was step 3's), so the toggle is the thing pointed at */
   assert.equal(await page.locator('#cap-text').inputValue(), '');
   await page.locator('.onb-pointer').filter({ hasText: 'Got a lot?' }).waitFor();
   await page.locator('#cap-text').fill('- Reply to Dana about the venue\n- Book the offsite hotel\nNote: the printer is out of toner\nAlready sent the invoice to Riverbend\nsomeday learn to bake bread');
   await page.locator('#cap-go').click();
-  await page.locator('#dump-review').waitFor();
+  await page.locator('#dump-review .dump-item').first().waitFor();   /* the split is back, waiting for your review */
   assert.equal(await page.locator('#dump-review .dump-group').count(), 4);
   assert.equal(await page.locator('#dump-review input[type=checkbox]:checked').count(), 4, 'done items start unticked');
   assert.equal(await page.evaluate(() => Store.get().items.filter(i => /Dana/.test(i.title || '')).length), 0, 'nothing is made yet');
@@ -302,10 +306,11 @@ test('a dump with nothing to act on is kept, and the sitting goes straight on to
   await page.keyboard.press('n');
   await page.locator('#cap-text').fill('Note: the garden gate sticks\nsomeday repaint the shed');
   await page.locator('#cap-go').click();
-  await page.locator('#dump-go').click();
+  await page.locator('#dump-go').click({ timeout: 120000 });   /* once the split is back */
   await waitStep(c, 'tour');
   await page.locator('#onb-tour h2').waitFor();
-  assert.equal(await c.sql("select count(*) from tasks where state='parked'"), '2', 'both are kept, parked');
+  assert.equal(await c.sql("select count(*) from tasks where state='parked'"), '1', 'the later item is parked');
+  assert.equal(await c.sql("select count(*) from dump_items where grp='note' and task_id is null"), '1', 'the note is kept with the dump');
   assert.deepEqual(page.errors, []);
 });
 
@@ -329,7 +334,7 @@ test('a dump that is back at once (nothing gathers): part 2 comes with the first
   await page.keyboard.press('n');
   await page.locator('#cap-text').fill('- Reply to Dana about the venue\n- Book the offsite hotel');
   await page.locator('#cap-go').click();
-  await page.locator('#dump-go').click();
+  await page.locator('#dump-go').click({ timeout: 120000 });   /* once the split is back */
   await waitStep(c, 'first_cards');
   await page.locator('#card .ca-lead-btn[data-act="assign"]').waitFor();
   await page.locator('#onb-tour h2').waitFor();   /* the card's walk, which ends on what you can do with it */
@@ -379,7 +384,7 @@ test('a plain capture on New (Dump mode off) is a dump of one, and Undo of a dum
   await page.reload();
   await page.locator('.onb-ask').waitFor();
   await page.keyboard.press('n');
-  await page.locator('#cap-dump').uncheck();
+  await page.locator('#cap-dumpmode').click();   /* Dump mode off */
   await page.locator('#cap-text').fill('Send Dana the venue shortlist');
   await page.locator('#cap-go').click();
   await waitStep(c, 'wait');
@@ -392,15 +397,18 @@ test('a plain capture on New (Dump mode off) is a dump of one, and Undo of a dum
   await page.keyboard.press('n');
   await page.locator('#cap-text').fill('- Reply to Dana about the venue\n- Book the offsite hotel');
   await page.locator('#cap-go').click();
-  await page.locator('#dump-go').click();
+  await page.locator('#dump-go').click({ timeout: 120000 });   /* once the split is back */
   await waitStep(c, 'wait');
   await page.locator('#dw-go').click();
   await page.locator('#setupcard h2').waitFor();   /* on Triage, with Fuzz's first question */
   await page.locator('#undobtn:not([disabled])').waitFor();
   await page.locator('#undobtn').click();
   await page.locator('#undopop [data-undo="0"]').click();
+  await waitStep(c, 'review');   /* Undo of the dump puts its split back for review */
+  await page.locator('#dump-review .dump-item').first().waitFor();
+  await page.locator('#dump-back').click();   /* Edit my words: the dump is gone, the words are back */
   await waitStep(c, 'dump');
-  await page.locator('.onb-ask').waitFor();
+  assert.match(await page.locator('#cap-text').inputValue(), /Reply to Dana/);
   assert.deepEqual(page.errors, []);
 });
 
@@ -499,7 +507,7 @@ test('step 3: New starts with your ask for Triage time already in the box, Fuzz 
   await page.locator('.nav-cta').click();
   await page.locator('#cap-text').waitFor();
   assert.equal(await page.locator('#cap-text').inputValue(), 'Find 20 minutes for my daily triage');
-  assert.equal(await page.locator('#cap-dump').count(), 0, 'no Dump mode at step 3');
+  assert.equal(await page.locator('#cap-dumpmode').count(), 0, 'no Dump mode at step 3');
   assert.equal(await page.locator('#cap-go').isEnabled(), true, 'ready to send as it is');
   assert.equal(await page.locator('#cap-starter').count(), 0, 'no button: it is already there');
   await page.waitForFunction(() => /Let.s start with a simple task/.test(document.querySelector('#bubble').textContent));

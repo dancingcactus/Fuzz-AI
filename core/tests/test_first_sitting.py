@@ -3,6 +3,7 @@ the get-to-know-you cards (step 7) and the steps an earlier build saved."""
 
 import json
 import unittest
+from unittest import mock
 
 from helpers import CoreCase
 from test_http import Server
@@ -176,78 +177,64 @@ class TriageTime(CoreCase):
 
 
 class Dump(CoreCase):
-    TEXT = ("- Reply to Dana about the venue\n- Book the offsite hotel\nNote: the printer is out of toner\n"
-            "Already sent the invoice to Riverbend\nsomeday learn to bake bread\n- Reply to Dana about the venue")
+    """Step 6 on Dump mode (core/fuzz/dump.py), started with review: the sitting follows the dump's own state."""
+    SPLIT = [{"group": "task", "text": "Pay the parking fine"}, {"group": "later", "text": "Paint the shed"},
+             {"group": "note", "text": "The gate sticks"}]
 
-    def test_splitting_makes_nothing_and_groups_what_it_finds(self):
-        out = dump.split(self.TEXT)
-        kinds = {i["text"]: i["kind"] for i in out["items"]}
-        self.assertEqual(kinds["Reply to Dana about the venue"], "task")
-        self.assertEqual(kinds["Book the offsite hotel"], "task")
-        self.assertEqual(kinds["the printer is out of toner"], "note")
-        self.assertEqual(kinds["Already sent the invoice to Riverbend"], "done")
-        self.assertEqual(kinds["someday learn to bake bread"], "later")
-        self.assertEqual(len(out["items"]), 5, "the repeated line is one item")
-        self.assertEqual([i["keep"] for i in out["items"] if i["kind"] == "done"], [False])
-        self.assertEqual(self.core.one("SELECT COUNT(*) n FROM tasks")["n"], 0)
-
-    def test_a_long_run_of_prose_becomes_sentences(self):
-        text = "I need to call the dentist about the crown and rebook it. " * 2 + "Then email Priya the numbers. " * 3
-        self.assertGreaterEqual(len(dump.split(text)["items"]), 2)
-
-    def test_nothing_to_split_is_asked_for_kindly(self):
-        with self.assertRaises(FuzzError):
-            dump.split("   \n ")
-
-    def test_twenty_thoughts_do_not_become_twenty_cards(self):
-        out = dump.split("\n".join(f"someday idea number {n}" for n in range(20)))
-        self.assertEqual({i["kind"] for i in out["items"]}, {"later"})
-
-    def test_commit_makes_tasks_and_parks_the_rest(self):
+    def start(self, text="Pay the parking fine\nsomeday paint the shed\nNote: the gate sticks"):
         debug_steps.jump(self.core, "dump")
-        items = dump.split(self.TEXT)["items"]
-        got, _ = actions.dump_commit(self.core, items)
-        self.assertEqual((len(got["tasks"]), got["notes"], got["later"], got["left"]), (2, 1, 1, 1))
-        states = {tasks.get(self.core, i)["title"]: tasks.get(self.core, i)["state"] for i in got["tasks"]}
-        self.assertEqual(set(states.values()), {"triage"}, "no gathering configured here: straight to Triage")
-        parked = self.core.all("SELECT title, variant_tags FROM tasks WHERE state='parked'")
-        self.assertEqual(sorted(p["title"] for p in parked), ["someday learn to bake bread", "the printer is out of toner"])
-        v = onboarding.view(self.core)
-        self.assertEqual((v["step"], v["dump_tasks"], v["dump"]), ("first_cards", 2, None), "nothing to look into: the first card")
+        did = dump.start(self.core, text, review=True)
+        onboarding.note_dump(self.core, did)
+        return did
 
-    def test_unticked_items_are_left_out(self):
-        items = dump.split("- Pay the parking fine\n- Water the plants")["items"]
-        items[1]["keep"] = False
-        got, _ = actions.dump_commit(self.core, items)
-        self.assertEqual((len(got["tasks"]), got["left"]), (1, 1))
+    def test_the_review_waits_through_the_split_and_a_closed_page(self):
+        did = self.start()
+        self.assertEqual(onboarding.step(self.make_core()), "review", "the split is on its way")
+        dump.submit(self.core, did, self.SPLIT)
+        self.assertEqual(onboarding.step(self.make_core()), "review", "the split waits for you")
+        self.assertEqual(self.core.one("SELECT COUNT(*) n FROM tasks WHERE title LIKE 'Pay%'")["n"], 0, "nothing made yet")
+
+    def test_keeping_it_makes_the_tasks_and_moves_on(self):
+        did = self.start()
+        dump.submit(self.core, did, self.SPLIT)
+        made = dump.commit(self.core, did)["task_ids"]
+        v = onboarding.view(self.core)
+        self.assertEqual((v["step"], v["task_ids"]), ("first_cards", made), "nothing to look into here: the first card")
+
+    def test_what_you_change_on_the_review_is_what_is_made(self):
+        did = self.start()
+        dump.submit(self.core, did, self.SPLIT)
+        out = dump.commit(self.core, did, accept=[1, 3], changes=[{"id": 1, "text": "Pay the fine by Friday"},
+                                                                  {"id": 3, "group": "task"}])
+        self.assertEqual(sorted(tasks.get(self.core, t)["title"] for t in out["task_ids"]),
+                         ["Pay the fine by Friday", "The gate sticks"])
+        with self.assertRaises(FuzzError):
+            dump.commit(self.core, self.start(), changes=[{"id": 1, "group": "urgent"}])
+
+    def test_edit_my_words_deletes_the_dump_and_asks_again(self):
+        did = self.start()
+        dump.submit(self.core, did, self.SPLIT)
+        dump.discard(self.core, did)
+        self.assertEqual(onboarding.step(self.core), "dump")
+
+    def test_a_split_that_failed_stays_in_review_until_kept_as_one_task(self):
+        did = self.start()
+        dump.fail(self.core, did, "no answer")
+        self.assertEqual(onboarding.step(self.core), "review")
+        dump.as_one_task(self.core, did)
+        self.assertEqual(onboarding.step(self.core), "first_cards")
 
     def test_a_dump_with_nothing_to_act_on_goes_straight_on_to_the_guide_tour(self):
+        did = self.start("Note: the gate sticks")
+        dump.submit(self.core, did, [{"group": "note", "text": "The gate sticks"}])
+        self.assertEqual(dump.commit(self.core, did)["task_ids"], [])
+        self.assertEqual(onboarding.step(self.core), "tour")
+
+    def test_a_dump_without_review_is_not_the_sittings(self):
         debug_steps.jump(self.core, "dump")
-        got, _ = actions.dump_commit(self.core, dump.split("Note: the garden gate sticks\nsomeday repaint the shed")["items"])
-        self.assertEqual(got["tasks"], [])
-        self.assertEqual(onboarding.view(self.core)["step"], "tour")
-
-    def test_a_note_is_never_asked_about_but_a_later_item_is(self):
-        actions.dump_commit(self.core, dump.split("Note: the garden gate sticks\nsomeday repaint the shed")["items"])
-        self.clock.advance(days=40)
-        titles = [t["title"] for t in review.due(self.core, 5)]
-        self.assertEqual(titles, ["someday repaint the shed"])
-
-    def test_the_split_waits_for_a_closed_page_and_the_raw_text_is_not_kept(self):
-        debug_steps.jump(self.core, "dump")
-        dump.start(self.core, "Pay the parking fine\n\nsomeday paint the shed")
-        v = onboarding.view(self.make_core())
-        self.assertEqual(v["step"], "review")
-        self.assertEqual(len(v["dump"]["items"]), 2)
-        raw = open(onboarding._path(self.core)).read()
-        self.assertNotIn("\\n\\n", raw, "only the candidates are kept, not the text as typed")
-        dump.discard(self.core)
-        v = onboarding.view(self.core)
-        self.assertEqual((v["step"], v["dump"]), ("dump", None))
-
-    def test_a_bad_kind_is_refused(self):
-        with self.assertRaises(FuzzError):
-            actions.dump_commit(self.core, [{"text": "x y z", "kind": "urgent", "keep": True}])
+        dump.start(self.core, "Pay the parking fine")
+        self.assertIsNone(onboarding.load(self.core)["dump_id"])
+        self.assertEqual(onboarding.step(self.core), "dump")
 
 
 class GetToKnowYou(CoreCase):
@@ -293,24 +280,26 @@ class GetToKnowYou(CoreCase):
 
 class Routes(Server):
     def test_dump_and_triage_time_over_http(self):
+        core = self.srv.app.core(1)
         self.assertEqual(self.req("PUT", "/onboarding", {"step": "dump"})[0], 400, "the step is worked out, never sent")
         status, v = self.req("PUT", "/onboarding", {"ack": ["intro"], "app": "claude-code"})
         self.assertEqual((status, v["step"]), (200, "ask"))
-        status, out = self.req("POST", "/dump/split", {"text": "Pay the parking fine\nsomeday paint the shed"})
-        self.assertEqual((status, len(out["items"])), (200, 2))
-        self.assertEqual(len(self.req("GET", "/onboarding")[1]["dump"]["items"]), 2)
-        status, got = self.req("POST", "/dump/commit", {"items": out["items"]})
-        self.assertEqual((status, len(got["tasks"]), got["later"]), (201, 1, 1))
+        cfg = core.config
+        cfg["engine"]["client"] = "claude-code"
+        core.save_config(cfg)
+        with mock.patch("fuzz.engine.run_now"):
+            status, out = self.req("POST", "/dumps", {"text": "Pay the parking fine\nsomeday paint the shed", "review": True})
+        self.assertEqual((status, self.req("GET", "/onboarding")[1]["dump_id"]), (202, out["dump_id"]))
+        dump.submit(core, out["dump_id"], [{"group": "task", "text": "Pay the parking fine"}])
+        with mock.patch("fuzz.engine.run_now"):
+            status, got = self.req("POST", f"/dumps/{out['dump_id']}/commit", {"accept": [1], "changes": [{"id": 1, "text": "Pay it"}]})
+        self.assertEqual((status, len(got["task_ids"])), (200, 1))
+        self.assertTrue(got["undo_group"], "one Undo takes the dump back")
         status, v = self.req("POST", "/onboarding/triage-time", {})
         self.assertEqual((status, v["triage"]["state"]), (201, "triage"))
         status, v = self.req("POST", "/onboarding/know/blocker", {"answer": "remembering"})
         self.assertEqual(status, 200)
         self.assertEqual(self.req("POST", "/onboarding/know/blocker", {"answer": "nope"})[0], 400)
-        self.assertEqual(self.req("POST", "/dump/split", {"text": ""})[0], 400)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class GetsInTheWay(CoreCase):

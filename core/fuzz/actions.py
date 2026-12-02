@@ -30,22 +30,6 @@ def _kickoff(core, task_id, card=None):
     return out, ([{"kind": "discover", "task_id": task_id, "client": client}] if client else [])
 
 
-def dump_commit(core, items):
-    """Dump mode: make what you kept. Tasks are captured like any other (Fuzz looks into them first when gathering is
-    on); notes and later items are parked. Returns (what was made, follow-ups)."""
-    keep = dump.kept(items)
-    made, gather = [], False
-    with core.tx("human"):   # one command: Undo takes the whole dump back
-        for it in keep:
-            tid, g, _f = capture(core, it["text"])
-            if it["kind"] == "task":
-                made.append(tid)
-                gather = gather or g
-            else:
-                tasks.park(core, tid, tag=it["kind"], text="Kept from your dump." if it["kind"] == "note" else "Parked from your dump.")
-    return dump.committed(core, items, made), ([{"kind": "gather"}] if gather and made else [])
-
-
 def ask_triage_time(core, text):
     """Step 3: what you handed over from New. The starter as it was ("Find 20 minutes for my daily triage") is your ask for
     Triage time, and Fuzz comes back with times. Anything else is your own task, captured as usual, and Fuzz makes his own
@@ -169,6 +153,7 @@ UNDO_HOOKS = {
     "task.missed_confirmed": missed.undo_confirmed,
     # a spot check's answer taken back: its case and label go
     "eval.spot_checked": lambda core, e: _spot_undo(core, e),
+    "dump.committed": lambda core, e: dump.undo_committed(core, e),
     "engine.selected": lambda core, e: engine.restore_selection(core, e["payload"]["data"].get("prior")),
 }
 

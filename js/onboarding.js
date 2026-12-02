@@ -110,7 +110,7 @@
   /* Where each step lives: #/welcome for Fuzz talking, the app's own screens for the doing */
   function where(step) {
     if (st && st.at && step === st.step) return st.at.route;
-    return step === 'review' ? '#/capture' : '#/welcome';   /* a step this page has moved to ahead of the core (the split) */
+    return step === 'review' ? '#/capture' : '#/welcome';   /* a step this page has moved to ahead of the core (Onboard.dumpStarted) */
   }
   /* Go to wherever the current step lives: paint it here if this is the page, else open the page */
   function goStep() {
@@ -416,7 +416,7 @@
       var box = document.getElementById('cap-text');
       if (box && box.value.trim()) return { key: 'capgo', sel: '#cap-go', title: 'Hand it over', text: 'Press this and I’ll look into it. You’ll see what I find in Triage.' };
     }
-    if (h.indexOf('#/capture') === 0 && s === 'dump' && Live.on()) return { key: 'dumptoggle', sel: '#cap-dump', title: 'Got a lot?', text: 'Put it all in one box. I’ll sort it, so you don’t have to sort while you write.' };
+    if (h.indexOf('#/capture') === 0 && s === 'dump' && Live.on()) return { key: 'dumptoggle', sel: '#cap-dumpmode', title: 'Got a lot?', text: 'Put it all in one box. I’ll sort it, so you don’t have to sort while you write.' };
     if (h.indexOf('#/triage') === 0) {
       if (s === 'triage_time' && document.querySelector('.onb-guide[data-ob="tt"]')) return { key: 'picktime', sel: '.card [data-quick="0"]', title: 'Pick a time', text: 'It goes on your calendar at the same time every day, so you never have to decide when.' };
     }
@@ -815,7 +815,7 @@
   /* The core moved the sitting: say a word if it went back, then go to the step */
   function moved(from, to) {
     if (from === 'triage_time' && to === 'dump') Say.tell('Okay.');   /* Triage time answered some other way (Done, Park…) */
-    if ((from === 'wait' || from === 'first_cards') && to === 'dump') Say.tell('Okay, that’s undone.');
+    if ((from === 'wait' || from === 'first_cards' || from === 'tour') && to === 'review') Say.tell('Okay, that’s undone. Here’s the list again.');   /* Undo of the dump */
     advancing = true;
     return Promise.resolve(arrive()).then(function () { advancing = false; }, function () { advancing = false; });
   }
@@ -1001,7 +1001,7 @@
       /* step 3: the starter in the box, and no Dump mode yet (it would skip the ask) */
       if (active() && Live.on() && st.step === 'ask') return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', starter: STARTER, noDump: true };
       if (active() && Live.on() && ['dump', 'review'].indexOf(st.step) > -1) {
-        return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', dump: true, review: st.step === 'review' && st.dump ? st.dump.items : null };
+        return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', dump: true, review: st.step === 'review' ? st.dump_id : null };
       }
       /* the demo's dump step: one thing, typed (no Triage time there, so no starter) */
       if (active() && st.step === 'dump') return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome' };
@@ -1029,8 +1029,10 @@
       return true;
     },
     /* Dump mode, step 6: the split is kept until you've seen it; once made, Fuzz works on it and the sitting goes on */
-    dumpSplit: function (text) { return Live.dumpSplit(text).then(function (r) { if (active()) st.step = 'review', st.dump = r; return r; }); },
-    dumpDiscard: function () { return Live.dumpDiscard().then(function () { if (active()) { st.step = 'dump'; st.dump = null; } }); },
+    /* New started the dump (with review, so the core makes it the sitting's) or deleted it: the page is already where those
+       steps live, so it moves its own step at once rather than have a re-read send it anywhere */
+    dumpStarted: function (id) { if (active()) { st.step = 'review'; st.dump_id = id; } },
+    dumpDiscarded: function () { if (active()) { st.step = 'dump'; st.dump_id = null; } },
     dumped: function (res) {
       var mine = function () { advancing = false; };
       /* this moves the page on itself, so a re-read meanwhile only updates what it knows */
