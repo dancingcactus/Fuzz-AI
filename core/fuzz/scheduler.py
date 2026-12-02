@@ -257,7 +257,7 @@ def _eligible(core, task_id=None):
     mine = _released_by_me(core)
     # kickoff: the onboarding's "find your asks" task, which Fuzz works without the executor
     # held: you're still working through its group, and Fuzz starts once it has every answer
-    rows = [t for t in rows if not {"needs_permission", "kickoff", "held"} & set(t.get("variant_tags") or [])
+    rows = [t for t in rows if not {"needs_permission", "kickoff", "triage_time", "held"} & set(t.get("variant_tags") or [])
             and t["id"] not in mine and not files.waiting(core, t)]
     # a task waiting to be gathered goes first: you're about to see it in triage; then by deadline, then your focus
     from . import focus

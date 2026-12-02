@@ -1,5 +1,6 @@
 /* Dump mode on the New box (docs/dump-mode.md): a switch, a quiet offer to its right that never interrupts, and Sort it
-   out, which splits what you wrote and adds the tasks as a best guess (no review for now; Undo takes them back).
+   out, which splits what you wrote and adds the tasks as a best guess (Undo takes them back). In the first sitting the split
+   waits for a review list instead.
    The core's side is in core/tests/test_dump.py; here the Live calls are stubbed on the demo page.
    Run: cd tests/ui && npm install && npm test */
 import { test, before, after, beforeEach, afterEach } from 'node:test';
@@ -168,12 +169,42 @@ test('Dump mode is a switch: it holds where you leave it, and the button says So
   assert.equal((await page.locator('#cap-go').textContent()).trim(), 'Capture');
 });
 
-test('in the onboarding, a dump counts as the first capture: its first task goes on to the wait', async () => {
-  await page.evaluate(() => { Store.item = (id) => ({ id, coreId: +id.slice(1) }); Onboard.captured = (it) => { window.calls.push(['onboard', it.id]); return true; }; window.nextDump = { id: 7, state: 'committed', task_ids: [11, 12] }; });
+test('in the first sitting (step 6) the split waits for a review: retitle, regroup, untick, then Keep these, or Edit my words', async () => {
+  await page.evaluate(() => {
+    const items = [{ id: 1, group: 'task', text: 'send the budget numbers', keep: true }, { id: 2, group: 'task', text: 'call the dentist', keep: true },
+      { id: 3, group: 'note', text: 'the vendor seems slow lately', keep: true }, { id: 4, group: 'later', text: 'learn to bake bread', keep: true }];
+    window.nextDump = { id: 7, state: 'ready', text: 'x', items };
+    Onboard.onCapture = () => ({ back: '#/welcome', dump: true, review: null });
+    Onboard.dumpStarted = (id) => calls.push(['started', id]);
+    Onboard.dumpDiscarded = () => calls.push(['discarded']);
+    Onboard.dumped = (r) => { calls.push(['dumped', r.task_ids]); return Promise.resolve(); };
+    Live.dumpStart = (t, d, review) => { calls.push(['start', t, d, review]); return Promise.resolve({ dump_id: 7 }); };
+    Live.dumpDelete = (id) => { calls.push(['delete', id]); return Promise.resolve({ deleted: id }); };
+    Store.dumpCommit = (id, how) => { calls.push(['commit', id, how]); return Promise.resolve({ task_ids: [11] }); };
+    App.navigate('#/triage'); setTimeout(() => App.navigate('#/capture'), 50);
+  });
+  await page.locator('#cap-dumpmode[aria-checked="true"]').waitFor();
   await paste(DUMP);
-  await page.locator('#cap-split').click();
-  await page.waitForFunction(() => window.calls.some(c => c[0] === 'onboard'), null, { timeout: 15000 });
-  assert.deepEqual((await calls()).find(c => c[0] === 'onboard'), ['onboard', 't11']);
+  await page.locator('#cap-go').click();
+  await page.locator('#dump-review .dump-item').first().waitFor({ timeout: 15000 });
+  assert.deepEqual((await calls()).slice(0, 2), [['start', DUMP, false, true], ['started', 7]], 'asked for with review');
+  assert.equal(await page.locator('#dump-review .dump-group').count(), 3);
+  await page.locator('[data-dt="0"]').fill('send the budget numbers by Friday');
+  await page.locator('[data-dg="2"]').selectOption('task');
+  await page.locator('[data-dk="3"]').uncheck();
+  await page.locator('#dump-go').click();
+  await page.waitForFunction(() => calls.some(c => c[0] === 'dumped'));
+  const commit = (await calls()).find(c => c[0] === 'commit');
+  assert.deepEqual(commit[2].accept, [1, 2, 3]);
+  assert.deepEqual(commit[2].changes[0], { id: 1, text: 'send the budget numbers by Friday', group: 'task' });
+  assert.equal(commit[2].changes[2].group, 'task');
+  /* Edit my words: the dump is deleted and the words are back in the box */
+  await paste(DUMP);
+  await page.locator('#cap-go').click();
+  await page.locator('#dump-back').click({ timeout: 15000 });
+  await page.waitForFunction(() => calls.some(c => c[0] === 'discarded'));
+  assert.ok((await calls()).some(c => c[0] === 'delete' && c[1] === 7));
+  assert.equal(await page.locator('#cap-text').inputValue(), 'x');
 });
 
 test('with a real Focus time session running, New still knows it, so the dump goes in as Focus time work', async () => {

@@ -14,7 +14,7 @@ import unittest
 PKG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fuzz")
 
 FOUNDATION = {"config", "db", "states", "events"}
-TOP = {"actions", "followups", "http_api", "cli", "mcp_server", "runner", "__main__", "roles.scripted"}
+TOP = {"actions", "followups", "http_api", "cli", "mcp_server", "runner", "__main__", "roles.scripted", "debug_steps"}
 
 # The modules in an import cycle today. A module joining one fails the test; when one leaves (a cycle broken),
 # take it out here so it can't come back.

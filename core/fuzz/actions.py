@@ -5,7 +5,7 @@ the command should start, which the interface hands to followups.run() once the 
 HTTP, the CLI and anything else that answers for you go through here, so they can't drift apart.
 """
 
-from . import answers, cards, config, dump, engine, evals, events, matching, missed, onboarding, tasks
+from . import answers, cards, config, dump, engine, evals, events, matching, missed, onboarding, tasks, triage_time
 from .db import FuzzError
 from .memory import facts as mfacts
 
@@ -30,9 +30,44 @@ def _kickoff(core, task_id, card=None):
     return out, ([{"kind": "discover", "task_id": task_id, "client": client}] if client else [])
 
 
+def ask_triage_time(core, text):
+    """Step 3: what you handed over from New. The starter as it was ("Find 20 minutes for my daily triage") is your ask for
+    Triage time, and Fuzz comes back with times. Anything else is your own task, captured as usual, and Fuzz makes his own
+    Triage time task beside it, so the sitting goes on either way. Returns (the onboarding view, follow-ups)."""
+    if not isinstance(text, str) or not text.strip():
+        raise FuzzError("Write what you'd like me to do", "text")
+    same = " ".join(text.lower().split()).rstrip(".") == " ".join(triage_time.STARTER.lower().split())
+    follow = []
+    if same:
+        v = triage_time.make(core, title=text, asked=True)
+    else:
+        _tid, gather, follow = capture(core, text)
+        v = triage_time.make(core)
+    return v, follow
+
+
+def _triage_time(core, task_id, card=None, label=None):
+    """You handed Fuzz the onboarding's Triage time task, or chose one of its times: the calendar event now, or the
+    question about the calendar."""
+    at = triage_time.at_for(core, label) if label else None
+    if label and not at:
+        raise FuzzError("value is one of the times on this card", "value")
+    out = triage_time.start_triage_time(core, task_id, card, at=at)
+    out["state"] = tasks.get(core, task_id)["state"]
+    return out, []
+
+
 def answer_card(core, card_id, option, value=None):
     """Answer a card: the kickoff's own rules, the answer itself, and what it starts."""
     card = cards.get(core, card_id)
+    if card["status"] == "open" and card["kind"] == "task" and option in ("assign", "quick") \
+            and triage_time.is_triage_time(core, card["task_id"]):
+        label = (value or {}).get("text") if option == "quick" and isinstance(value, dict) else None
+        return _triage_time(core, card["task_id"], card, label=label)
+    if card["status"] == "open" and card["kind"] == "task" and option in ("assign", "quick") \
+            and onboarding.is_blocker(core, card["task_id"]):
+        v = value if isinstance(value, dict) else {}
+        return onboarding.answer_blocker(core, card["task_id"], v.get("text") or v.get("instructions")), []
     kickoff = card["status"] == "open" and onboarding.is_kickoff(core, card["task_id"])
     if kickoff and card["kind"] == "task" and option in ("assign", "quick"):
         return _kickoff(core, card["task_id"], card)
@@ -90,6 +125,10 @@ def task_action(core, task_id, verb, body=None):
         raise FuzzError(f"action must be one of {', '.join(TASK_VERBS)}", "action")
     if verb == "assign" and onboarding.is_kickoff(core, task_id) and tasks.get(core, task_id)["state"] == "triage":
         return _kickoff(core, task_id)
+    if verb == "assign" and triage_time.is_triage_time(core, task_id) and tasks.get(core, task_id)["state"] == "triage":
+        return _triage_time(core, task_id)
+    if verb == "assign" and onboarding.is_blocker(core, task_id) and tasks.get(core, task_id)["state"] == "triage":
+        return onboarding.answer_blocker(core, task_id, body.get("instructions")), []
     do, starts = TASK_VERBS[verb]
     do(core, task_id, body)
     follow = [{"kind": k, "task_id": task_id} for k in starts]

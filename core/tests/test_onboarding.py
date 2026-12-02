@@ -28,21 +28,22 @@ class Progress(CoreCase):
         self.assertFalse(onboarding.view(self.core)["needed"])
 
     def test_a_task_captured_during_it_doesnt_end_it(self):
-        onboarding.update(self.core, {"step": "capture"})
         tid = tasks.capture(self.core, "Plan the offsite")
-        v = onboarding.update(self.core, {"step": "wait", "task_id": tid})
+        v = onboarding.update(self.core, {"task_id": tid})
         self.assertTrue(v["needed"])
-        self.assertEqual((v["step"], v["task_id"]), ("wait", tid))
+        self.assertEqual((v["task_id"], v["task_ids"]), (tid, [tid]))
 
     def test_coming_back_resumes_at_the_same_step(self):
-        onboarding.update(self.core, {"step": "form", "name": "Justin"})
+        onboarding.update(self.core, {"ack": "intro", "name": "Sam"})
         again = self.make_core()
         v = onboarding.view(again)
-        self.assertEqual((v["step"], v["name"]), ("form", "Justin"))
+        self.assertEqual((v["step"], v["name"]), ("form", "Sam"))
 
     def test_bad_steps_and_tips_are_refused(self):
         with self.assertRaises(FuzzError):
-            onboarding.update(self.core, {"step": "tutorial"})
+            onboarding.update(self.core, {"step": "form"})
+        with self.assertRaises(FuzzError):
+            onboarding.update(self.core, {"ack": "tutorial"})
         with self.assertRaises(FuzzError):
             onboarding.update(self.core, {"tips": "dictate"})
 
@@ -58,10 +59,10 @@ class Progress(CoreCase):
         self.assertTrue(self.core.config["setup"]["done"])
 
     def test_show_me_around_again_starts_at_the_intro_and_keeps_answers(self):
-        onboarding.update(self.core, {"name": "Justin", "tips": ["dictate"], "done": True})
+        onboarding.update(self.core, {"name": "Sam", "tips": ["dictate"], "done": True})
         onboarding.answer_setup(self.core, "lookup", "not_now")
         v = onboarding.update(self.core, {"again": True})
-        self.assertEqual((v["step"], v["done"], v["tips"], v["name"]), ("intro", False, [], "Justin"))
+        self.assertEqual((v["step"], v["done"], v["tips"], v["name"]), ("intro", False, [], "Sam"))
         self.assertTrue(v["needed"])
         self.assertEqual(v["setup"]["lookup"]["status"], "later")
 
@@ -107,25 +108,41 @@ class SetupCards(CoreCase):
         c = onboarding.view(self.core)["setup_card"]
         return c and c["name"]
 
+    def hours_set(self):
+        onboarding.set_hours(self.core, {"hours": [9, 17], "weekends": False})
+
     def test_none_until_the_onboarding_is_over(self):
         self.assertIsNone(self.card())
         onboarding.update(self.core, {"done": True})
+        self.assertEqual(self.card(), "hours")   # skipped in the sitting: it comes back first, once
+        self.hours_set()
+        self.assertEqual(self.card(), "lookup")
+
+    def test_skipped_hours_come_back_once(self):
+        onboarding.update(self.core, {"done": True})
+        onboarding.answer_setup(self.core, "hours", "not_now")
+        self.clock.advance(days=1)
+        c = onboarding.view(self.core)["setup_card"]
+        self.assertEqual((c["name"], c["again"]), ("hours", True))
+        onboarding.answer_setup(self.core, "hours", "not_now")
         self.assertEqual(self.card(), "lookup")
 
     def test_in_order_one_at_a_time(self):
+        self.hours_set()
         onboarding.update(self.core, {"done": True})
         onboarding.answer_setup(self.core, "lookup", "yes")
         self.assertEqual(self.card(), "folder")
         v = onboarding.answer_setup(self.core, "folder", "yes")
         self.assertEqual(outputs.folder(self.core), self.folder)
         self.assertTrue(os.path.isdir(self.folder))
-        self.assertIsNone(v["setup_card"])   # the theme card waits a few days
-        self.clock.advance(days=3)
-        self.assertEqual(self.card(), "theme")
+        # what the first sitting left unanswered comes back: the look (how Fuzz writes is held back until drafts use it,
+        # and what gets in your way is a task in Triage)
+        self.assertEqual(v["setup_card"]["name"], "theme")
         onboarding.answer_setup(self.core, "theme", "yes")
         self.assertIsNone(self.card())
 
     def test_not_now_comes_back_at_most_once(self):
+        self.hours_set()
         onboarding.update(self.core, {"done": True})
         onboarding.answer_setup(self.core, "lookup", "not_now")
         self.assertIsNone(self.card())   # it holds its place; nothing jumps ahead of it
@@ -141,10 +158,9 @@ class SetupCards(CoreCase):
         cfg["read"]["tools"]["copilot"] = ["Glean"]
         self.core.save_config(cfg)
         setup.set_folder(self.core, self.folder)
+        self.hours_set()
         onboarding.update(self.core, {"done": True})
-        self.assertIsNone(self.card())
-        self.clock.advance(days=3)
-        self.assertEqual(self.card(), "theme")
+        self.assertEqual(self.card(), "theme")   # the first sitting's unanswered questions still come back
 
     def test_unknown_cards_and_answers_are_refused(self):
         with self.assertRaises(FuzzError):
@@ -157,7 +173,7 @@ class Routes(Server):
     def test_onboarding_hours_and_setup_cards_over_http(self):
         status, v = self.req("GET", "/onboarding")
         self.assertEqual((status, v["step"], v["needed"]), (200, "intro", True))
-        self.assertEqual(self.req("PUT", "/onboarding", {"step": "intro", "name": "Justin"})[1]["step"], "intro")
+        self.assertEqual(self.req("PUT", "/onboarding", {"ack": "intro", "name": "Sam"})[1]["step"], "form")
         self.assertEqual(self.req("PUT", "/onboarding", {"step": "nope"})[0], 400)
         self.assertEqual(self.req("PUT", "/hours", {"hours": [8, 16], "weekends": True})[1],
                          {"hours": [8, 16], "weekends": True})
@@ -166,6 +182,13 @@ class Routes(Server):
         status, v = self.req("POST", "/onboarding/setup/lookup", {"answer": "not_now"})
         self.assertEqual((status, v["setup"]["lookup"]["status"]), (200, "later"))
         self.assertEqual(self.req("POST", "/onboarding/setup/nope", {"answer": "yes"})[0], 404)
+
+    def test_every_setup_card_can_be_answered_over_http(self):
+        """Each card the core serves has a route: a Not now on one it can't save comes straight back every visit."""
+        self.req("PUT", "/onboarding", {"done": True})
+        for name in onboarding.SETUP_CARDS:
+            status, v = self.req("POST", f"/onboarding/setup/{name}", {"answer": "not_now"})
+            self.assertEqual((name, status, v["setup"][name]["status"]), (name, 200, "later"))
 
     def test_the_quick_engine_check_doesnt_start_servers(self):
         with mock.patch("fuzz.doctor._check_start") as starts:

@@ -1,9 +1,45 @@
-# The slow reveal (proposed, not built)
+# The slow reveal (mechanism built, for Later and Book time)
 
 
-Drafted 2026-11-24. The first sitting ends at step 11. After that Fuzz keeps teaching, slowly, one practice at a time,
+Drafted 2026-11-24. **Built 2026-11-26:** the mechanism, for seven practices: Start small (a card that has waited), Let it go (a stale card), Work in Claude (a handed-back card), Decide at a fixed time (a line once Triage has been opened at three different hours of the day), Later ("Not now is an answer"), Book time ("Book it, don't queue
+it") and Get it out of your head (offered once when Triage is clear, pointing at New): after the sitting, the first time Fuzz thinks a card suits one, he points at it and says why, at most one idea a day, each once, retired
+quietly (`OFFERS` in `js/reveal.js`; the rule is a heuristic on the card: a big one suits Book time, one waiting on someone suits Later).
+Also built: the opt-in reference (Settings, "What else can Fuzz do?"), listing the all 17 practices (each one's capability exists), with no badges or counts.
+Most of those already reach the user through an existing card or one-time tip, and keep doing so. Work alongside someone and Warm up and wind down are the Focus time session's own lines ("It's ready. I'm here if you need me", "I kept your place", the wrap-up). Put a clear end, See how long and Look back weekly are the wrap-up and the Monday look-back card. What isn't built is a *trigger* that teaches the last eight on a schedule or by behaviour: they reach the user through the existing session, cards and tips, not through the offers mechanism. "Graduation" isn't built. The first sitting ends at step 11. After that Fuzz keeps teaching, slowly, one practice at a time,
 inside the moment where it applies. The practices come first and the features are the tools that serve them. This
 extends [Later tips](onboarding.md#later-tips), which are one-line, one-time lines, into practices that Fuzz sets up for the user.
+
+### Status of each practice (as built 2026-11-26)
+
+| Practice | How it reaches the user | Trigger |
+| --- | --- | --- |
+| Decide at a fixed time | A line from Fuzz | Triage opened at three different hours (`js/reveal.js`) |
+| Book it, don't queue it | Pointer on Book time | A big card (`OFFERS`) |
+| Not now is an answer | Pointer on Later | A card waiting on someone (`OFFERS`) |
+| Start small | Pointer on Help me start | A card sent to the end of the list once (`OFFERS`) |
+| Let it go | Pointer on Let it go | A stale card (`OFFERS`) |
+| Work in Claude together | Pointer on Work in Claude | A handed-back card (`OFFERS`) |
+| Get it out of your head | Pointer on New | Triage is clear (`OFFERS`) |
+| Find your good hours | The "When do you usually get things done?" card | After the first calendar read (`rhythm.ask`) |
+| Say how you're doing | The check-in card | The queue is long enough for a check-in (existing) |
+| Give big work a home | The series cards | Fuzz finds a workstream (existing) |
+| Look back weekly | The Monday look-back card | Monday, per deliverable (`deliverables.py`) |
+| Voice and style | A request for writing samples | `voice.wanted`, once a day (existing) |
+| Park a stray thought | Pointer on the park control (T), and the existing tip | Three or more cards cleared (`OFFERS`) |
+| See what Fuzz did | Pointer on the card's details (Context, Done so far, Sources) | **Not built.** A card Fuzz has looked into (see [the practice](#the-practices)) |
+| Work alongside, Warm up and wind down, Put a clear end, See how long | Lines in the Focus time session and its wrap-up | Starting and ending a session (existing) |
+
+Two rules apply to everything above that Fuzz says or points at after the sitting: **one idea a day** (the offers and the later tips share one
+gate, `reveal.day`), and **graduation** (using the control yourself, unprompted, retires its offer for good, `reveal.used`). Both are kept
+by the core in the onboarding state's `reveal` record, so they hold across browsers (`js/reveal.js`). The four Focus time practices are lines in the session and have no pointer: there's no control to find. The look-back, series, check-in,
+good-hours and voice cards come from the core on their own schedules and don't pass through this gate.
+
+**Trying it without waiting.** `fuzz serve --debug-clock` adds a small Time travel pill to the page (+1h, +1 day, +1 week, Reset). It
+moves the core's clock and the page's "today" together, then runs the core's clock once, so the next offer, the check-in or a parked task
+coming back shows up straight away. It is off on a normal server (no route, nothing in /health), only goes forward, lives in memory, and
+a restart is back to real time. The pill's "One a day" button turns the daily gate off (kept in this browser), so every offer that
+suits comes one after another; each is still said once. Use it on a throwaway store: it doesn't change what's already written. The same pill has an **Onboarding step** menu, which jumps to any step of the first sitting (docs/onboarding.md, deviation 25). The core cards and the Focus time
+lines still depend on their own data (a finished session, a week of tasks), so the clock alone won't conjure them.
 
 ## How it works
 
@@ -51,6 +87,7 @@ the terms of what's gone (a decision, something to carry), and it's the source f
 | **Look back weekly** | A short recap of what got done, and what carried over | You stop keeping score in your head | Pair | After about two weeks |
 | **Work in Claude together** | The hand-off, with the task handed over | Everything it needs is in one place, so you can just start | Capability only | A task comes back handed over |
 | **Voice and style** | Drafts that sound like the user. See `docs/voice.md` | You edit less | Capability only | About five approved drafts |
+| **See what Fuzz did** | The card's details: who's involved (people), where it came from (sources), and "Done so far", the log of what Fuzz did. It's the "show the work" principle, already built | You can check his work in a tap, so you never have to take his word for it | Capability only | The first card Fuzz has looked into, once; graduates when the user opens any of the details on their own |
 | **Give big work a home** | Series: Fuzz finds a workstream, keeps its tasks together, suggests the next one and says when it's done | Less context switching, and you focus on the work, not the planning | Pair | The first "Is this the series?" card, then the first "Next in …" suggestion, then the first wrap |
 
 Some of these already exist as one-time tips in [Later tips](onboarding.md#later-tips). Each practice would replace its tip, so a
@@ -98,6 +135,31 @@ Draft lines, for iteration. Each has to be true when it's said, so the capabilit
 2. **Advice about the person.** Each line is about the strategy, never "you've been doing it wrong" (onboarding principle 11).
 3. **A debt.** Nothing is owed. A user who ignores every offer should see no sign of it (onboarding principle 6).
 4. **Too many at once.** If testing shows overload, cut the number per week before cutting the practices.
+
+## Calibrating it
+
+Every rule is in `js/reveal.js`:
+
+- `OFFERS` and each offer's `suits(card)`
+- the order, and the blocker answer that changes it
+- `tipFor(card)`, for which later tip fits the card in front of you
+- the one-idea-a-day gate and graduation
+
+Triage only owns the moment a tip is said (`laterTip` in `js/view-triage.js`). The check-in and scheduling tips are said when
+those panels open.
+
+What happened is logged in the core (`reveal.log`, the last 200), one entry each time:
+
+| `what` | Meaning |
+| --- | --- |
+| `took` | The user used the control Fuzz pointed at |
+| `passed` | The pointer went away otherwise |
+| `told` | A later tip was said |
+| `then:<state>` | Where the card it was about went once it left Triage: `queued` when handed over, `done`, `scheduled`, `letgo`, `parked`... |
+
+`GET /onboarding/reveal` sums it up per offer: `{made, took, passed, told, then}`. An offer that is mostly `passed` and then
+`then:done` is probably pointing at the wrong thing for that card. The card watch lasts one visit to the app, so a card decided
+after a reload has no `then:` entry.
 
 ## Open questions for the slow reveal
 

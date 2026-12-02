@@ -381,13 +381,18 @@ def propose(core, now=None):
     """Keep two weeks scheduled: once a week (or when nothing is ahead), add what's missing. With Always allow for your own
     calendar it just happens; otherwise one card asks. Safe to call every minute. Returns what it did."""
     st, now = load(core), now or core.now()
-    if st["best"] is None:   # the question comes first
+    # The question comes first, for Focus time. Triage time already on your calendar (the first sitting's step 5) keeps going
+    # without it: only Triage slots are topped up, and only where Fuzz adds them himself (a calendar file repeats on its own).
+    triage_only = st["best"] is None
+    if triage_only and not any(x["kind"] == "triage" and x["status"] == "held" for x in st["slots"]):
         return None
     if st["pending"] and cards.get(core, st["pending"]) and cards.get(core, st["pending"])["status"] == "open":
         return None
     if st["proposed_at"] and now - parse_iso(st["proposed_at"]) < timedelta(days=6):
         return None   # once a week, and a Skip holds until the next one
     new = plan(core, st, now)
+    if triage_only:
+        new["slots"] = [x for x in new["slots"] if x["kind"] == "triage"]
     if not new["slots"]:
         return None
     if new["triage"] and not st["triage"]:
@@ -409,7 +414,8 @@ def propose(core, now=None):
         for s in new["slots"]:
             s["status"] = "proposed"
         st["slots"] = st["slots"] + new["slots"]
-        cid = cards.create(core, "rhythm_plan", None, prompt="Keep your Focus time and Triage time on your calendar?",
+        cid = cards.create(core, "rhythm_plan", None, prompt="Keep your Triage time on your calendar?" if triage_only
+                           else "Keep your Focus time and Triage time on your calendar?",
                            reason=reason, payload=payload)
         st["pending"] = cid
         ch = events.Changes()

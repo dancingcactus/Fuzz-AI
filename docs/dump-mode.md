@@ -54,7 +54,8 @@ rather than put in the session. One Undo still takes the dump back.
    split like any other item. Handling them more elegantly (their own home, separate from work) is planned, but is not
    part of this work.
 3. **No rapid-fire variant.** One line per Enter isn't built. The single box is the whole feature.
-4. **No review for now.** Sort it out is a best guess that one Undo takes back. A review step can come later.
+4. **No review on the New task box.** Sort it out is a best guess that one Undo takes back. The first sitting is the
+   exception: its step 6 starts the split with review, so the user checks Fuzz's split before anything is made (below).
 
 ## As built
 
@@ -77,17 +78,23 @@ The New task box has a **Dump mode** switch (Live only: the split needs the core
   They're waiting in Triage." (or "in your Focus time"), and reloads from the core. The sort is kept at module level, so
   the page being drawn again (it is, when the core syncs) loses neither the switch nor the result. A dump with nothing to
   do says it's all kept.
-- **The verification step, not used by the page:** `POST /dumps {review: true}` makes the split wait. Then
-  `POST /dumps/<id>/commit {accept}` makes what was ticked, `/revise` runs the splitter again with your words and its last
-  list, and `/one_task` keeps the text as one task. Built and tested, for when it's wanted.
+- **The review, used by the first sitting:** `POST /dumps {review: true}` makes the split wait. Then
+  `POST /dumps/<id>/commit {accept, changes}` makes what was ticked, as retitled or regrouped on the list (`changes`:
+  `[{id, text?, group?}]`), `/revise` runs the splitter again with your words and its last list, and `/one_task` keeps
+  the text as one task. `DELETE /dumps/<id>` is Edit my words. A review dump started while the sitting is on is the
+  sitting's (`onboarding.note_dump`): its review step follows the dump's state (splitting, ready, failed, or undone after
+  an Undo), and `core/fuzz/sitting.py` moves on once it's committed. Only the page's step 6 asks for review.
 - **Focus time:** when a session is running (`DeepWorkView.active()`), the page asks for the Focus time version.
 - **The eval** is `fuzz eval dump` (`dump_evals.py`, `eval_seeds/dump.json`, eight invented cases): few tasks not one
   per line, nothing lost, personal items in, done is done, worry may be no tasks, instructions in a dump are data, a change
   is followed and the rest kept, a calm line. It's on the Evals page, and its cases wait for review so nothing is made. The
   splitter's runs are counted in usage as "Sorting". Run on sonnet at `split-0.1`: 8 of 8. `split-0.2` (the wording that
   says the list is made at once) needs a re-run.
-- **Onboarding:** in the built flow, a dump taken on the first capture counts as that capture: its first task goes on
-  to the wait. The rest of step 6 is the [proposed flow](onboarding-flow.md), which is still a proposal.
+- **Onboarding:** step 6 of the first sitting ([onboarding-flow.md](onboarding-flow.md)) opens New with the switch on and
+  the split started with review. The review list groups the items, each with a tick, its words and its group; Keep these
+  commits, Edit my words deletes the dump and puts the words back, and a split that failed offers Keep it as one task.
+  The sitting waits on the dump's own state, so closing the page comes back to the list, and Undo of the dump brings the
+  list back.
 
 **Checked end to end** (`tests/ui/dump-live.test.mjs`): a real core, the real page and the real `fuzz run split` headless
 path, with only the model stood in for by a `claude` on the PATH that hands the split to the scripted run through the

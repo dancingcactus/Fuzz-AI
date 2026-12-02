@@ -17,13 +17,8 @@
   /* A sort is made as the split comes back, or it fails. The core has the result either way, so the screen reloads from it. */
   function sortDone(r, deep) {
     var n = (r.task_ids || []).length, ok = r.state === 'committed';
-    if (ok) {
-      Promise.resolve(Live.sync()).then(function () {
-        /* The onboarding's first capture can be a dump: the first task it made goes on to the wait, as a typed one does */
-        var made = n && Store.item('t' + r.task_ids[0]);
-        if (made) Onboard.captured(made);
-      }, function () { /* the next sync catches up */ });
-    } else if (!draft.trim()) draft = r.text || '';   /* it didn't come: your words go back in the box, if it's empty */
+    if (ok) Promise.resolve(Live.sync()).catch(function () { /* the next sync catches up */ });
+    else if (!draft.trim()) draft = r.text || '';   /* it didn't come: your words go back in the box, if it's empty */
     sortAt = Date.now();
     sortMsg = !ok ? 'I couldn’t sort that one. Your words are back in the box.'
       : n ? 'Sorted. ' + (n === 1 ? 'It’s' : 'They’re') + (deep ? ' in your Focus time.' : ' waiting in Triage.') : 'Sorted. There was nothing to do in it, and it’s all kept.';
@@ -38,6 +33,30 @@
       }, function () { /* a blip: the next poll tries again */ });
     }, 1200);
   }
+  /* The review (the first sitting's step 6, docs/dump-mode.md): a dump started with review waits after its split for you to
+     keep it, change it or go back to your words. Kept here, not in the view, so New drawn again comes back to it.
+     review: {id, state, items, text} as GET /dumps/<id> has it, items changed in place as you edit them. */
+  var review = null, reviewPoll = 0;
+  var DUMP_GROUPS = [['task', 'Tasks I’ll look into'], ['later', 'For later'], ['note', 'Kept as notes'], ['done', 'Already done, or not yours']];
+  function reviewHTML() {
+    if (!review) return '';
+    if (review.state === 'splitting') return '<h1 id="dump-h" class="cap-title" tabindex="-1">Sorting it out</h1><p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Nothing is made until you say.</p>';
+    if (review.state === 'failed') return '<h1 id="dump-h" class="cap-title" tabindex="-1">I couldn’t sort that one</h1><p class="meta">Your words are safe. Keep them as one task, or go back and change them.</p>' +
+      '<div class="actions cap-actions"><button type="button" class="btn primary" id="dump-one">Keep it as one task</button><button type="button" class="btn" id="dump-back">Edit my words</button></div>';
+    var h = '<h1 id="dump-h" class="cap-title" tabindex="-1">Here’s how I’d sort it</h1><p class="meta">Untick anything you don’t want. Nothing is made until you say.</p>';
+    DUMP_GROUPS.forEach(function (g) {
+      var rows = review.items.map(function (it, i) { return it.group === g[0] ? { it: it, i: i } : null; }).filter(Boolean);
+      if (!rows.length) return;
+      h += '<fieldset class="dump-group"><legend>' + g[1] + '</legend><ul class="dump-list">' + rows.map(function (r) {
+        return '<li class="dump-item"><label class="check dump-keep"><input type="checkbox" data-dk="' + r.i + '"' + (r.it.keep ? ' checked' : '') + '><span class="sr">Keep: ' + esc(r.it.text) + '</span></label>' +
+          '<input class="fld dump-text" type="text" data-dt="' + r.i + '" value="' + esc(r.it.text) + '" aria-label="Item ' + (r.i + 1) + '">' +
+          '<select class="dump-kind" data-dg="' + r.i + '" aria-label="Where it goes">' + DUMP_GROUPS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.it.group ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></li>';
+      }).join('') + '</ul></fieldset>';
+    });
+    return h + '<div class="actions cap-actions"><button type="button" class="btn primary" id="dump-go">Keep these</button><button type="button" class="btn" id="dump-back">Edit my words</button></div>';
+  }
+  var STARTER_LINE = 'Let’s start with a simple task. Change it if you like.';
+  var starterShown = false;   /* the starter is put in the box once per page load */
   function lineCount(t) { return String(t || '').split('\n').filter(function (l) { return l.trim(); }).length; }
   function looksLikeAFew(t) { return lineCount(t) >= 3; }
   var PLUS_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -147,7 +166,9 @@
     var startSeries = !!(info && info.params && info.params.series === 'start');
     if (startSeries) serPick = { start: true };
     /* The first New task screen teaches dictation; during the onboarding, Esc leads back to it */
-    var ob = Onboard.onCapture();
+    var ob = Onboard.onCapture(), canDump = Live.on() && !(ob && ob.noDump);
+    if (ob && ob.dump) dumpOn = true;   /* the sitting's step 6: Dump mode is on, and its split waits for your review */
+    if (ob && ob.review && (!review || review.id !== ob.review)) review = { id: ob.review, state: 'splitting', items: [] };   /* closed mid-review: back to it */
     /* Same shape as Triage: the full Fuzz on a perch with his speech bubble, then one card.
        He's for looking at; the capture confirmation reaches screen readers through Say.announce. */
     root.innerHTML = '<section class="capture" aria-labelledby="cap-h"><div class="stage cap-stage" id="stage">' +
@@ -165,12 +186,13 @@
           '<div class="cap-dropzone" aria-hidden="true"><b>Drop it here</b><small>Fuzz reads it along with your task.</small></div>' +
           '<input type="file" id="file" multiple hidden></div>' +
         /* Dump mode's switch, and the quiet offer to its right: a reserved row, so it never moves what you're typing, and it never takes focus */
-        '<div class="cap-modebar">' + (Live.on() ? '<button type="button" role="switch" aria-checked="false" class="cap-switch" id="cap-dumpmode" title="Pour it all out: Fuzz sorts it into tasks and adds them. Undo takes them back."><span class="cap-track" aria-hidden="true"><span class="cap-knob"></span></span><span>Dump mode</span></button>' : '') +
+        '<div class="cap-modebar">' + (canDump ? '<button type="button" role="switch" aria-checked="false" class="cap-switch" id="cap-dumpmode" title="Pour it all out: Fuzz sorts it into tasks and adds them. Undo takes them back."><span class="cap-track" aria-hidden="true"><span class="cap-knob"></span></span><span>Dump mode</span></button>' : '') +
           '<p class="cap-offer" id="cap-offer" aria-live="polite"></p></div>' +
         (ob && ob.tip && Dictate.supported ? '<p class="cap-tip" id="cap-tip">' + Fuzz.mini('good', { cls: 'tip-fz' }) + '<span>' + esc(ob.tip) + '</span></p>' : '') +
         '<div class="actions cap-actions"><button type="button" class="btn primary" id="cap-go" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Capture</button>' +
           '</div>' +
-      '</div></div>' +
+      '</div>' +
+      '<div class="card cap-card dump-review" id="dump-review" aria-labelledby="dump-h" hidden></div></div>' +
       '<section class="recent"><h2>Captured recently</h2><ul class="cap-list" id="cap-list"></ul>' +
         '<p class="fine">Tasks from email, Slack and meetings arrive in triage on their own, so you only need to capture the ones that start in your head.</p></section></section>';
     var $ = function (s) { return root.querySelector(s); };
@@ -258,9 +280,13 @@
     function paintList() { $('#cap-list').innerHTML = listHTML(); }
     /* What you've typed survives leaving the page, so Esc never costs you a half-written thought. */
     ta.value = draft;
-    ta.addEventListener('input', function (e) { draft = ta.value; sync(); nudge(); if (confirm) { confirm = ''; sortMsg = ''; paintSay(); } maybeOffer(e); });
+    /* The first sitting's step 3 starts with a simple task already in the box (Onboard.onCapture), once: it is the user's to
+       change or clear, and Fuzz says so until they do. */
+    var starterOn = false;
+    if (ob && ob.starter && !draft && !starterShown) { ta.value = draft = ob.starter; starterShown = starterOn = true; }
+    ta.addEventListener('input', function (e) { draft = ta.value; if (starterOn && ta.value !== ob.starter) { starterOn = false; paintSay(); } sync(); nudge(); if (confirm) { confirm = ''; sortMsg = ''; paintSay(); } maybeOffer(e); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } });
-    function paintSay() { Fuzz.say(confirm || (ob && ob.back ? 'One real thing on your plate. I’m listening.' : IDLE_LINE), { type: false }); }
+    function paintSay() { Fuzz.say(confirm || (starterOn ? STARTER_LINE : ob && ob.back ? 'One real thing on your plate. I’m listening.' : IDLE_LINE), { type: false }); }
     /* Mood for a moment, then back to idle (unless something else has changed it since). */
     function moodFor(m, ms) {
       clearTimeout(moodTimer); Fuzz.setMood(m);
@@ -326,7 +352,76 @@
       ta.placeholder = dumpOn ? 'Everything on your mind, in any order. I’ll sort it out.' : 'For example: send Sam the slides from Tuesday';
       paintOffer();
     }
+    /* ---- The review: the split waits for you, and nothing is made until you keep it */
+    function showReview() {
+      var rv = $('#dump-review'), card0 = root.querySelector('.cap-card:not(.dump-review)'), on = !!review;
+      rv.hidden = !on; card0.hidden = on;
+      rv.innerHTML = reviewHTML();
+      if (on) { var hh = $('#dump-h'); if (hh) hh.focus({ preventScroll: true }); } else ta.focus();
+    }
+    function pollReview() {
+      clearInterval(reviewPoll);
+      var mine = review;
+      reviewPoll = setInterval(function () {
+        if (review !== mine || !root) { clearInterval(reviewPoll); return; }
+        Live.dumpGet(mine.id).then(function (r) {
+          if (review !== mine || r.state === 'splitting') return;
+          clearInterval(reviewPoll);
+          if (r.state === 'committed') { review = null; showReview(); return; }   /* kept in another tab: the sitting moves on by itself */
+          review = { id: r.id, state: r.state, items: r.items.map(function (x) { return Object.assign({}, x); }), text: r.text };
+          showReview();
+          var line = r.state === 'failed' ? 'I couldn’t sort that one. Nothing is lost.' : 'Here’s how I’d sort it. Nothing is made until you say.';
+          Fuzz.say(line, { type: false }); Say.announce(line); Fuzz.setMood('idle');
+        }, function (e) {
+          if (e && e.status === 404) { clearInterval(reviewPoll); review = null; showReview(); }   /* deleted: back to your words */
+        });
+      }, 1200);
+    }
+    function startReview(text) {
+      go.disabled = true;
+      Live.dumpStart(text, false, true).then(function (r) {
+        Dictate.abort(); ta.value = ''; draft = ''; offerSeen = false; paintOffer();
+        review = { id: r.dump_id, state: 'splitting', items: [], text: text };
+        Onboard.dumpStarted(r.dump_id);
+        showReview(); Fuzz.setMood('thinking'); pollReview();
+      }, function (e) { sync(); Fuzz.say(e.message, { type: false }); ta.focus(); });
+    }
+    function backToWords() {
+      var words = review.text || review.items.map(function (x) { return x.text; }).join('\n'), id = review.id;
+      clearInterval(reviewPoll); review = null;
+      Live.dumpDelete(id).catch(function () {});
+      Onboard.dumpDiscarded();
+      ta.value = words; draft = words; showReview(); sync();
+    }
+    function keepReview(oneTask) {
+      var b = $(oneTask ? '#dump-one' : '#dump-go'); if (b) b.disabled = true;
+      var how = oneTask ? { oneTask: true } : {
+        accept: review.items.filter(function (x) { return x.keep; }).map(function (x) { return x.id; }),
+        changes: review.items.map(function (x) { return { id: x.id, text: x.text, group: x.group }; })
+      };
+      Store.dumpCommit(review.id, how, 'Sorted your dump').then(function (res) {
+        review = null; showReview();
+        Fuzz.pAnim('hop'); Fuzz.checkGlyph(1300);
+        return Onboard.dumped(res);
+      }, function (e) { if (b) b.disabled = false; Fuzz.say('I couldn’t save that: ' + e.message, { type: false }); });
+    }
+    $('#dump-review').addEventListener('click', function (e) {
+      if (e.target.closest('#dump-go')) keepReview(false);
+      else if (e.target.closest('#dump-one')) keepReview(true);
+      else if (e.target.closest('#dump-back')) backToWords();
+    });
+    $('#dump-review').addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.dataset.dk != null) review.items[+t.dataset.dk].keep = t.checked;
+      else if (t.dataset.dg != null) {   /* moving it to Already done unticks it; out of there ticks it again */
+        var it = review.items[+t.dataset.dg]; it.group = t.value; it.keep = t.value !== 'done';
+        $('#dump-review').innerHTML = reviewHTML();
+      }
+    });
+    $('#dump-review').addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.dt != null) review.items[+e.target.dataset.dt].text = e.target.value; });
+
     function startDump(text) {
+      if (ob && ob.dump) return startReview(text);   /* the first sitting: the split waits for your review */
       var deep = !!(window.DeepWorkView && DeepWorkView.active && DeepWorkView.active());   /* a Focus time session is running */
       Live.dumpStart(text, deep).then(function (r) {
         offerSeen = false; sortMsg = ''; Dictate.abort(); ta.value = ''; draft = ''; sync(); paintOffer();
@@ -356,6 +451,9 @@
         }
         return startDump(text);
       }
+      /* the first sitting's step 3: the onboarding takes it (your ask for Triage time), so it isn't captured twice */
+      var took = text && !attached.length && Onboard.takeCapture(text);
+      if (took) { go.disabled = true; ta.value = ''; draft = ''; took.catch(function (e) { go.disabled = false; ta.value = text; Fuzz.say(e.message, { type: false }); }); return; }
       var picked = attached.slice(), docs = picked.map(function (f) { return f.name; }), into = serPick, extra = refs;
       if (into && into.start && !text) { Fuzz.say('Say what the series is about first: that note is where Fuzz starts.', { type: false }); ta.focus(); return; }
       var it = Store.capture(text, docs, picked, into, extra);
@@ -375,6 +473,7 @@
     go.addEventListener('click', submit);
     Fuzz.mount(root, {});
     paintFiles(); paintList(); paintSay(); nudge();
+    if (review) { showReview(); if (review.state === 'splitting' || !review.items.length) pollReview(); }   /* back to a review: the split may have come meanwhile */
     if (startSeries) Fuzz.say('Say what the series is about. I’ll gather what goes with it, and you check it in Triage.', { type: false });
     unsub = Store.on(function () { paintList(); });
     timer = setInterval(paintList, 2000);
@@ -384,16 +483,17 @@
       e.preventDefault();
       if (plusOpen && panel) { backToList(); return; }   /* in a panel, Esc goes back to the list first */
       if (plusOpen) { closePlus(true); return; }
+      if (review) { backToWords(); return; }   /* back from Fuzz's split to your words */
       /* Escape stops listening first, keeping what was heard */
       if (Dictate.active()) Dictate.stop(); else App.navigate(ob && ob.back && Onboard.active() ? ob.back : '#/guide');   /* back to the Guide, like the label says */
     };
     document.addEventListener('keydown', escKey);
-    ta.focus();
+    if (!review) ta.focus();
   };
   V.unmount = function () {
     document.removeEventListener('keydown', escKey);
     if (outsideClick) document.removeEventListener('click', outsideClick); outsideClick = null;
-    plusOpen = false; panel = null; panelQ = ''; ui = null;   /* a sort still on its way finishes without the page, and shows its message the next time New is drawn */
+    plusOpen = false; panel = null; panelQ = ''; ui = null; clearInterval(reviewPoll);   /* a sort still on its way finishes without the page, and shows its message the next time New is drawn */
     if (docDrag) Object.keys(docDrag).forEach(function (n) { window.removeEventListener(n, docDrag[n]); }); docDrag = null;
     if (unhold) unhold(); unhold = null; Dictate.abort(); listening = false;
     if (unsub) unsub(); unsub = null; clearInterval(timer); clearTimeout(moodTimer); clearTimeout(boredTimer);

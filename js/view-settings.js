@@ -39,7 +39,7 @@
     root.addEventListener('toggle', function (e) { if (e.target.dataset && e.target.dataset.open) open[e.target.dataset.open] = e.target.open; }, true);
     if (!Live.on()) {
       root.innerHTML = '<section class="settings">' + backHTML() + '<h1>Settings</h1><p class="meta">You’re using the demo, so only the look is yours to change. The rest is for your real queue, from the Fuzz core on your Mac.</p>' +
-        lookHTML() + queueHTML() + againHTML() + '</section>';
+        lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
       return;
     }
     root.innerHTML = '<section class="settings">' + backHTML() + '<h1>Settings</h1><p class="meta" role="status">One moment…</p></section>';
@@ -65,7 +65,7 @@
     var y = window.scrollY;
     root.innerHTML = '<section class="settings" aria-labelledby="set-h">' + backHTML() + '<h1 id="set-h">Settings</h1>' +
       '<p class="meta">What I know about you, what I may do, and how I look. Each part saves on its own.</p>' +
-      meHTML() + vipsHTML() + appHTML() + hoursHTML() + rhythmHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + againHTML() + '</section>';
+      meHTML() + vipsHTML() + appHTML() + hoursHTML() + rhythmHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
     window.scrollTo(0, y);
   }
   /* Redraw one section, so what you're typing in another stays put; focus comes back to the same control */
@@ -420,6 +420,31 @@
     return section('queue', live ? 'Your queue' : 'Demo', live ? 'Connected to the Fuzz core on this Mac. This is your real queue.' : 'Invented tasks to try things out. Nothing reaches your accounts.',
       '<div class="set-actions"><button type="button" class="btn small" data-queue="reset">' + (live ? 'Refresh now' : 'Reset demo data') + '</button>' +
       (live || Live.canSwitch() ? '<button type="button" class="btn small" data-queue="switch">Switch account</button>' : '') + '</div>');
+  }
+
+  /* "What else can Fuzz do?" (docs/slow-reveal.md): a reference you open yourself. No badges, counts or progress, and only what exists. */
+  var PRACTICES = [
+    ['Decide at a fixed time', 'Triage time is on your calendar at the same time each working day, so you never decide when to deal with new things.'],
+    ['Book it, don’t queue it', 'Book time puts a task on your calendar, so it stops sitting in a pile.'],
+    ['Not now is an answer', 'Later brings a card back when you say, so you don’t have to remember it.'],
+    ['Find your good hours', 'Tell me when you get things done and I’ll put Focus time there.'],
+    ['Start small', 'Help me start gives you a two-minute first step instead of the whole task.'],
+    ['Park a stray thought', 'Press T to park it without leaving the card.'],
+    ['Get it out of your head', 'Dump mode on New: write it all in one box and I’ll sort it.'],
+    ['Let it go', 'Letting a task go is a real outcome. You can bring it back.'],
+    ['Say how you’re doing', 'Tell me at a check-in and I’ll change what comes next to match.'],
+    ['Work in Claude together', 'Press C on a card to hand it over with everything it needs.'],
+    ['Voice and style', 'Drafts that sound like you, learned from what you edit.'],
+    ['Work alongside someone', 'In Focus time I’m there with you: I hold your place, and I’m here if you need me.'],
+    ['Warm up and wind down', 'Focus time opens with a line to ease you in, and ends with a wrap-up, so picking it up later costs nothing.'],
+    ['Put a clear end on it', 'Focus time ends with a wrap-up that says what got done, and stops you before your next meeting.'],
+    ['See how long things take', 'The wrap-up says how long you worked, so you can plan around it.'],
+    ['Look back weekly', 'On Mondays I ask how last week went on each deliverable, so you can stop keeping score.'],
+    ['Give big work a home', 'A series keeps related tasks together and suggests the next one.']
+  ];
+  function practicesHTML() {
+    return section('practices', 'What else can Fuzz do?', 'A reference, whenever you want it. I offer these one at a time, when they fit.',
+      '<ul class="plain">' + PRACTICES.map(function (p) { return '<li><b>' + esc(p[0]) + '.</b> ' + esc(p[1]) + '</li>'; }).join('') + '</ul>');
   }
 
   function againHTML() {

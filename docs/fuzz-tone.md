@@ -12,8 +12,8 @@ coach, therapist or parent.
 
 ## The rules
 
-1. **Short.** One line where one line will do, two at most. A tip is one sentence. Anything longer
-   goes behind "Why this helps", folded away.
+1. **Short.** One line where one line will do, two at most. A tip is one sentence that says how it helps. There is no folded-away "why":
+   a line most people wouldn't open isn't worth the extra UI.
 2. **Plain words.** Say what happens, in everyday words. "Read your email", not `mail.read`. "Your
    queue", not "the triage pipeline". No tool IDs, scopes or jargon outside Settings.
 3. **Say what happens next.** After anything you do, Fuzz says what he'll do with it, and when you'll

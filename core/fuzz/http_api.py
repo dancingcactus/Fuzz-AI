@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from . import __version__, actions, cards, config, drafts, dump, engine, events, followups, groups, matching, people, scheduler, sessions, states, tasks
 from .db import Core, FuzzError
+from .debug_clock import DebugClock
 
 UI_ROOT = Path(__file__).resolve().parents[2]  # the repo root: index.html, js/, css/, assets/
 STATIC_DIRS = ("js", "css", "assets")
@@ -129,6 +130,7 @@ class App:
     def __init__(self, home, clock=None):
         self.home = home
         self.clock = clock
+        self.debug_clock = clock if isinstance(clock, DebugClock) else None   # fuzz serve --debug-clock
         self._cores = {}
         self.send_kicked = {}
         self.gather_kicked = {}
@@ -257,10 +259,11 @@ class App:
             ("POST", r"/setup/done", self.setup_done),
             ("GET", r"/onboarding", self.onboarding_get),
             ("PUT", r"/onboarding", self.onboarding_put),
-            ("POST", r"/onboarding/setup/(lookup|folder|theme)", self.onboarding_setup),
+            ("GET", r"/onboarding/reveal", self.onboarding_reveal),
+            ("POST", r"/onboarding/setup/([a-z_]+)", self.onboarding_setup),   # answer_setup knows the cards (SETUP_CARDS)
             ("POST", r"/onboarding/kickoff", self.onboarding_kickoff),
-            ("GET", r"/onboarding/checkin", self.onboarding_checkin_options),
-            ("POST", r"/onboarding/checkin", self.onboarding_checkin),
+            ("POST", r"/onboarding/triage-time", self.onboarding_triage_time),
+            ("POST", r"/onboarding/know/(blocker|style)", self.onboarding_know),
             ("GET", r"/hours", self.hours_get),
             ("PUT", r"/hours", self.hours_put),
             ("GET", r"/deepwork", self.deepwork_get),
@@ -292,6 +295,9 @@ class App:
             ("GET", r"/screen", self.screen_times),
             ("POST", r"/signals/at_desk", self.at_desk),
             ("POST", r"/tick", self.tick),
+            ("POST", r"/debug/clock", self.move_clock),
+            ("POST", r"/debug/onboarding", self.jump_step),
+            ("GET", r"/debug/onboarding/steps", self.jump_steps),
             ("GET", r"/me", self.me_get),
             ("PUT", r"/me", self.me_put),
             ("GET", r"/engine", self.engine_get),
@@ -477,6 +483,9 @@ class App:
             raise FuzzError("Fuzz needs Claude Code or Copilot to split a dump. Set one up in Settings › Engine.",
                             "engine", 409)
         dump_id = dump.start(core, body.get("text"), deep_work=bool(body.get("deep_work")), review=bool(body.get("review")))
+        if body.get("review"):
+            from . import onboarding
+            onboarding.note_dump(core, dump_id)   # the first sitting's dump: its review step follows this one
         self._split_run(core, dump_id)
         return {"dump_id": dump_id}, 202
 
@@ -495,11 +504,13 @@ class App:
         return {"dump_id": dump_id}, 202
 
     def dump_commit(self, core, m, body, q):
-        """{accept?: [item ids]}: make what you ticked, in one go; one Undo takes it all back."""
-        out = dump.commit(core, int(m.group(1)), body.get("accept"))
+        """{accept?: [item ids], changes?: [{id, text?, group?}]}: make what you ticked, as you retitled or regrouped it, in
+        one go; one Undo takes it all back (undo_group)."""
+        since = _last_event_id(core)
+        out = dump.commit(core, int(m.group(1)), body.get("accept"), body.get("changes"))
         if out["gather"]:
             self.follow(core, list(actions.GATHER))
-        return out
+        return dict(out, undo_group=_undo_group_since(core, since))
 
     def dump_one_task(self, core, m, body, q):
         """The split isn't coming: keep the whole text as one task."""
@@ -574,33 +585,45 @@ class App:
 
     # ---- the onboarding: where you are in it, your working hours, the setup cards after it
     def onboarding_get(self, core, m, body, q):
+        from . import onboarding, triage_time
+        return triage_time.decorate(onboarding.view(core), core)
+
+    def onboarding_reveal(self, core, m, body, q):
+        """The slow reveal's log, summed up offer by offer, for calibrating js/reveal.js."""
         from . import onboarding
-        return onboarding.view(core)
+        return onboarding.reveal_summary(core)
 
     def onboarding_put(self, core, m, body, q):
-        from . import onboarding
-        return onboarding.update(core, body)
+        from . import onboarding, triage_time
+        return triage_time.decorate(onboarding.update(core, body), core)
 
     def onboarding_setup(self, core, m, body, q):
         """{answer: yes | not_now} on the setup card named in the path."""
-        from . import onboarding
-        return onboarding.answer_setup(core, m.group(1), body.get("answer"))
+        from . import onboarding, triage_time
+        return triage_time.decorate(onboarding.answer_setup(core, m.group(1), body.get("answer")), core)
 
     def onboarding_kickoff(self, core, m, body, q):
         """The end of the onboarding: Fuzz's own task, "Let me find your asks", in Triage. Made once."""
-        from . import onboarding
-        return onboarding.kickoff(core), 201
+        from . import onboarding, triage_time
+        return triage_time.decorate(onboarding.kickoff(core), core), 201
 
-    def onboarding_checkin_options(self, core, m, body, q):
-        """The times the check-in on your first task offers, and whether Fuzz can put it on your calendar."""
-        from . import onboarding
-        return onboarding.checkin_options(core)
+    def onboarding_triage_time(self, core, m, body, q):
+        """{text}: step 3, what you handed over from New (the starter is your ask for Triage time; anything else is your own
+        task, and Fuzz makes Triage time himself). No body: Fuzz makes his own Triage time task (once). {mode: calendar |
+        file}: the answer to 5a, when there was no calendar tool, and the time goes on the calendar or into a file."""
+        from . import triage_time
+        if "mode" in body:
+            return triage_time.finish_triage_time(core, body["mode"])
+        if "text" in body:
+            v, follow = actions.ask_triage_time(core, body["text"])
+            self.follow(core, follow)
+            return v, 201
+        return triage_time.make(core), 201
 
-    def onboarding_checkin(self, core, m, body, q):
-        """{start}: 20 minutes to come back to your first task. On your calendar through the sender when
-        there's a calendar tool, else what the page needs to make a calendar file."""
-        from . import onboarding
-        return onboarding.checkin(core, body.get("start")), 201
+    def onboarding_know(self, core, m, body, q):
+        """{answer}: what gets in your way (blocker), or how you like Fuzz to write (style)."""
+        from . import onboarding, triage_time
+        return triage_time.decorate(onboarding.answer_know(core, m.group(1), body.get("answer")), core)
 
     def hours_get(self, core, m, body, q):
         from . import onboarding
@@ -609,7 +632,10 @@ class App:
     def hours_put(self, core, m, body, q):
         """{hours: [from, until] | null, weekends}: when Fuzz reads for new asks. null is no fixed hours."""
         from . import onboarding
-        return onboarding.set_hours(core, body)
+        from . import triage_time
+        out = onboarding.set_hours(core, body)
+        triage_time.retime(core)   # the Triage time card's choices follow your hours while it waits
+        return out
 
     def add_moment(self, core, m, body, q):
         """A described date you know yourself: {label, at, key?, cancelled?}."""
@@ -1070,6 +1096,37 @@ class App:
     def tick(self, core, m, body, q):
         return actions.tick(core)
 
+    def jump_step(self, core, m, body, q):
+        """{step}: the first sitting at that step, with what it needs made (core/fuzz/debug_steps.py). Only with --debug-clock."""
+        if self.debug_clock is None:
+            raise FuzzError("Step jumping is off. Start the server with fuzz serve --debug-clock", "debug", 404)
+        from . import debug_steps
+        return debug_steps.jump(core, body.get("step"))
+
+    def jump_steps(self, core, m, body, q):
+        """The steps a jump can go to, in order, with labels (core/fuzz/sitting.py). Only with --debug-clock."""
+        if self.debug_clock is None:
+            raise FuzzError("Step jumping is off. Start the server with fuzz serve --debug-clock", "debug", 404)
+        from . import debug_steps
+        return debug_steps.steps(core)
+
+    def move_clock(self, core, m, body, q):
+        """{hours, days} moves the clock on, {reset: true} puts it back. Only on `fuzz serve --debug-clock`. After a move
+        the clock runs once, so what time brings (cards, parked tasks coming back) shows up without waiting."""
+        dc = self.debug_clock
+        if dc is None:
+            raise FuzzError("Time travel is off. Start the server with fuzz serve --debug-clock", "debug", 404)
+        if body.get("reset"):
+            dc.reset()
+        else:
+            try:
+                dc.advance(hours=body.get("hours") or 0, days=body.get("days") or 0)
+            except ValueError as e:
+                raise FuzzError(str(e), "hours")
+        out = dc.view()
+        out["ticked"] = actions.tick(core)
+        return out
+
     def deepwork_get(self, core, m, body, q):
         """For starting a Deep Work session: when your free time ends (the next meeting), or null."""
         from . import booking
@@ -1201,7 +1258,10 @@ def make_handler(app):
             path = url.path.rstrip("/") or "/"
             if method == "GET" and path == "/health":
                 # boot changes when the server restarts, so a page can tell an install restarted it
-                return self._send(200, {"ok": True, "boot": app.boot})
+                out = {"ok": True, "boot": app.boot}
+                if app.debug_clock:
+                    out["debug_clock"] = app.debug_clock.view()
+                return self._send(200, out)
             if method == "GET" and path == "/version":
                 # for the feedback button: the server can lag the tree (Python needs a restart, JS doesn't)
                 return self._send(200, {"version": __version__, "boot": app.boot, "started": int(app.started),

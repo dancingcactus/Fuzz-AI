@@ -238,6 +238,7 @@ Built (core `rhythm.py`, UI `js/ics.js`, the Guide, the Triage cards; tests `cor
   it starts; the repeating Triage event leaves out the days that had no room (EXDATE); the holder task is out of the away summary; the question is asked
   a few days after the onboarding even with no calendar read (Fuzz then plans in your working hours).
 - **Migration:** what waited in the old queue comes back to Triage once, asking for a time.
+- **Triage time in the first sitting:** step 5 of the onboarding makes it, as Fuzz's own task (`core/fuzz/triage_time.py`): the time is chosen once from your working hours and kept, the slots are the rhythm's, and with no calendar tool it's the repeating calendar file. See [the first sitting](onboarding-flow.md).
 - **Docs:** README, `core/README.md`, `card-actions.md`, `energy-and-priority.md`, `onboarding.md`, `nav-guide.md` (a banner).
 
 Not built, or built differently from what this doc says:

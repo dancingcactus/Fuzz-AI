@@ -1162,20 +1162,34 @@ p.onb-note { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px
 body.onb-bare #appbar, body.onb-wait #appbar { display: none; }
 body.onb-bare .onb { padding-top: 10vh; }
 /* New task, pointed out: a ring that breathes (still in Calm mode), and a pointer under it */
-.onb-spot { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); animation: onbspot 1.8s ease-in-out infinite; }
-@keyframes onbspot { 50% { box-shadow: 0 0 0 3px var(--bg), 0 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent); } }
-.calm .onb-spot { animation: none; }
-@media (prefers-reduced-motion: reduce) { .onb-spot { animation: none; } }
-.onb-pointer { position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border-radius: 999px;
-  background: var(--ink); color: var(--bg); font-weight: 600; font-size: 14px; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; animation: onbfade .4s ease-out .3s both; }
+.onb-spot { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
+.onb-spot.onb-new { animation: onbspot .7s ease-out 1; }
+/* The ring settles in once (a wider glow that draws in to the ring) and then stays still: nothing here blinks. */
+@keyframes onbspot { from { box-shadow: 0 0 0 3px var(--bg), 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent); } 40% { box-shadow: 0 0 0 3px var(--bg), 0 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent); } }
+.calm .onb-spot, .calm .onb-spot.onb-new { animation: none; }
+@media (prefers-reduced-motion: reduce) { .onb-spot, .onb-spot.onb-new { animation: none; } }
+.onb-pointer { position: fixed; z-index: 30; display: flex; align-items: flex-start; gap: 10px; max-width: min(300px, calc(100vw - 24px)); padding: 10px 14px 10px 10px; border-radius: 14px;
+  background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.4; box-shadow: var(--shadow); pointer-events: none; animation: onbfade .4s ease-out .3s both; }
+.onb-pointer > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.onb-pointer b { font-weight: 700; }
+.onb-pointer .ptr-fz { flex: none; width: 30px; height: 30px; margin-top: 1px; }
+.onb-pointer:not(:has(.ptr-fz)) { padding-left: 14px; }
 .onb-pointer[hidden] { display: none; }
 .onb-pointer::before { content: ""; position: absolute; top: -6px; left: calc(var(--ax, 50%) - 6px); width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
 .onb-pointer.below::before { top: auto; bottom: -6px; }
-.onb-pointer.below svg { transform: rotate(180deg); }
+.calm .onb-pointer { animation: none; }
+@media (prefers-reduced-motion: reduce) { .onb-pointer { animation: none; } }
 @keyframes onbfade { from { opacity: 0; transform: translateY(6px); } }
 
-/* The check-in on your first task: a few times, one picked */
-.onb-ci-times { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Dump mode (docs/dump-mode.md): the toggle by the button, and Fuzz's split to check before anything is made */
+.dump-review { display: flex; flex-direction: column; gap: 12px; }
+.dump-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dump-group legend { padding: 0; font-weight: 700; margin-bottom: 4px; }
+.dump-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dump-item { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.dump-text { min-width: 0; }
+.dump-kind { max-width: 11em; }
+@media (max-width: 560px) { .dump-item { grid-template-columns: auto 1fr; } .dump-kind { grid-column: 2; max-width: none; } }
 /* The Guide tour: one part at a time, a bubble beside it (or at the bottom when the part is off screen) */
 .onb-tour { position: fixed; z-index: 40; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; padding: 16px 18px;
   border-radius: 16px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow); animation: onbfade .3s ease-out both; }
@@ -1185,7 +1199,6 @@ body.onb-bare .onb { padding-top: 10vh; }
 .onb-tour.free::before { display: none; }
 .onb-tour h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 18px; }
 .onb-tour p { margin: 0; line-height: 1.5; font-size: 15px; }
-.onb-tour .onb-tour-n { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
 .onb-tour-btns { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
 .onb-tour .linkbtn { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .onb-tour { animation: none; } }
@@ -1574,3 +1587,13 @@ html[data-theme="technicolor"] .pwrap, html[data-theme="technicolor"] .fzmini { 
 .empty .ac-wait .linkbtn { font-size: inherit; }
 html.calm .empty .ac-next li { animation: none; }
 @media (prefers-reduced-motion: reduce) { .empty .ac-next li { animation: none; } }
+
+/* Time travel (js/debug-clock.js): only with fuzz serve --debug-clock */
+.debug-clock { position: fixed; left: 12px; bottom: 12px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 24px);
+  padding: 6px 10px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; box-shadow: var(--shadow); }
+.debug-clock output { opacity: .8; margin-right: 4px; }
+.debug-clock button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.debug-clock button:hover, .debug-clock button:focus-visible { background: var(--bg); color: var(--ink); }
+.debug-clock select { font: inherit; color: var(--ink); background: var(--bg); border: 0; border-radius: 999px; padding: 2px 8px; max-width: 170px; }
+.debug-clock.busy { opacity: .6; pointer-events: none; }
+

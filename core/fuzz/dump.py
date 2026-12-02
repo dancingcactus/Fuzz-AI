@@ -149,17 +149,34 @@ def view(core, dump_id):
     return out
 
 
-def commit(core, dump_id, accept=None):
+def _changed(items, changes):
+    """The items as you retitled or regrouped them on the review: changes is [{id, text?, group?}]."""
+    if changes is None:
+        return items
+    if not isinstance(changes, list) or not all(isinstance(c, dict) and isinstance(c.get("id"), int) for c in changes):
+        raise FuzzError("changes is a list of {id, text?, group?}", "changes")
+    by = {c["id"]: c for c in changes}
+    out = []
+    for i in items:
+        c = by.get(i["id"]) or {}
+        group, text = c.get("group", i["group"]), " ".join(str(c.get("text", i["text"]) or "").split())
+        if group not in GROUPS:
+            raise FuzzError(f"group is one of {', '.join(GROUPS)}", "changes")
+        out.append(dict(i, group=group, text=text[:ITEM_TEXT_MAX] or i["text"]))
+    return out
+
+
+def commit(core, dump_id, accept=None, changes=None):
     """Create what you ticked, in one transaction, and link each item to its dump.
 
-    accept: the ids of the items to keep. None means what the split ticked by default (KEEP). Tasks and later items
-    become tasks (a later one is parked); notes and done items are only kept with the dump. A dump may make no
-    tasks. Returns {task_ids, kept, gather}: gather says the new tasks wait for Fuzz to look them up first, so the
-    caller starts that."""
+    accept: the ids of the items to keep. None means what the split ticked by default (KEEP). changes: what you
+    retitled or regrouped on the review ([{id, text?, group?}]). Tasks and later items become tasks (a later one is
+    parked); notes and done items are only kept with the dump. A dump may make no tasks. Returns {task_ids, kept,
+    gather}: gather says the new tasks wait for Fuzz to look them up first, so the caller starts that."""
     r = _row(core, dump_id)
     if r["state"] not in ("ready", "undone"):
         raise FuzzError("This dump has no split waiting for you", "dump_id", 409)
-    items = _items(r)
+    items = _changed(_items(r), changes)
     if accept is None:
         accept = [i["id"] for i in items if i["keep"]]
     elif not isinstance(accept, list) or any(not isinstance(a, int) for a in accept):

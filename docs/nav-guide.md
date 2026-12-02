@@ -324,7 +324,7 @@ Defaults are marked. Ask before going a different way.
 
 - **Core tests:** `PYTHONPATH=core ~/.local/share/uv/tools/fuzz-core/bin/python -m unittest discover -b core/tests`
   (system python lacks the deps; `-b` shows a test's output only when it fails).
-- **UI tests:** `cd tests/ui && node --test`. Each file binds a random port in 8790–9690, so don't run a live core
+- **UI tests:** `cd tests/ui && npm test` (four files at a time: with every file at once, the ones that start a core starve each other, and only one core runs at a time, `tests/ui/core-lock.mjs`). Each file binds a random port in 8790–9690, so don't run a live core
   there while testing. Tests mostly check states, not words, but the nav markup (`#navcount`, `#dwcount`, `[data-nav]`)
   and Triage's empty state will need test updates.
 - **The live serve job runs the working tree of the main checkout.** UI changes show up there at once, but core
