@@ -1,22 +1,10 @@
 /* The onboarding (docs/onboarding.md, docs/onboarding-flow.md): from nothing to a first real decision, in one short sitting.
 
-   intro        1-2  Fuzz says who he is and what he promises
-   form         1    name, and the app Fuzz works through (installed from here)
-   how          3    the three guilt-free tips
-   question     4    working hours, as Fuzz's first card in Triage
-   triage_time  5    Fuzz's own task, Triage time: Assign is the yes, and a recurring event lands on the calendar
-   calendar     5a   only when there's no calendar tool: use my calendar, or a calendar file
-   booked       5    it's done: Undo is shown in use
-   dump         6    the New task page, in Dump mode: your own words, out of your head
-   review       6    Fuzz's split, before anything is made (kept, so closing the page comes back to it)
-   wait         7    Fuzz works on the dump: a few cards that help him get to know you
-   cards        8    the first dump cards: decide one
-   tour         9    the Guide, one part at a time
-   sources      10   Fuzz's own task, "Let me find your asks": email, then IM, one permission each
-   done         11   a line on what's next; the sitting ends on the Guide
+   The steps, their order and when each applies are the core's: core/fuzz/sitting.py STEPS (intro, form, ask, hours,
+   triage_time, calendar, booked, dump, review, wait, first_cards, tour, sources, then done). This file paints them.
 
    It's a page (#/welcome) for the steps that are Fuzz talking, and the app's own screens (Triage, New, the Guide) for the
-   steps that are doing. The header, Settings included, stays hidden through intro, form and how.
+   steps that are doing. The header, Settings included, stays hidden through intro and form.
    Where you are is worked out by the core (core/fuzz/sitting.py) from what has happened, so closing the page at any step
    comes back to it, and Undo rewinds it. This page never says which step is next: it acks the steps where Fuzz only
    talks (ack), re-reads GET /onboarding when something changes (refresh), and goes wherever that says (arrive). The view
@@ -375,9 +363,9 @@
       react('standEager', 'thumb', 2400);
       return heading(true);
     }
-    var head = live ? 'Now, what’s on your mind?' : (st.hours_set ? 'Thanks' : 'All set') + esc(name) + '.';
+    var head = live ? 'Now, what’s on your mind?' : 'All set' + esc(name) + '.';
     var sub = live ? 'The first thing of yours I’ll take is your own words.'
-      : (st.hours_set ? 'That was a card: one question, one answer. ' : '') + (app ? 'I’m working through ' + esc(app) + '. ' : '') + 'Right now I only know what you type here.';
+      : (app ? 'I’m working through ' + esc(app) + '. ' : '') + 'Right now I only know what you type here.';
     var body = live
       ? '<h2>Get it out of your head</h2><p>Put it all in one box, in your own words, and don’t sort it as you write. A few lines is plenty.</p>' +
         '<p>I’ll sort it, and you check my work before anything is made. Nothing is scored.</p>'
@@ -395,11 +383,11 @@
   /* A task Fuzz recommends for the blank page: the first thing to type is the hardest, and the user doesn't yet know what he can do. It only
      fills the box, so it's theirs to change, and it goes through the same split and check as anything they write. */
   var STARTER = 'Find 20 minutes for my daily triage';   /* step 3: core/fuzz/triage_time.py STARTER */
-  /* Step 4, on the Guide: what Triage is, before the first card there. The Guide says it in place of its everyday line. */
   /* Step 7, on the Guide: Triage has things for you while Fuzz looks into the dump, so start there */
   var WAIT_LINE = 'Got it, all of it. While I look into it, start Triage: a couple of quick things are waiting for you there.';
   /* Step 6's way out, said on the Guide as its tour starts */
   var NODUMP_LINE = 'Okay. New is always there when something comes up. Here’s where to start each time.', noDump = false;
+  /* Step 4, on the Guide: what Triage is, before the hours card there. The Guide says it in place of its everyday line. */
   var HOURS_LINE = 'Got it. Next is Triage, where I bring you things to decide, one card at a time. Let’s start on a few.';
 
   /* ---------- What to point at (js/pointer.js draws it, docs/pointing.md) ---------- */
@@ -488,7 +476,6 @@
     } else {
       top.dataset.s = s; top.innerHTML = html;
       react(fzRest, fzHello);
-      var b = root.querySelector('#onb-show'); if (b) b.focus({ preventScroll: true });
       Say.announce('It’s in Triage.');
     }
     clearInterval(ticker);
@@ -950,7 +937,6 @@
     if (a === 'demo') { Live.useDemo(); location.hash = '#/welcome'; try { localStorage.setItem(LOCAL, JSON.stringify(Object.assign(blank(), { step: 'dump' }))); } catch (x) {} location.reload(); return; }
     if (a === 'skip') return finish('skip');
     if (a === 'hello') return ack('intro').then(paint);
-    if (a === 'show') return showCard();
     if (a === 'calyes') return allowCalendar();
     if (a === 'calfile') return useFile();
     if (a === 'again') return downloadTriageFile();
@@ -971,7 +957,7 @@
   /* Enter on the ready screen from anywhere on the page */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || !root || e.defaultPrevented) return;
-    var go = root.querySelector('#onb-show, [data-onb="hello"], [data-onb="bookeddone"], [data-onb="calyes"]:not([disabled])'); if (!go) return;   /* Open Triage, Nice to meet you, Next, Yes */
+    var go = root.querySelector('[data-onb="hello"], [data-onb="bookeddone"], [data-onb="calyes"]:not([disabled])'); if (!go) return;   /* Nice to meet you, Next, Yes */
     var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(t.tagName)) return;
     e.preventDefault(); go.click();
   });
@@ -1017,7 +1003,8 @@
       if (active() && Live.on() && ['dump', 'review'].indexOf(st.step) > -1) {
         return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', dump: true, review: st.step === 'review' && st.dump ? st.dump.items : null };
       }
-      if (active() && st.step === 'dump') { return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome', starter: STARTER }; }
+      /* the demo's dump step: one thing, typed (no Triage time there, so no starter) */
+      if (active() && st.step === 'dump') return { tip: can ? Reveal.tip('dictate') || Reveal.tipLine('dictate') : null, back: '#/welcome' };
       var t = can && Reveal.tip('dictate');
       return t ? { tip: t } : null;
     },
@@ -1071,7 +1058,6 @@
     skipGuide: function () { finish('skip'); },
     tip: function (key, peek) { return Reveal.tip(key, peek); },
     setupCard: setupCard,
-    /* The hours question: whether it's waiting (Triage shows its dot), answering and skipping it */
     /* Something for Triage to show: the hours question, one of Fuzz's get-to-know-you cards, or (while he works on the dump) his
        "looking into it" page, so the Guide's Triage row is never greyed out on the way in */
     hasQuestion: function () { return hoursQuestion() || !!(st && Live.on() && active() && (st.know_card || st.step === 'wait')); },
@@ -1088,7 +1074,6 @@
     },
     /* Answered (or skipped): Fuzz's own task, Triage time, is next in Triage */
     questionDone: function () {
-      if (!Live.on()) return save({ step: 'dump' }).then(function () { App.navigate('#/welcome'); });
       /* skipped: that's an answer too. Then Triage time (made once), or your own words if it's already on the calendar */
       /* the core has moved the Triage time card's times to your hours; it's next */
       return (hoursSkipped ? ack('hours') : load()).then(function () { return arrive(); });
@@ -1102,7 +1087,6 @@
       return save({ again: true }).then(function () { st.needed = true; calm(true); chrome('intro'); startPointing(); App.navigate('#/welcome'); if (location.hash === '#/welcome' && root) paint(); });
     },
     /* For tests */
-    _tour: TOUR,
     _cleared: function (n) { Reveal._cleared(n); }
   };
   /* The first sitting doesn't show Later or Book time on a card yet: Fuzz offers them when he thinks a card suits one (the

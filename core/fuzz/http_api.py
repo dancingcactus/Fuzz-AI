@@ -254,7 +254,7 @@ class App:
             ("GET", r"/onboarding", self.onboarding_get),
             ("PUT", r"/onboarding", self.onboarding_put),
             ("GET", r"/onboarding/reveal", self.onboarding_reveal),
-            ("POST", r"/onboarding/setup/(lookup|folder|theme|blocker|style|actions)", self.onboarding_setup),
+            ("POST", r"/onboarding/setup/([a-z_]+)", self.onboarding_setup),   # answer_setup knows the cards (SETUP_CARDS)
             ("POST", r"/onboarding/kickoff", self.onboarding_kickoff),
             ("POST", r"/onboarding/triage-time", self.onboarding_triage_time),
             ("POST", r"/onboarding/know/(blocker|style)", self.onboarding_know),

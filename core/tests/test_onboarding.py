@@ -183,6 +183,13 @@ class Routes(Server):
         self.assertEqual((status, v["setup"]["lookup"]["status"]), (200, "later"))
         self.assertEqual(self.req("POST", "/onboarding/setup/nope", {"answer": "yes"})[0], 404)
 
+    def test_every_setup_card_can_be_answered_over_http(self):
+        """Each card the core serves has a route: a Not now on one it can't save comes straight back every visit."""
+        self.req("PUT", "/onboarding", {"done": True})
+        for name in onboarding.SETUP_CARDS:
+            status, v = self.req("POST", f"/onboarding/setup/{name}", {"answer": "not_now"})
+            self.assertEqual((name, status, v["setup"][name]["status"]), (name, 200, "later"))
+
     def test_the_quick_engine_check_doesnt_start_servers(self):
         with mock.patch("fuzz.doctor._check_start") as starts:
             status, st = self.req("GET", "/engine?start=0")
