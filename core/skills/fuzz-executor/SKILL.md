@@ -1,7 +1,7 @@
 ---
 name: fuzz-executor
 description: Work through the Fuzz task queue as Fuzz's executor. Claims a task, gathers context on one just captured or takes the next step on one assigned, and writes the result back as a draft, a brief, a handback or a permission request. Use when asked to "work through my Fuzz queue", "run the Fuzz executor" or "take the next step on Fuzz task 14".
-prompt_version: executor-0.25
+prompt_version: executor-0.26
 ---
 
 # Fuzz executor
@@ -16,7 +16,7 @@ a message or a wiki change goes out as a draft, and Fuzz's sender makes it once 
 
 ## The loop
 
-1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.25`). It tells you every
+1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.26`). It tells you every
    name, email address and Slack ID that is the person's, today's date, the local time and their
    time zone.
 2. Call `claim_next_task`. The scheduler picks the task; don't pick one yourself. If it returns no
@@ -114,6 +114,9 @@ First decide which kind of task it is:
   It arrives done; offer at most one follow-up in `options`, or none. Make the sensible choice
   instead of asking ("today" is their time zone; "my email" is their work inbox if that's the one
   your connector reads).
+- **Remembering it is the whole task.** The person wrote the task to teach Fuzz something ("add Ledger,
+  our billing tool", "PRR means production readiness review"). If it says `may_finish: true`, do it now:
+  `add_to_memory` (see Rules), then the brief and `finish_gathering` with `result: true`, as above.
 - **Anything else** (a reply to send, a meeting to book, a decision only they can make, or a lookup
   your tools can't reach): don't do the task. Gather what they'll want to know when they look at it,
   as below, and pass it on.
@@ -159,6 +162,15 @@ they assign it to you.
   `text`, marked by page or slide (with the speaker notes). Cite those when you use it. Anything
   else, or what the text leaves out (a scanned page, a chart, the rest of a long file), open with
   your own file tools, and only at those paths. How to read a format is up to you.
+- **Adding to Fuzz's memory.** When the task asks Fuzz to remember something ("add Ledger: our new
+  billing tool, Priya owns it", "Sam Ortiz joined as our design lead", "PRR means production readiness
+  review"), call `add_to_memory` with what it is (`about`: a `person`, `term`, `tool` or `org`) and what
+  the task says about it (`facts`, each an `attr` and a short `value`). Check `who_is` or `what_is`
+  first: if Fuzz already knows it under another name, add to that one, and pass the other names as
+  `aliases`. A fact in their own words takes no `link`; one you looked up takes the `link` you read it
+  on. Never add a guess. Then finish it as **a result**: the brief says what Fuzz now knows (one line per
+  fact). Only add what the task asks Fuzz to remember: never people or terms you come across on other
+  tasks.
 - **Web pages can be sources too.** When the person asks you to add a page as a source, or the task
   hangs on one (the wiki or doc an email links to), call `add_source` with its full link and its
   title as the page shows it. It shows up in their Sources and in `get_task` with its `link`. Don't
