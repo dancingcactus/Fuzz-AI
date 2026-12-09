@@ -43,6 +43,59 @@ class Time(Claimed):
         self.assertEqual(e.exception.field, "due")
 
 
+class AddToMemory(Claimed):
+    def test_a_new_tool_from_the_persons_words_is_confirmed(self):
+        tid = self.claimed("Add Ledger to Fuzz: it's our new billing tool, Priya owns it")
+        r = tools.add_to_memory(self.core, tid, {"type": "tool", "name": "Ledger"},
+                                [{"attr": "what_it_is", "value": "Our new billing tool"},
+                                 {"attr": "owner", "value": "Priya"}], aliases=["ledger app"])
+        self.assertEqual((r["type"], r["name"], r["created"], len(r["facts"])), ("tool", "Ledger", True, 2))
+        w = tools.what_is(self.core, "ledger app", record=False)
+        got = {f["attr"]: (f["value"], f["level"], f["how"]) for f in w["facts"]} if "facts" in w else w
+        self.assertEqual(got["what_it_is"], ("Our new billing tool", "confirmed", "stated"), w)
+        self.assertEqual(events.task_log(self.core, tid, 1)[0]["text"], "Fuzz added Ledger (tool) to its memory.")
+
+    def test_a_looked_up_fact_keeps_its_link_and_is_not_confirmed(self):
+        tid = self.claimed("Add PRR as a term")
+        tools.add_to_memory(self.core, tid, {"type": "term", "name": "PRR"},
+                            [{"attr": "stands_for", "value": "Production readiness review",
+                              "link": "https://wiki.example.com/prr"}])
+        f = [f for f in tools.what_is(self.core, "PRR", record=False)["facts"] if f["attr"] == "stands_for"][0]
+        self.assertEqual((f["how"], f["sources"][0]["link"]), ("extracted", "https://wiki.example.com/prr"))
+        self.assertNotEqual(f["level"], "confirmed")
+
+    def test_a_known_entity_is_added_to_not_made_again(self):
+        tid = self.claimed("Ledger is used for invoicing too")
+        first = tools.add_to_memory(self.core, tid, {"type": "tool", "name": "Ledger"},
+                                    [{"attr": "what_it_is", "value": "Billing tool"}])
+        again = tools.add_to_memory(self.core, tid, {"type": "tool", "name": "Ledger"},
+                                    [{"attr": "used_for", "value": "Invoicing"}])
+        self.assertEqual((again["entity_id"], again["created"]), (first["entity_id"], False))
+        self.assertEqual(events.task_log(self.core, tid, 1)[0]["text"], "Fuzz updated what it knows about Ledger.")
+
+    def test_a_person_needs_more_than_a_first_name(self):
+        tid = self.claimed("Sam joined as our design lead")
+        with self.assertRaises(FuzzError) as e:
+            tools.add_to_memory(self.core, tid, {"type": "person", "name": "Sam"}, [{"attr": "role", "value": "Design lead"}])
+        self.assertEqual(e.exception.field, "about.name")
+        r = tools.add_to_memory(self.core, tid, {"type": "person", "name": "Sam Ortiz", "email": "sam@acme.example"},
+                                [{"attr": "role", "value": "Design lead"}])
+        self.assertTrue(r["created"])
+
+    def test_a_bad_fact_writes_nothing(self):
+        tid = self.claimed("Add Ledger")
+        with self.assertRaises(FuzzError) as e:
+            tools.add_to_memory(self.core, tid, {"type": "tool", "name": "Ledger"},
+                                [{"attr": "what_it_is", "value": "Billing"}, {"attr": "home_address", "value": "x"}])
+        self.assertEqual(e.exception.field, "facts.attr")
+        self.assertIsNone(self.core.one("SELECT id FROM entities WHERE name='Ledger'"))
+
+    def test_it_needs_the_lease(self):
+        tid = tasks.capture(self.core, "Add Ledger")
+        with self.assertRaises(FuzzError):
+            tools.add_to_memory(self.core, tid, {"type": "tool", "name": "Ledger"})
+
+
 class AddSource(Claimed):
     def test_a_web_page_becomes_a_source(self):
         tid = self.claimed("Schedule a follow-up with the KB team")

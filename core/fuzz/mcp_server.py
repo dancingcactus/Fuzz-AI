@@ -97,6 +97,18 @@ def build(core, role, task_id=None):
             return _call(tools.add_source, core, task_id, title, link)
 
         @srv.tool()
+        def add_to_memory(task_id: int, about: dict[str, Any], facts: list[dict[str, Any]] | None = None,
+                          aliases: list[str] | None = None) -> dict:
+            """Only when the task asks Fuzz to remember something ("add Ledger, our billing tool"): add the
+            person, term, tool or company to Fuzz's memory, or add to one it knows. about: {type: person|term|
+            tool|org, name, email?, slack_id?} (a person needs a full name, email or slack_id). facts: [{attr,
+            value, link?}], attr as who_is/what_is show them (a term: definition, stands_for, used_for; a tool:
+            what_it_is, owner, used_for; a person: role, team, company, manager, projects, owns; a company:
+            what_it_is, relationship, owner). No link: the person's own words in the task. link: the page you read
+            it on. aliases: other names it goes by. Logged on the task; doesn't count against the step budget."""
+            return _call(tools.add_to_memory, core, task_id, about, facts, aliases)
+
+        @srv.tool()
         def log_step(task_id: int, kind: str, text: str) -> dict:
             """Add one line to the task's "Done so far". kind: research, action or guidance. Each call counts
             against the step budget."""

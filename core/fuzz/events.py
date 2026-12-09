@@ -23,6 +23,7 @@ EVENT_TYPES = {
     "task.schedule_suggested", "task.retitled", "source.read", "task.file_attached", "task.gathered",
     "task.file_written", "task.file_deleted", "task.link_added", "task.review_due", "task.kept_parked", "task.check_back_set",
     "task.session_opened", "task.next_step", "task.session_ended",
+    "task.memory_added",   # the executor added a person, term or tool to memory because the task asked it to
     "task.find_out",   # you asked Fuzz to find something out; the task stays yours
     # Fuzz missed this (missed.py): found a message, you said yes, asked again, or kept it as you wrote it
     "task.missed_found", "task.missed_confirmed", "task.missed_retry", "task.missed_kept",

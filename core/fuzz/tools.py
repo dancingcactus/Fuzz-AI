@@ -198,6 +198,15 @@ def _source_content(core, s):
     return dict({k: p.get(k) for k in keep if p.get(k) is not None}, id=s["id"], role=s["role"])
 
 
+def add_to_memory(core, task_id, about, facts_=None, aliases=None):
+    """The person asked Fuzz to remember something (a new tool, a term, who someone is): the entity and its facts."""
+    from .memory import recall
+    with _lease(core, task_id) as t:
+        out = recall.add(core, t, about, facts_, aliases)
+    _memory_cards(core)
+    return out
+
+
 def log_step(core, task_id, kind, text):
     with _lease(core, task_id):
         return scheduler.log_step(core, task_id, kind, text)
@@ -616,7 +625,7 @@ def submit_split(core, dump_id, items, say=None):
 EXECUTOR = ("whoami", "claim_next_task", "get_task", "read_source", "add_source", "log_step", "save_notes", "save_draft",
             "hand_back", "create_task", "request_permission", "suggest_schedule", "update_brief", "finish_gathering",
             "release", "list_deliverables", "report_deliverable_done", "report_series_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
-            "voice_examples")
+            "voice_examples", "add_to_memory")
 
 
 def voice_examples(core, to, kind=None, about=None):

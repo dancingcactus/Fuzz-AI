@@ -205,6 +205,61 @@ def correct(core, attr, value, fact_id=None, entity_id=None, name=None):
     return {"fact_id": fid}
 
 
+ADD_TYPES = ("person", "term", "tool", "org")
+
+
+def add(core, task, about, facts_=None, aliases=None):
+    """The executor, on a task where the person asked Fuzz to remember something ("add Ledger: our billing tool,
+    owned by Priya"), adds the entity and what it is. A fact with no link is the person's own words in their task:
+    stated by them, so it's confirmed. One with a link is what the executor read there: extracted, and labelled
+    by its source. Returns {entity_id, name, type, created, facts: [fact_id], skipped}."""
+    if not isinstance(about, dict) or about.get("type") not in ADD_TYPES:
+        raise FuzzError(f"about is {{type, name, email?, slack_id?}}, type one of {', '.join(ADD_TYPES)}", "about.type")
+    typ, name = about["type"], (about.get("name") or "").strip()
+    if not name:
+        raise FuzzError("about.name is required", "about.name")
+    if typ == "person" and not (about.get("email") or about.get("slack_id") or " " in name):
+        raise FuzzError("A first name alone could be anyone: give their full name, email or slack_id", "about.name")
+    if not isinstance(facts_ or [], list) or len(facts_ or []) > 10:
+        raise FuzzError("facts is a list of up to 10 {attr, value, link?}", "facts")
+    if not isinstance(aliases or [], list) or len(aliases or []) > 10:
+        raise FuzzError("aliases is a list of up to 10 other names for it", "aliases")
+    for f in facts_ or []:   # check every fact before writing anything, so a bad one doesn't leave half an entity
+        if not isinstance(f, dict) or f.get("attr") not in facts.ALLOWED[typ]:
+            raise FuzzError(f"each fact's attr is one of {', '.join(facts.ALLOWED[typ])} for a {typ}", "facts.attr")
+        if not isinstance(f.get("value"), str) or not f["value"].strip() or len(f["value"].strip()) > facts.VALUE_MAX:
+            raise FuzzError(f"each fact's value is a short text, at most {facts.VALUE_MAX} characters", "facts.value")
+        if f.get("link") and not re.match(r"https?://", f["link"]):
+            raise FuzzError("a fact's link is the full http(s) address you read it at", "facts.link")
+    ref = {k: about[k] for k in ("name", "email", "slack_id") if about.get(k)}
+    before = ([entities.lookup_person(core, ref)] if typ == "person" else find(core, name, (typ,)))
+    eid = facts.resolve_about(core, {k: about[k] for k in ("type", "name", "email", "slack_id", "domain") if about.get(k)})
+    if eid is None:
+        raise FuzzError("That's the person themself: Fuzz doesn't keep facts about you", "about")
+    eid = facts.follow(core, eid)
+    created = eid not in [facts.follow(core, b) for b in before if b]
+    facts.add_aliases(core, eid, aliases)
+    ids, skipped = [], 0
+    for f in facts_ or []:
+        if f.get("link"):
+            fid, made = facts.add(core, eid, f["attr"], f["value"], how="extracted", source_kind="doc",
+                                  source_ref=f"task:{task['id']}", link=f["link"], source_ts=core.now_iso(),
+                                  data={"task_id": task["id"]})
+        else:
+            fid, made = facts.add(core, eid, f["attr"], f["value"], how="stated", source_kind="you",
+                                  source_ref=f"task:{task['id']}", source_ts=task.get("created_at") or core.now_iso(),
+                                  confirmed=True, data={"task_id": task["id"]})
+        ids.append(fid)
+        skipped += 0 if made else 1
+    e = facts.entity(core, eid)
+    shown = entities.display_name(core.conn, e)
+    events.emit(core, "task.memory_added", task_id=task["id"],
+                data={"entity_id": eid, "type": typ, "created": created, "fact_ids": ids},
+                log=("action", f"Fuzz added {shown} ({typ}) to its memory." if created else
+                     f"Fuzz updated what it knows about {shown}."))
+    return {"entity_id": eid, "name": shown, "type": typ, "created": created, "facts": ids, "skipped": skipped}
+
+
 def for_task(core, t, limit=6):
     """The task's people (from its messages) and the known terms in its words, with their winning facts."""
     from .. import people as people_mod
