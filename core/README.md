@@ -224,6 +224,25 @@ the spike's two-day scenario through the extractor tools, the HTTP API and event
 isolation, and the installer and adapters against a fake home folder with stub `claude` and
 `copilot` executables.
 
+## Versions
+
+Fuzz uses semantic versions (MAJOR.MINOR.PATCH). The number lives in `VERSION` at the repo root, with copies in
+`core/pyproject.toml` and `js/version.js` (for the page when no server answers). Every pull request merged into
+`main` bumps it: `.github/workflows/version.yml` runs `core/scripts/bump_version.py`, commits
+"Release vX.Y.Z (#PR)", tags `vX.Y.Z` and publishes a GitHub release. The PR's labels pick the part:
+
+| Label | Bump |
+|---|---|
+| `release:major` | 1.4.2 → 2.0.0 |
+| `release:minor` | 1.4.2 → 1.5.0 |
+| none | 1.4.2 → 1.4.3 |
+| `release:none` | no bump |
+
+`GET /version` gives the version the server started as and `tree_version`, what's on disk now. The feedback
+button puts both in the issue, and flags a server that needs a restart. To install a release:
+`FUZZ_REF=v1.4.3` before `sh` in the install command. To bump by hand: `python3 core/scripts/bump_version.py minor`
+(`--check` says whether the three copies agree; a test checks it too).
+
 ## Keeping your store out of the repo
 
 The repo is public. Nothing from your store (colleagues' names, their addresses, your employer's domain, your

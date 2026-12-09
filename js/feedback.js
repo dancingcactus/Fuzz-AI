@@ -50,10 +50,15 @@
     return m < 60 ? m + 'm ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago';
   }
   function gitLine(g) { return g && g.commit ? '`' + g.commit + '` (' + g.branch + (g.dirty ? ', uncommitted edits' : '') + ')' : 'not a git checkout'; }
+  /* The semantic version leads (VERSION, bumped on each merge to main); the page's own copy stands in when there's
+     no server to ask */
   function versionLine() {
-    if (!version) return stale ? 'server predates /version (restart serve to see commits)' : 'not served by `fuzz serve` (static or file page)';
+    var page = window.FUZZ_VERSION || '?';
+    if (!version) return page + ' · ' + (stale ? 'server predates /version (restart serve to see commits)' : 'not served by `fuzz serve` (static or file page)');
     var s = version.version + ' · tree ' + gitLine(version.tree) + ' · server ' + (version.server && version.server.commit ? '`' + version.server.commit + '`' : '?') + ' started ' + ago(version.started);
-    if (version.server && version.tree && version.server.commit && version.server.commit !== version.tree.commit) s += ' · **server is behind the tree (restart serve)**';
+    var behind = version.tree_version && version.tree_version !== version.version;
+    if (behind) s += ' · **tree is ' + version.tree_version + ', server is behind (restart serve)**';
+    else if (version.server && version.tree && version.server.commit && version.server.commit !== version.tree.commit) s += ' · **server is behind the tree (restart serve)**';
     return s;
   }
 

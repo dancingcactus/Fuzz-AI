@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import __version__, actions, cards, config, drafts, dump, engine, events, followups, groups, matching, people, scheduler, sessions, states, tasks
+from . import __version__, read_version, actions, cards, config, drafts, dump, engine, events, followups, groups, matching, people, scheduler, sessions, states, tasks
 from .db import Core, FuzzError
 from .debug_clock import DebugClock
 
@@ -1264,7 +1264,9 @@ def make_handler(app):
                 return self._send(200, out)
             if method == "GET" and path == "/version":
                 # for the feedback button: the server can lag the tree (Python needs a restart, JS doesn't)
-                return self._send(200, {"version": __version__, "boot": app.boot, "started": int(app.started),
+                # version: what the running Python started as; tree_version: VERSION on disk now (after an update)
+                return self._send(200, {"version": __version__, "tree_version": read_version(),
+                                        "boot": app.boot, "started": int(app.started),
                                         "server": app.boot_git, "tree": git_info()})
             if method == "GET" and path == "/events/stream":
                 return self._stream(q)

@@ -48,6 +48,7 @@ class Api(Server):
         status, v = self.req("GET", "/version", token=False)
         self.assertEqual(status, 200)
         self.assertEqual(v["version"], fuzz.__version__)
+        self.assertEqual(v["tree_version"], fuzz.read_version())
         self.assertTrue(v["boot"] and v["started"])
         for side in ("server", "tree"):   # a git checkout here; {} anywhere else
             if v[side]:
