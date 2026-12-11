@@ -36,6 +36,8 @@ class RoleModelApi(Server):
         self.assertEqual([x["role"] for x in r["roles"]], ["executor", "extractor", "sender", "ask", "split"])
         self.assertEqual((r["client"], r["default"]), ("claude-code", ""))
         self.assertIn("opus", r["suggest"])
+        self.assertEqual({x["role"]: x["recommended"] for x in r["roles"]},
+                         {"executor": "opus", "extractor": "sonnet", "sender": "sonnet", "ask": "sonnet", "split": "haiku"})
         status, r = self.req("PUT", "/engine/models", {"role": "extractor", "model": " sonnet "})
         self.assertEqual(status, 200)
         ex = next(x for x in r["roles"] if x["role"] == "extractor")

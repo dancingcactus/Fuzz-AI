@@ -205,23 +205,34 @@
 
   /* ---------- Which model each role runs on, in the App section under a rule (#sec-models). Kept per app, so
      switching apps goes back to that app's own choices. Empty is the default. ---------- */
+  var OTHER = '__other';
   function modelsHTML() {
     var m = data.models; if (!m || !m.client) return '';   /* a core from before /engine/models, or no app yet */
     var app = (data.engine.clients.filter(function (c) { return c.client === m.client; })[0] || {}).label || m.client;
-    var dflt = m['default'] ? m['default'] : app + '’s default';
+    var known = m.suggest || [];
+    function name(x) { return m.client === 'claude-code' && /^[a-z]+$/.test(x) ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
     return '<div class="set-sub" id="sec-models"><hr class="set-rule">' +
-      '<p class="meta" id="sec-models-h">The model I use for each kind of work in ' + esc(app) + '. Leave one empty for ' + (m['default'] ? 'the default, ' + esc(m['default']) : esc(app) + '’s own default') + '.</p>' +
+      '<p class="meta" id="sec-models-h">The model I use for each kind of work in ' + esc(app) + '. Default is ' + (m['default'] ? esc(name(m['default'])) : esc(app) + '’s own choice') + '.</p>' +
       '<form data-form="models" aria-labelledby="sec-models-h">' + m.roles.map(function (r) {
+        var other = r.model && known.indexOf(r.model) < 0;
+        var dflt = r.shared ? name(r.shared) : m['default'] ? name(m['default']) : app + ' picks';
+        var opts = [['', 'Default (' + dflt + ')']].concat(known.map(function (x) { return [x, name(x) + (x === r.recommended ? ' (recommended)' : '')]; }), [[OTHER, 'Other…']]);
         return '<div class="field"><label for="model-' + r.role + '">' + esc(r.label) + ' <span class="meta">(' + esc(r.role) + ')</span></label>' +
-          '<input id="model-' + r.role + '" data-model-role="' + r.role + '" type="text" list="model-names" autocomplete="off" spellcheck="false" placeholder="' + esc(r.shared || dflt) + '" value="' + esc(r.model) + '"></div>';
+          '<select id="model-' + r.role + '" data-model-role="' + r.role + '">' + opts.map(function (o) {
+            var on = other ? o[0] === OTHER : o[0] === r.model;
+            return '<option value="' + esc(o[0]) + '"' + (on ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+          }).join('') + '</select>' +
+          '<input id="model-other-' + r.role + '" type="text" autocomplete="off" spellcheck="false" aria-label="Model name for ' + esc(r.label.toLowerCase()) + '" placeholder="A model name, as ' + esc(app) + ' takes it" value="' + esc(other ? r.model : '') + '"' + (other ? '' : ' hidden') + '></div>';
       }).join('') +
-      '<datalist id="model-names">' + (m.suggest || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
       '<p class="meta">Takes effect from my next run of that kind.</p>' + saveBtn('models') + '</form></div>';
   }
+  function pickedModel(role) {
+    var v = root.querySelector('#model-' + role).value;
+    return v === OTHER ? root.querySelector('#model-other-' + role).value.trim() : v;
+  }
   function saveModels() {
-    var changed = data.models.roles.map(function (r) {
-      return { role: r.role, model: root.querySelector('#model-' + r.role).value.trim(), was: r.model };
-    }).filter(function (c) { return c.model !== c.was; });
+    var changed = data.models.roles.map(function (r) { return { role: r.role, model: pickedModel(r.role), was: r.model }; })
+      .filter(function (c) { return c.model !== c.was; });
     if (!changed.length) return Promise.resolve('Nothing changed.');
     return changed.reduce(function (p, c) {
       return p.then(function () { return Live.saveModel(c.role, c.model); }).then(function (r) { data.models = r; });
@@ -511,6 +522,7 @@
     if (t.id === 'look-font') return App.setCodeFont(t.value);
     if (t.id === 'look-calm') return App.setCalm(t.checked);
     if (t.id === 'set-voice') return voiceAction('enabled', t.checked);
+    if (t.dataset.modelRole) { var o = root.querySelector('#model-other-' + t.dataset.modelRole); o.hidden = t.value !== OTHER; if (!o.hidden) o.focus(); return; }
     if (t.id === 'h-from') hoursEdit.from = parseFloat(t.value);
     else if (t.id === 'h-until') hoursEdit.until = parseFloat(t.value);
     else if (t.dataset.src !== undefined) setSource(parseInt(t.dataset.src, 10), t.dataset.group, t.checked);

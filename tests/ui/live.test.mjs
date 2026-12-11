@@ -77,12 +77,17 @@ test('Settings → App picks a model for each role, kept for that app', { skip: 
     await page.evaluate(() => App.navigate('#/settings'));
     await page.locator('#model-extractor').waitFor({ timeout: 15000 });
     assert.match(await page.locator('#sec-models').textContent(), /Reading your sources for new asks/);
-    await page.fill('#model-extractor', 'sonnet');
+    assert.equal(await page.locator('#model-executor option[value="opus"]').textContent(), 'Opus (recommended)');
+    await page.selectOption('#model-extractor', 'sonnet');
+    await page.selectOption('#model-split', '__other');
+    await page.fill('#model-other-split', 'claude-haiku-5-5');
     await page.locator('#sec-models button[type=submit]').click();
     await page.waitForFunction(() => /Saved/.test(document.querySelector('#said-models').textContent), null, { timeout: 10000 });
     const r = await api('GET', '/engine/models');
-    assert.deepEqual(r.roles.map(x => [x.role, x.model]), [['executor', ''], ['extractor', 'sonnet'], ['sender', ''], ['ask', ''], ['split', '']]);
+    assert.deepEqual(r.roles.map(x => [x.role, x.model]), [['executor', ''], ['extractor', 'sonnet'], ['sender', ''], ['ask', ''], ['split', 'claude-haiku-5-5']]);
     assert.equal(JSON.parse(readFileSync(cfgPath, 'utf8')).roles.extractor.models['claude-code'], 'sonnet');
+    assert.equal(await page.locator('#model-split').inputValue(), '__other');   /* a name not on the list stays under Other */
+    assert.equal(await page.locator('#model-other-split').inputValue(), 'claude-haiku-5-5');
     assert.deepEqual(page.errors, []);
   } finally {
     writeFileSync(cfgPath, was);
