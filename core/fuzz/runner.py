@@ -102,6 +102,7 @@ def _headless(core, adapter, role, rid, model, task_id, verbose, say, ask=None):
         files_dir = files.user_dir(core)
         os.makedirs(files_dir, exist_ok=True)
     send_tools = read_tools = write_dir = None
+    web = False
     out = outputs.folder(core)
     if out:
         os.makedirs(out, exist_ok=True)
@@ -110,10 +111,11 @@ def _headless(core, adapter, role, rid, model, task_id, verbose, say, ask=None):
         files_dir = out    # it may attach what the executor saved there
     if role in ("executor", "extractor"):   # the ones you allowed for looking things up: Slack, mail, docs
         read_tools = list(((core.config.get("read") or {}).get("tools") or {}).get(adapter.name) or [])
-    if role == "executor":   # and the folder it may write to
+    if role == "executor":   # and the folder it may write to, and the web unless you turned it off
         write_dir = out
+        web = bool((core.config.get("read") or {}).get("web", True))
     argv = adapter.headless_command(role, cfg_path, model, task_id, verbose, files_dir, send_tools=send_tools,
-                                    read_tools=read_tools, write_dir=write_dir, ask=ask)
+                                    read_tools=read_tools, write_dir=write_dir, ask=ask, web=web)
     with open(os.path.join(run_dir, "argv.json"), "w") as f:
         json.dump(argv, f, indent=2)
     # its own process group, so stopping it at the limit stops whatever it started too

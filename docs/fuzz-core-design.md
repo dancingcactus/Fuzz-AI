@@ -441,6 +441,7 @@ an adapter and passing the adapter tests.
 | Start a headless run | `claude -p <prompt>` | `copilot -p <prompt>` |
 | Give the run only Fuzz's MCP server | `--mcp-config <run file> --strict-mcp-config` | A run-specific MCP config (flag to confirm) |
 | Allow only Fuzz's tools | `--allowedTools "mcp__fuzz-executor__*"`. Anything else is refused, because nobody is there to approve it | `--allow-tool fuzz-executor`, `--deny-tool shell`, `--deny-tool write`. Deny always wins. `--available-tools fuzz-executor …` hides every other tool, since Copilot loads your own servers too |
+| Let the executor use the web (`read.web`, on by default) | `--tools WebSearch,WebFetch`, also in `--allowedTools` | `--allow-tool web_search`, `--allow-tool web_fetch`, `--allow-all-urls`, both in `--available-tools` (names to confirm) |
 | Choose the model | `--model` | `--model` |
 | Show the transcript for `--verbose` | `--output-format stream-json` | Its log output |
 | Tell whether a run ended cleanly | Exit code and the final result message | Exit code |

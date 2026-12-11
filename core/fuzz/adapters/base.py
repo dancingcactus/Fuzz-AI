@@ -110,11 +110,12 @@ class Adapter:
         raise NotImplementedError
 
     def headless_command(self, role, config_path, model=None, task_id=None, verbose=False, files_dir=None,
-                         send_tools=None, read_tools=None, write_dir=None, ask=None):
+                         send_tools=None, read_tools=None, write_dir=None, ask=None, web=False):
         """files_dir: the user's attachments folder, the only place the run may read files from.
         send_tools: for the sender, the connector tools it may call to send, as this client names them.
         read_tools: for the executor and the extractor, the connector tools it may call to look things up.
-        write_dir: for the executor, the output folder: the one place it may create and change files."""
+        write_dir: for the executor, the output folder: the one place it may create and change files.
+        web: for the executor, the client's own web search and page fetch tools, allowed without asking."""
         raise NotImplementedError
 
     # ---- working sessions, for Work in Claude / Work in Copilot

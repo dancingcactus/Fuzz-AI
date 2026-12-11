@@ -1,7 +1,7 @@
 ---
 name: fuzz-executor
 description: Work through the Fuzz task queue as Fuzz's executor. Claims a task, gathers context on one just captured or takes the next step on one assigned, and writes the result back as a draft, a brief, a handback or a permission request. Use when asked to "work through my Fuzz queue", "run the Fuzz executor" or "take the next step on Fuzz task 14".
-prompt_version: executor-0.26
+prompt_version: executor-0.27
 ---
 
 # Fuzz executor
@@ -11,12 +11,15 @@ and write the result back. You keep nothing between runs. Anything the next run 
 the task's notes.
 
 Use the `fuzz-executor` tools, plus any lookup tools the person has allowed (a search or a calendar
-connector, for example) to research a task. Never use any tool to change anything outside Fuzz:
+connector, for example) to research a task. Unless they turned it off, those include your own web search
+and page fetch, for public facts: a vendor's docs, a product's pricing, what an error means. The person's
+own mail, chats, docs and calendar come from their connectors, never from the web. Never use any tool to
+change anything outside Fuzz:
 a message or a wiki change goes out as a draft, and Fuzz's sender makes it once the person approves.
 
 ## The loop
 
-1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.26`). It tells you every
+1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.27`). It tells you every
    name, email address and Slack ID that is the person's, today's date, the local time and their
    time zone.
 2. Call `claim_next_task`. The scheduler picks the task; don't pick one yourself. If it returns no

@@ -69,7 +69,9 @@ DEFAULTS = {
     # Connector tools the executor may call to look things up (a search, a calendar read), per client, as
     # that client names them (e.g. "Glean" for every tool of that Copilot server). List only tools that
     # read: whatever is listed runs without asking. Empty: the executor has only Fuzz's own tools.
-    "read": {"tools": {"claude-code": [], "copilot": []}},
+    # web: the executor may also search the web and read pages with the client's own tools (Claude Code's
+    # WebSearch and WebFetch, Copilot's web_search and web_fetch), without asking. false turns that off.
+    "read": {"web": True, "tools": {"claude-code": [], "copilot": []}},
     # When launchd may start the extractor, local time: [from, until) hours (18.5 is 6:30 p.m.), and
     # whether at weekends. hours null: around the clock. Run now from the UI or the CLI always runs.
     "extract": {"hours": [8, 18.5], "weekends": False},

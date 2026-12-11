@@ -295,6 +295,14 @@ fuzz config set read.tools.claude-code '["mcp__claude_ai_Google_Calendar__list_e
 With any listed, a Claude Code executor run also loads your own MCP servers (no `--strict-mcp-config`),
 and may call only Fuzz's executor tools plus those.
 
+The executor can also search the web and read pages, with the client's own tools: WebSearch and
+WebFetch in Claude Code, `web_search` and `web_fetch` in Copilot (with `--allow-all-urls`, since nobody
+is there to approve each URL). They run without asking. This is on by default; to turn it off:
+
+```bash
+fuzz config set read.web false
+```
+
 ## Gathering context on capture
 
 When an executor engine is set, a task you capture goes to Fuzz before it reaches triage. It waits as
