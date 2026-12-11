@@ -215,6 +215,29 @@ class HeadlessRuns(CoreCase):
                          "nobody is there to approve a tool it wasn't allowed")
         self.assertNotIn("--available-tools", cp)
 
+    def test_the_executor_may_search_and_fetch_the_web_when_allowed(self):
+        cc = adapters.get("claude-code")
+        argv = cc.headless_command("executor", "/tmp/run.json", files_dir="/x/files", web=True)
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,WebSearch,WebFetch")
+        i = argv.index("--allowedTools")
+        self.assertEqual(argv[i + 1:i + 5], ["mcp__fuzz-executor__*", "Read(//x/files/**)", "WebSearch", "WebFetch"])
+        self.assertIn("--strict-mcp-config", argv, "built-in tools load none of your servers")
+        off = cc.headless_command("executor", "/tmp/run.json", web=False)
+        self.assertEqual(off[off.index("--tools") + 1], "")
+        se = cc.headless_command("sender", "/tmp/run.json", web=True)
+        self.assertEqual(se[se.index("--tools") + 1], "", "only the executor gets the web")
+
+        cp = adapters.get("copilot")
+        ex = cp.headless_command("executor", "/tmp/run.json", read_tools=["Glean"], web=True)
+        self.assertEqual([ex[i + 1] for i, x in enumerate(ex) if x == "--allow-tool"],
+                         ["fuzz-executor", "Glean", "web_search", "web_fetch"])
+        self.assertIn("--allow-all-urls", ex, "nobody is there to approve each URL")
+        self.assertEqual(ex[ex.index("--available-tools") + 1:], ["fuzz-executor", "Glean", "web_search", "web_fetch"])
+        for role in ("sender", "extractor"):
+            other = cp.headless_command(role, "/tmp/run.json", web=True)
+            self.assertNotIn("web_fetch", other)
+            self.assertNotIn("--allow-all-urls", other)
+
     def test_the_extractor_gets_no_files(self):
         argv = adapters.get("claude-code").headless_command("extractor", "/tmp/run.json")
         self.assertEqual(argv[argv.index("--tools") + 1], "")

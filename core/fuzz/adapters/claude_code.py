@@ -6,6 +6,8 @@ import subprocess
 
 from .base import Adapter, home, skill_body, write_json
 
+WEB_TOOLS = ("WebSearch", "WebFetch")   # Claude Code's built-in web search and page fetch
+
 
 class ClaudeCode(Adapter):
     name = "claude-code"
@@ -42,14 +44,17 @@ class ClaudeCode(Adapter):
         return path
 
     def headless_command(self, role, config_path, model=None, task_id=None, verbose=False, files_dir=None,
-                         send_tools=None, read_tools=None, write_dir=None, ask=None):
+                         send_tools=None, read_tools=None, write_dir=None, ask=None, web=False):
         """Only Fuzz's server and its tools, nothing else allowed, nobody to ask. With files_dir, Read is the
         one built-in tool, allowed only inside that folder (`//` makes the rule's path absolute). With
         write_dir, Write and Edit join it, allowed only inside the output folder.
 
         The sender loads your own MCP servers and connectors (no --strict-mcp-config), since it sends with
         them. It may still call only Fuzz's sender tools and the send_tools you listed. The executor and the
-        extractor load them too when you listed read_tools, and may call only those."""
+        extractor load them too when you listed read_tools, and may call only those.
+
+        With web (the executor only), WebSearch and WebFetch join the built-in tools, allowed without asking.
+        They are Claude Code's own, so they load no MCP servers of yours."""
         allowed = [f"mcp__{self.mcp_name(role)}__*"]
         extra = list((send_tools if role == "sender" else read_tools if role in ("executor", "extractor") else None)
                      or [])
@@ -62,6 +67,9 @@ class ClaudeCode(Adapter):
         if write_dir:
             tools += ["Write", "Edit"]
             allowed += [f"Write(/{str(write_dir).rstrip('/')}/**)", f"Edit(/{str(write_dir).rstrip('/')}/**)"]
+        if web and role == "executor":
+            tools += list(WEB_TOOLS)
+            allowed += list(WEB_TOOLS)
         argv = [self.exe, "-p", self.prompt(role, task_id, ask),
                 "--mcp-config", str(config_path), *([] if extra or role == "sender" else ["--strict-mcp-config"]),
                 "--tools", ",".join(tools),

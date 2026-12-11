@@ -16,6 +16,10 @@ RUN_CONFIG_FLAG = "--additional-mcp-config"      # to confirm; takes @<file>
 ADD_DIR_FLAG = "--add-dir"                       # to confirm: that its file reads stay inside added folders
 READ_FILE_TOOL = "view"                          # Copilot's built-in read-only file tool
 WRITE_FILE_TOOLS = ("apply_patch", "create", "edit")   # its file-writing tools; which one a model has varies
+# Its built-in web search and page fetch. web_fetch also asks before each URL, and with nobody there to
+# approve, --allow-all-urls is what lets it fetch at all. Names from GitHub's Copilot CLI docs; to confirm.
+WEB_TOOLS = ("web_search", "web_fetch")
+WEB_URL_FLAG = "--allow-all-urls"
 # write(<folder>/**) allows writes anywhere under the folder and nowhere else; write(<folder>) alone matches
 # nothing inside it. Checked against Copilot CLI 1.0.104, with --deny-tool write left off (deny always wins).
 # --allow-tool only skips the confirmation prompt: Copilot still loads every server in ~/.copilot/mcp-config.json,
@@ -85,7 +89,7 @@ class Copilot(Adapter):
         return path
 
     def headless_command(self, role, config_path, model=None, task_id=None, verbose=False, files_dir=None,
-                         send_tools=None, read_tools=None, write_dir=None, ask=None):
+                         send_tools=None, read_tools=None, write_dir=None, ask=None, web=False):
         """Allow Fuzz's server, deny the shell and file writes. Deny always wins. The sender may also call
         the send tools you listed, the executor the read tools. With write_dir, file writes are allowed
         inside that folder only, instead of denied.
@@ -93,7 +97,10 @@ class Copilot(Adapter):
         The executor and sender see only those tools (--available-tools), plus the read-only file tool
         when files_dir is given: Copilot loads your own MCP servers too, and allowing a tool doesn't
         hide the others. The extractor reads your sources with your connectors, so it sees them all, and
-        may call the read tools without asking: with nobody there to approve, any other tool is refused."""
+        may call the read tools without asking: with nobody there to approve, any other tool is refused.
+
+        With web (the executor only), Copilot's web search and page fetch are available and allowed too,
+        on any URL."""
         prompt = skill_body(role) + "\n\n" + self.prompt(role, task_id, ask)
         extra = list((send_tools if role == "sender" else read_tools if role in ("executor", "extractor") else None)
                      or [])
@@ -102,12 +109,19 @@ class Copilot(Adapter):
         argv += ["--allow-tool", f"write({str(write_dir).rstrip('/')}/**)"] if write_dir else ["--deny-tool", "write"]
         for t in extra:
             argv += ["--allow-tool", allow_rule(t)]
+        web = bool(web and role == "executor")
+        if web:
+            for t in WEB_TOOLS:
+                argv += ["--allow-tool", t]
+            argv.append(WEB_URL_FLAG)
         if role in ("executor", "sender", "ask", "split"):
             available = [self.mcp_name(role)] + [available_name(t) for t in extra]
             if files_dir or write_dir:
                 available.append(READ_FILE_TOOL)
             if write_dir:
                 available += list(WRITE_FILE_TOOLS)
+            if web:
+                available += list(WEB_TOOLS)
             argv += ["--available-tools", *available]
         for d in (files_dir, write_dir):
             if d:
