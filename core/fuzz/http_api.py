@@ -303,6 +303,8 @@ class App:
             ("GET", r"/engine", self.engine_get),
             ("PUT", r"/engine", self.engine_put),
             ("POST", r"/engine/check", self.engine_check),
+            ("GET", r"/engine/models", self.models_get),
+            ("PUT", r"/engine/models", self.models_put),
             ("POST", r"/engine/run", self.engine_run),
             ("POST", r"/engine/clients/([\w-]+)/(install|update|repair|uninstall)", self.engine_action),
         ]
@@ -1190,6 +1192,44 @@ class App:
             raise FuzzError("client is required", "client")
         with self.installing:
             return {"engine": engine.select(core, body["client"], body.get("model"))}
+
+    # Claude Code's model aliases always name its latest of each; Copilot's list changes, so it gets what runs used
+    MODEL_ALIASES = {"claude-code": ["opus", "sonnet", "haiku"]}
+
+    def models_get(self, core, m, body, q):
+        """Settings › App's per-role model: for the app Fuzz works through, each role's model ("" is the
+        default: the engine's model, else the app's own), and names to suggest."""
+        cfg = core.config
+        client = (cfg.get("engine") or {}).get("client")
+        default = (cfg.get("engine") or {}).get("model") or ""
+        roles = []
+        for role, label in config.MODEL_ROLES:
+            over = (cfg.get("roles") or {}).get(role) or {}
+            roles.append({"role": role, "label": label, "model": (over.get("models") or {}).get(client) or "",
+                          "shared": over.get("model") or "", "runs_on": config.role_engine(cfg, role)[1] or ""})
+        seen = [r["model"] for r in core.all("SELECT model, MAX(id) i FROM runs WHERE user_id=? AND client=? AND "
+                                             "model IS NOT NULL GROUP BY model ORDER BY i DESC LIMIT 10",
+                                             (core.user_id, client))] if client else []
+        suggest = list(dict.fromkeys(self.MODEL_ALIASES.get(client, []) + seen))
+        return {"client": client, "default": default, "roles": roles, "suggest": suggest}
+
+    def models_put(self, core, m, body, q):
+        """{role, model}: that role's model on the app Fuzz works through now. "" or null: back to the default."""
+        from . import doctor, eval_jobs
+        role, model = body.get("role"), body.get("model")
+        if role not in dict(config.MODEL_ROLES):
+            raise FuzzError("role must be one of " + ", ".join(r for r, _ in config.MODEL_ROLES), "role")
+        if model is not None and not isinstance(model, str):
+            raise FuzzError("model is a model name", "model")
+        model = (model or "").strip()
+        if model and not eval_jobs.MODEL_NAME.match(model):
+            raise FuzzError("That doesn't look like a model name", "model")
+        client = (core.config.get("engine") or {}).get("client")
+        if not client:
+            raise FuzzError("Pick an app for Fuzz to work through first", "client", 409)
+        core.update_config(lambda cfg: config.set_role_model(cfg, role, client, model))
+        doctor.clear_cache()
+        return self.models_get(core, m, body, q)
 
     def engine_run(self, core, m, body, q):
         role = body.get("role", "executor")

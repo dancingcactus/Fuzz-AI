@@ -185,11 +185,36 @@ def run_minutes(cfg, role):
     return lim.get(role) or DEFAULTS["budget"]["run_minutes"].get(role) or 30
 
 
+# The roles that run on a model, in the order Settings › App lists them, with what each does in plain words.
+MODEL_ROLES = (("executor", "Working on tasks"), ("extractor", "Reading your sources for new asks"),
+               ("sender", "Sending what you approved"), ("ask", "Answering your questions"),
+               ("split", "Sorting what you dump"))
+
+
 def role_engine(cfg, role, client=None, model=None):
-    """The client and model a role runs on: --client/--model, then the role's override, then the engine."""
+    """The client and model a role runs on: --client/--model, then the role's override, then the engine. The
+    override's model can be one for every client (roles.<role>.model, set from the CLI) or one per client
+    (roles.<role>.models.<client>, set from Settings), so switching apps never hands one app another's model."""
     over = (cfg.get("roles") or {}).get(role) or {}
     eng = cfg.get("engine") or {}
-    return client or over.get("client") or eng.get("client"), model or over.get("model") or eng.get("model")
+    client = client or over.get("client") or eng.get("client")
+    per_client = (over.get("models") or {}).get(client) if client else None
+    return client, model or per_client or over.get("model") or eng.get("model")
+
+
+def set_role_model(cfg, role, client, model):
+    """Settings' per-role model: this role's model on this client. None or "" goes back to the default."""
+    over = cfg.setdefault("roles", {}).setdefault(role, {})
+    models = over.setdefault("models", {})
+    if model:
+        models[client] = model
+    else:
+        models.pop(client, None)
+        if not models:
+            over.pop("models")
+        if not over:
+            cfg["roles"].pop(role)
+    return cfg
 
 
 def eval_engine(cfg, role, client=None, model=None):

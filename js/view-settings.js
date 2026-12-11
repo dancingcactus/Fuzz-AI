@@ -4,7 +4,8 @@
    About you        your other names, emails and Slack IDs (PUT /me)
    Who comes first  your manager and a few more people whose asks come first after anything urgent (PUT /vips)
    App              the app Fuzz works through: status, install, repair, switch (/engine); then, under a rule,
-                    how many tasks he works on at once, his slots (PUT /slots, 1 to 10)
+                    the model each role runs on in that app (PUT /engine/models), and how many tasks he works
+                    on at once, his slots (PUT /slots, 1 to 10)
    Working hours    when Fuzz reads for new asks (PUT /hours), the same choices as Fuzz's first question
    What Fuzz can …  one row per source, in plain words, with Reading and Sending switches; the tool-by-tool
                     list folds away under Details (PUT /setup/tools; List again runs discovery)
@@ -49,8 +50,9 @@
 
   function load() {
     return Promise.all([Live.me(), Live.engine(), Live.hours(), Live.setup(true), Live.slots().catch(function () { return null; }),
-      Live.lessons().catch(function () { return null; }), Live.vips(), Live.voice(), Live.rhythm().catch(function () { return null; })]).then(function (r) {   /* a core from before lessons has no /lessons, nor VIPs, nor voice */
-      data = { me: r[0], engine: r[1], hours: r[2], setup: r[3], slots: r[4], lessons: r[5] ? r[5].lessons : null, vips: r[6], voice: r[7], rhythm: r[8] };
+      Live.lessons().catch(function () { return null; }), Live.vips(), Live.voice(), Live.rhythm().catch(function () { return null; }),
+      Live.models().catch(function () { return null; })]).then(function (r) {   /* a core from before lessons has no /lessons, nor VIPs, nor voice */
+      data = { me: r[0], engine: r[1], hours: r[2], setup: r[3], slots: r[4], lessons: r[5] ? r[5].lessons : null, vips: r[6], voice: r[7], rhythm: r[8], models: r[9] };
       return data;
     });
   }
@@ -71,7 +73,7 @@
   /* Redraw one section, so what you're typing in another stays put; focus comes back to the same control */
   var FN = null;
   function repaint(id) {
-    FN = FN || { me: meHTML, vips: vipsHTML, app: appHTML, hours: hoursHTML, rhythm: rhythmHTML, slots: slotsHTML, sources: sourcesHTML, folder: folderHTML, look: lookHTML, learned: learnedHTML, voice: voiceHTML };
+    FN = FN || { me: meHTML, vips: vipsHTML, app: appHTML, hours: hoursHTML, rhythm: rhythmHTML, slots: slotsHTML, models: modelsHTML, sources: sourcesHTML, folder: folderHTML, look: lookHTML, learned: learnedHTML, voice: voiceHTML };
     var el = root && root.querySelector('#sec-' + id); if (!el) return;
     var a = document.activeElement, key = a && el.contains(a) ? ['id', 'data-src', 'data-tool', 'data-hmode', 'data-rbest', 'data-slots', 'data-app', 'data-list', 'data-choose', 'data-look-theme', 'data-look-mode', 'data-look-contrast'].map(function (k) { return a.getAttribute(k) ? '[' + k + '="' + a.getAttribute(k) + '"]' : ''; }).join('') : '';
     var grp = a && a.getAttribute && a.getAttribute('data-group');
@@ -128,7 +130,7 @@
     }).join('');
     return section('app', 'App', 'The app I do my work inside, with what you’ve connected there.', '<ul class="set-apps">' + rows + '</ul>' +
       '<div class="set-actions"><button type="button" class="btn small" data-app="check"' + (busy.check ? ' disabled' : '') + '>' + (busy.check ? 'Checking…' : 'Check again') + '</button><span class="meta set-said" id="said-app" role="status"></span></div>' +
-      (Live.on() ? '<p class="meta"><a href="#/usage">What my runs have used</a>: Copilot’s AI credits and Claude Code’s tokens, day by day.</p>' : '') + slotsHTML());
+      (Live.on() ? '<p class="meta"><a href="#/usage">What my runs have used</a>: Copilot’s AI credits and Claude Code’s tokens, day by day.</p>' : '') + modelsHTML() + slotsHTML());
   }
   /* Installing reloads launchd's jobs, `fuzz serve` among them: wait for a new server, or a quiet few seconds */
   function restarted(before) {
@@ -153,7 +155,7 @@
       busy['app-' + client] = 'Switching…'; repaint('app');
       return Live.chooseEngine(client).then(function () { return Live.engine(); }).then(function (r) {
         data.engine = r; delete busy['app-' + client]; return Live.setup(true);
-      }).then(function (s) { data.setup = s; repaint('app'); repaint('sources'); said('app', 'I’ll work through it from my next run.'); },
+      }).then(function (s) { data.setup = s; return Live.models().catch(function () { return data.models; }); }).then(function (mo) { data.models = mo; repaint('app'); repaint('sources'); said('app', 'I’ll work through it from my next run.'); },
         function (e) { delete busy['app-' + client]; repaint('app'); said('app', 'I couldn’t switch: ' + e.message); });
     }
     busy['app-' + client] = what === 'install' ? 'Setting up…' : 'Repairing…'; repaint('app');
@@ -199,6 +201,31 @@
     if (e.mode !== 'none' && e.until <= e.from) return Promise.reject(new Error('That ends before it starts. Pick an end time after the start.'));
     var body = e.mode === 'none' ? { hours: null, weekends: true } : { hours: [e.from, e.until], weekends: e.mode === 'everyday' };
     return Live.saveHours(body).then(function (h) { data.hours = h; hoursEdit = null; return 'Saved.'; });
+  }
+
+  /* ---------- Which model each role runs on, in the App section under a rule (#sec-models). Kept per app, so
+     switching apps goes back to that app's own choices. Empty is the default. ---------- */
+  function modelsHTML() {
+    var m = data.models; if (!m || !m.client) return '';   /* a core from before /engine/models, or no app yet */
+    var app = (data.engine.clients.filter(function (c) { return c.client === m.client; })[0] || {}).label || m.client;
+    var dflt = m['default'] ? m['default'] : app + '’s default';
+    return '<div class="set-sub" id="sec-models"><hr class="set-rule">' +
+      '<p class="meta" id="sec-models-h">The model I use for each kind of work in ' + esc(app) + '. Leave one empty for ' + (m['default'] ? 'the default, ' + esc(m['default']) : esc(app) + '’s own default') + '.</p>' +
+      '<form data-form="models" aria-labelledby="sec-models-h">' + m.roles.map(function (r) {
+        return '<div class="field"><label for="model-' + r.role + '">' + esc(r.label) + ' <span class="meta">(' + esc(r.role) + ')</span></label>' +
+          '<input id="model-' + r.role + '" data-model-role="' + r.role + '" type="text" list="model-names" autocomplete="off" spellcheck="false" placeholder="' + esc(r.shared || dflt) + '" value="' + esc(r.model) + '"></div>';
+      }).join('') +
+      '<datalist id="model-names">' + (m.suggest || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
+      '<p class="meta">Takes effect from my next run of that kind.</p>' + saveBtn('models') + '</form></div>';
+  }
+  function saveModels() {
+    var changed = data.models.roles.map(function (r) {
+      return { role: r.role, model: root.querySelector('#model-' + r.role).value.trim(), was: r.model };
+    }).filter(function (c) { return c.model !== c.was; });
+    if (!changed.length) return Promise.resolve('Nothing changed.');
+    return changed.reduce(function (p, c) {
+      return p.then(function () { return Live.saveModel(c.role, c.model); }).then(function (r) { data.models = r; });
+    }, Promise.resolve()).then(function () { return 'Saved.'; });
   }
 
   /* ---------- How many at once: Fuzz's slots, in the App section under a rule. Its own block (#sec-slots),
@@ -452,7 +479,7 @@
   }
 
   /* ---------- Events ---------- */
-  var SAVE = { me: saveMe, vips: saveVips, hours: saveHours, slots: saveSlots, sources: saveSources, folder: saveFolder };
+  var SAVE = { me: saveMe, vips: saveVips, hours: saveHours, slots: saveSlots, models: saveModels, sources: saveSources, folder: saveFolder };
   function onSubmit(e) {
     var f = e.target.dataset.form; if (!f) return;
     e.preventDefault();
