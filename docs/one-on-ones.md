@@ -125,16 +125,19 @@ twice gets asked about once, the way stale cards are: "This has come up a few ti
   first, each with its date.
 - Fuzz writes the same thing as Markdown to the output folder, one file per person
   (`1on1s/Dana Lee.md`), so the per-person file habit still works and shows under Artifacts. The file is
-  written by Fuzz; editing it doesn't come back in (see open question 2).
+  written by Fuzz; editing it doesn't come back in (see open question 1).
 
 ### 8. Privacy
 
 1:1 notes can hold feedback and personal things. They stay on your Mac with the rest of your store. Fuzz
-never shares a list or sends it to the other person without a yes (see open question 1).
+doesn't share a list or send it to the other person in this version.
 
 ## Not in this version
 
-- A list shared with the other person, where they add things too.
+- Sharing the list with the other person. **Decided (2026-12-15): not yet.** The aim is a **shared
+  document** you both work from, where they add things too. So keep each item able to round-trip: a stable
+  id per line, and the title, level and link as plain fields. Then a shared doc can be one more place the
+  list is written to and read back from.
 - Notes taken during the meeting, or reading a transcript to mark things covered.
 - Team meetings and other recurring meetings with more than two people.
 
@@ -145,12 +148,11 @@ flow that teaches, so it goes through a storyboard (`docs/storyboarding.md`) bef
 
 ## Open questions
 
-1. **Send the list to the other person before the meeting?** Some people share an agenda doc. Recommend
-   not in this version; later as an action with a draft and a yes, like any outgoing message.
-2. **Should edits to the Markdown file come back into Fuzz?** That would let you keep working in the file
+1. **Should edits to the Markdown file come back into Fuzz?** That would let you keep working in the file
    the way you did before. Recommend one-way for now: two-way sync of a hand-edited file is a lot of work
-   and easy to get wrong.
-3. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
+   and easy to get wrong. The shared document will need two-way sync anyway, so this is
+   best solved once, there.
+2. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
    levels with drag inside each: fast to pick, and still ordered.
-4. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
+3. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
    already brings the list to you, once.
