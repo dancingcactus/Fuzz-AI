@@ -1,7 +1,7 @@
 # 1:1 lists: things to bring up with someone
 
-Status: first draft of requirements (2026-12-15). Nothing built. Open questions are at the end, each with
-a recommendation.
+Status: requirements drafted and decided (2026-12-15). Nothing built. Each decision is marked
+**Decided** where it was made.
 
 ## Goal
 
@@ -98,6 +98,19 @@ is the priority, and the top of the list is what you cover first.
 - The label shows as an icon and the word "Urgent", never colour alone. There is no red, and no count of
   urgent things.
 
+**Urgent follows the due date, not the 1:1.** (Decided 2026-12-15.)
+
+- The 1:1 day doesn't make anything Urgent in Triage. The pre-1:1 card (see 5) brings the list to you
+  once, and the Urgent label only orders the list.
+- A thing with a due date (its own, or one on the task, deliverable or series it links to) keeps it.
+  Fuzz reads urgency from that date, the same way Triage does.
+- **Due before the 1:1.** If the date falls before the next 1:1, waiting for the meeting is too late. Fuzz
+  raises one card in Triage, ahead of the date: "This is due Tuesday, and your 1:1 with Dana is Thursday."
+  Its answers: **Message Dana about it** (a draft, sent only with your yes), **It's a task now**, or
+  **Thursday is fine** (keeps it on the list; Fuzz asks once). On its due date, that card follows the usual
+  Urgent rules (`docs/energy-and-priority.md`).
+- If the date moves, the label and the card follow it.
+
 ### 5. Before the 1:1
 
 - On the day, one card in Triage: "Your 1:1 with Dana is at 2. Here's what's on the list." It shows the
@@ -114,7 +127,12 @@ is the priority, and the top of the list is what you cover first.
 
 **Checking the recording.** When the meeting ends and its recording or transcript is ready, Fuzz reads it
 against the list. It's one more source, read only with your yes, like email and chat (`docs/memory-layers.md`
-already counts meeting transcripts as a source). For each thing on the list Fuzz decides:
+already counts meeting transcripts as a source).
+
+**Where it comes from (decided 2026-12-15): Google Meet.** Meet saves a 1:1's transcript (and its
+recording, when there is one) to Google Drive and attaches them to the calendar event. Fuzz finds them
+from the event of the 1:1 he already knows about, reads the transcript, and links to the recording for the
+moment. A transcript that's in the store already, from the meeting transcripts source, counts the same. For each thing on the list Fuzz decides:
 
 | Fuzz finds | He pre-fills | And keeps |
 | --- | --- | --- |
@@ -178,8 +196,4 @@ first follow-up, and asking to read recordings) is a flow that teaches, so it go
 
 ## Open questions
 
-1. **Does a thing labelled Urgent make a card Urgent in Triage** on the day of the 1:1? Recommend no:
-   the pre-1:1 card already brings the list to you, once.
-2. **Where do recordings come from?** Zoom, Meet, Teams or a note-taker each store them differently, and
-   the transcript format is already open in `docs/memory-layers.md` (question 3). Recommend starting with
-   whichever tool you use for 1:1s, and settling it with that question.
+None open. Decisions are marked **Decided** where they were made.
