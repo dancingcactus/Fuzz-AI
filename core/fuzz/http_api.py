@@ -1195,15 +1195,10 @@ class App:
 
     # Claude Code's model aliases always name its latest of each; Copilot's list changes, so it gets what runs used
     MODEL_ALIASES = {"claude-code": ["opus", "sonnet", "haiku"]}
-    # What Settings marks as recommended, per app and role: the strongest model where a task needs judgment over
-    # many steps, a mid one for long reads and replies, a small one for short, simple sorting. Copilot's models
-    # depend on the plan, so it gets none.
-    RECOMMENDED = {"claude-code": {"executor": "opus", "extractor": "sonnet", "sender": "sonnet", "ask": "sonnet",
-                                   "split": "haiku"}}
 
     def models_get(self, core, m, body, q):
         """Settings › App's per-role model: for the app Fuzz works through, each role's model ("" is the
-        default: the engine's model, else the app's own), and names to suggest."""
+        default: what config.role_default gives, "" being the app's own), and names to suggest."""
         cfg = core.config
         client = (cfg.get("engine") or {}).get("client")
         default = (cfg.get("engine") or {}).get("model") or ""
@@ -1212,7 +1207,8 @@ class App:
             over = (cfg.get("roles") or {}).get(role) or {}
             roles.append({"role": role, "label": label, "model": (over.get("models") or {}).get(client) or "",
                           "shared": over.get("model") or "", "runs_on": config.role_engine(cfg, role)[1] or "",
-                          "recommended": self.RECOMMENDED.get(client, {}).get(role, "")})
+                          "default": config.role_default(cfg, role, client) or "",
+                          "recommended": config.RECOMMENDED_MODELS.get(client, {}).get(role, "")})
         seen = [r["model"] for r in core.all("SELECT model, MAX(id) i FROM runs WHERE user_id=? AND client=? AND "
                                              "model IS NOT NULL GROUP BY model ORDER BY i DESC LIMIT 10",
                                              (core.user_id, client))] if client else []

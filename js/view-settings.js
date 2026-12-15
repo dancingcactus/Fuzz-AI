@@ -212,10 +212,10 @@
     var known = m.suggest || [];
     function name(x) { return m.client === 'claude-code' && /^[a-z]+$/.test(x) ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
     return '<div class="set-sub" id="sec-models"><hr class="set-rule">' +
-      '<p class="meta" id="sec-models-h">The model I use for each kind of work in ' + esc(app) + '. Default is ' + (m['default'] ? esc(name(m['default'])) : esc(app) + '’s own choice') + '.</p>' +
+      '<p class="meta" id="sec-models-h">The model I use for each kind of work in ' + esc(app) + '. Default is the one I recommend for that work' + (m['default'] ? ', unless you set one for every role' : '') + '.</p>' +
       '<form data-form="models" aria-labelledby="sec-models-h">' + m.roles.map(function (r) {
         var other = r.model && known.indexOf(r.model) < 0;
-        var dflt = r.shared ? name(r.shared) : m['default'] ? name(m['default']) : app + ' picks';
+        var dflt = r['default'] ? name(r['default']) : app + ' picks';
         var opts = [['', 'Default (' + dflt + ')']].concat(known.map(function (x) { return [x, name(x) + (x === r.recommended ? ' (recommended)' : '')]; }), [[OTHER, 'Other…']]);
         return '<div class="field"><label for="model-' + r.role + '">' + esc(r.label) + ' <span class="meta">(' + esc(r.role) + ')</span></label>' +
           '<select id="model-' + r.role + '" data-model-role="' + r.role + '">' + opts.map(function (o) {

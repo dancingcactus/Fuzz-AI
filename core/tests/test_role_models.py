@@ -25,6 +25,16 @@ class RoleModelConfig(Server):
         self.assertEqual(config.role_engine(cfg, "extractor")[1], "opus")
 
 
+class RecommendedDefaults(Server):
+    def test_with_nothing_set_each_role_runs_on_its_recommended_model_on_claude_code_only(self):
+        cfg = {"engine": {"client": "claude-code", "model": None}, "roles": {}}
+        self.assertEqual({r: config.role_engine(cfg, r)[1] for r, _ in config.MODEL_ROLES},
+                         {"executor": "opus", "extractor": "sonnet", "sender": "sonnet", "ask": "sonnet", "split": "haiku"})
+        self.assertIsNone(config.role_engine(dict(cfg, engine={"client": "copilot"}), "executor")[1])
+        self.assertEqual(config.role_engine(dict(cfg, engine={"client": "claude-code", "model": "sonnet"}), "executor")[1],
+                         "sonnet")   # a model set for every role still wins over the recommendation
+
+
 class RoleModelApi(Server):
     def setUp(self):
         super().setUp()
@@ -43,7 +53,7 @@ class RoleModelApi(Server):
         ex = next(x for x in r["roles"] if x["role"] == "extractor")
         self.assertEqual((ex["model"], ex["runs_on"]), ("sonnet", "sonnet"))
         self.assertEqual(config.role_engine(self.core.config, "extractor"), ("claude-code", "sonnet"))
-        self.assertEqual(config.role_engine(self.core.config, "executor")[1], None)
+        self.assertEqual(config.role_engine(self.core.config, "executor")[1], "opus")   # the recommended default
         self.req("PUT", "/engine/models", {"role": "extractor", "model": ""})
         self.assertNotIn("extractor", self.core.config["roles"])
 

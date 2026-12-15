@@ -78,6 +78,7 @@ test('Settings → App picks a model for each role, kept for that app', { skip: 
     await page.locator('#model-extractor').waitFor({ timeout: 15000 });
     assert.match(await page.locator('#sec-models').textContent(), /Reading your sources for new asks/);
     assert.equal(await page.locator('#model-executor option[value="opus"]').textContent(), 'Opus (recommended)');
+    assert.equal(await page.locator('#model-split option[value=""]').textContent(), 'Default (Haiku)');
     await page.selectOption('#model-extractor', 'sonnet');
     await page.selectOption('#model-split', '__other');
     await page.fill('#model-other-split', 'claude-haiku-5-5');
