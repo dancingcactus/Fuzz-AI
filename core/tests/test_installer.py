@@ -183,12 +183,12 @@ class Doctor(FakeHome):
         st = {c["client"]: c for c in doctor.status(self.core, refresh=True)["clients"]}
         c = st["claude-code"]
         self.assertEqual(c["summary"], "ready", c["fixes"])
-        self.assertEqual([m["tools"] for m in c["mcp"]], [26, 11, 6, 4], "each role's server starts with its tools")
+        self.assertEqual([m["tools"] for m in c["mcp"]], [26, 12, 6, 4], "each role's server starts with its tools")
         skill = Path(self.fake, ".claude", "skills", "fuzz-extract", "SKILL.md")
-        skill.write_text(skill.read_text().replace("extract-0.20", "extract-0.0"))
+        skill.write_text(skill.read_text().replace("extract-0.21", "extract-0.0"))
         c = {c["client"]: c for c in doctor.status(self.core, refresh=True, check_start=False)["clients"]}["claude-code"]
         self.assertEqual(c["summary"], "needs_attention")
-        self.assertIn("extract-0.0 → extract-0.20", c["first_fix"])
+        self.assertIn("extract-0.0 → extract-0.21", c["first_fix"])
         engine.action(self.core, "claude-code", "update")
         c = {c["client"]: c for c in doctor.status(self.core, refresh=True, check_start=False)["clients"]}["claude-code"]
         self.assertEqual(c["summary"], "ready")

@@ -18,7 +18,8 @@ EXECUTOR = {"whoami", "claim_next_task", "get_task", "read_source", "add_source"
             "release", "list_deliverables", "report_deliverable_done", "report_series_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why",
             "search_memory", "voice_examples", "add_to_memory"}
 EXTRACTOR = {"whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
-             "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples"}
+             "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples",
+             "submit_me"}
 RECALL = {"whoami", "who_is", "what_is", "why", "search_memory", "correct"}
 ASK = RECALL - {"correct"} | {"answer_ask"}
 

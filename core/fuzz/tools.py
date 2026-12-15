@@ -38,6 +38,7 @@ def whoami(core, role, prompt_version=None, client=None):
     me = cfg["me"]
     local = core.now().astimezone(timeres.local_tz(core))
     wanted = _voice_wanted(core) if role == "extractor" else None   # asks at most once a day: call it once
+    me_wanted = _me_wanted(core) if role == "extractor" else None    # so does this
     return {"user_id": core.user_id, "names": me.get("names", []), "emails": me.get("emails", []),
             "slack_ids": me.get("slack_ids", []), "folders": me.get("folders", {}), "role": role,
             "now": core.now_iso(), "today": local.strftime("%A %Y-%m-%d"), "local_time": local.isoformat(timespec="minutes"),
@@ -49,9 +50,15 @@ def whoami(core, role, prompt_version=None, client=None):
             **({"series_to_check": _series_to_check(core)} if role == "executor" else {}),
             **({"messages_to_fetch": _to_fetch(core)} if role == "executor" else {}),
             **({"lessons": _lessons(core, "extract")} if role == "extractor" else {}),
+            **({"me_wanted": me_wanted} if role == "extractor" and me_wanted else {}),
             **({"writing_samples_wanted": wanted} if wanted else {}),
             **({"draft_lessons": _lessons(core, "draft")} if role == "executor" and _lessons(core, "draft") else {}),
             **({"output_folder": outputs.folder(core)} if role == "executor" and outputs.folder(core) else {})}
+
+
+def _me_wanted(core):
+    from . import me
+    return me.wanted(core)
 
 
 def _lessons(core, surface):
@@ -640,6 +647,12 @@ def submit_writing_samples(core, samples, no_more=False):
     """Messages the person wrote, only their words (voice.py). no_more: you found nothing older to read."""
     from . import voice
     return voice.submit(core, samples, no_more)
+
+
+def submit_me(core, profiles=None, cant_read=None):
+    """Who the extractor's connectors are signed in as (whoami's me_wanted): me.py."""
+    from . import me
+    return me.submit(core, profiles, cant_read)
 
 
 def list_deliverables(core, since=None):

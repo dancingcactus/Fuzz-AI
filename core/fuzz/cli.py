@@ -56,7 +56,13 @@ def cmd_me(a):
             raise FuzzError("Pass --email, --name or --slack", "email")
         core.update_config(lambda cfg: update_me(cfg, **{a.op: vals}))
     cfg = core.config
-    _print({k: cfg["me"].get(k, []) for k in ME_KEYS})
+    out = {k: cfg["me"].get(k, []) for k in ME_KEYS}
+    if a.op != "show":
+        from . import me
+        closed = me.recheck(core, "human")   # replies Fuzz couldn't tell were yours until now
+        if closed:
+            out["closed"] = closed
+    _print(out)
 
 
 def cmd_user_add(a):
