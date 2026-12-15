@@ -1,7 +1,7 @@
 ---
 name: fuzz-extract
 description: Run Fuzz extraction. Reads the person's email, Slack and meeting summaries since the last run with your own connectors, turns each ask into a signal, and judges which existing Fuzz task each ask belongs to. Use when asked to "run Fuzz extraction", "pull my asks into Fuzz" or "update Fuzz from email and Slack".
-prompt_version: extract-0.20
+prompt_version: extract-0.21
 ---
 
 # Fuzz extraction
@@ -13,8 +13,14 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`extract-0.20`). It returns the person's
+1. **`whoami`**, passing this skill's `prompt_version` (`extract-0.21`). It returns the person's
    names, email addresses, Slack IDs and the folders to read. Use these; never guess who they are.
+   When it gives `me_wanted` (`slack_id`, `email` or both), Fuzz doesn't know that account of theirs
+   yet, and can't tell their own replies from anyone else's there. Read the profile each connector
+   is signed in as, not anyone you search for: Slack's own profile with no user ID (the detailed
+   view carries the member ID), and the email connector's own address. Pass each with
+   **`submit_me`** as `{source, name, slack_id?, email?}`; a connector that gives no profile, pass
+   `cant_read` with why.
 2. **`get_cursors`**: where to start reading each source. Read from there to now. A search filter
    that takes a day (Glean's `after`) leaves that day out, so pass the day **before** the cursor's
    date and drop anything older than the cursor yourself. `after` set to today finds nothing.

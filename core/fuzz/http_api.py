@@ -1176,6 +1176,8 @@ class App:
         if not body.get("emails", True):
             raise FuzzError("Keep at least one email address", "emails")
         core.update_config(lambda cfg: config.update_me(cfg, replace=body))
+        from . import me
+        me.recheck(core, "human")   # replies Fuzz couldn't tell were yours until now
         return self.me_get(core, m, body, q)
 
     def engine_get(self, core, m, body, q):
