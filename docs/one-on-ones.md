@@ -125,7 +125,9 @@ twice gets asked about once, the way stale cards are: "This has come up a few ti
   first, each with its date.
 - Fuzz writes the same thing as Markdown to the output folder, one file per person
   (`1on1s/Dana Lee.md`), so the per-person file habit still works and shows under Artifacts. The file is
-  written by Fuzz; editing it doesn't come back in (see open question 1).
+  written by Fuzz; editing it doesn't come back in. **Decided (2026-12-15): one-way for now.** Two-way sync
+  is solved once, for the shared document (see "Not in this version"), and the file can use it then. The
+  file says at the top that Fuzz writes it, so a change made there isn't silently lost.
 
 ### 8. Privacy
 
@@ -148,11 +150,7 @@ flow that teaches, so it goes through a storyboard (`docs/storyboarding.md`) bef
 
 ## Open questions
 
-1. **Should edits to the Markdown file come back into Fuzz?** That would let you keep working in the file
-   the way you did before. Recommend one-way for now: two-way sync of a hand-edited file is a lot of work
-   and easy to get wrong. The shared document will need two-way sync anyway, so this is
-   best solved once, there.
-2. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
+1. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
    levels with drag inside each: fast to pick, and still ordered.
-3. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
+2. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
    already brings the list to you, once.
