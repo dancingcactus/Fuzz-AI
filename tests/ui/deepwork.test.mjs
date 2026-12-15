@@ -112,3 +112,16 @@ test('? opens the key guide on the keys for where you are', async () => {
   await page.click('#dw-keysdlg [data-close]');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'dw-keysbtn');
 });
+
+test('a long URL in the task wraps inside the card instead of running off its right edge', async () => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  const over = await page.evaluate(() => {
+    const url = 'https://example.dovetail.com/projects/FBHKbwZvod0FnvZ1rE1IU/v/23zk4MpcdHxNv3DXJskcg2';
+    document.querySelector('#dw-step').textContent = 'Watch the customer feedback. ' + url;
+    document.querySelector('.dw-taskline span').textContent = 'Watch the customer feedback. ' + url + url;
+    const panel = document.querySelector('.dw-panel').getBoundingClientRect();
+    return ['#dw-step', '.dw-taskline span'].filter(s => document.querySelector(s).getBoundingClientRect().right > panel.right + 0.5
+      || document.querySelector(s).scrollWidth > document.querySelector(s).clientWidth + 1);
+  });
+  assert.deepEqual(over, []);
+});

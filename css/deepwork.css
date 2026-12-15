@@ -48,19 +48,20 @@
 
 /* Working on one task: the next step first, everything else quiet */
 .dw-taskline { font-size: 13px; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.dw-step { font-family: var(--font-display); font-size: 28px; font-weight: 800; line-height: 1.2; margin: 6px 0 0; text-wrap: balance; }
+.dw-taskline > span { min-width: 0; overflow-wrap: anywhere; }
+.dw-step { font-family: var(--font-display); font-size: 28px; font-weight: 800; line-height: 1.2; margin: 6px 0 0; text-wrap: balance; overflow-wrap: anywhere; }
 .dw-step.enter { animation: dwstepin .45s cubic-bezier(.3,1.5,.5,1); }
 @keyframes dwstepin { from { opacity: 0; transform: translateY(10px); } }
-.dw-crumb { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.dw-crumb { margin: 10px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .dw-crumb b { color: var(--ink); font-weight: 600; }
 .dw-prepfold { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .dw-prepfold summary { cursor: pointer; }
-.dw-prep { margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--field); color: var(--ink); line-height: 1.55; }
+.dw-prep { margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--field); color: var(--ink); line-height: 1.55; overflow-wrap: anywhere; }
 .dw-field { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--field); border: var(--bw) solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; }
 .dw-field { width: 100%; margin-top: 6px; }
 .dw-field:focus { outline: 2px solid var(--link); }
 .dw-rich { margin-top: 18px; padding-top: 16px; border-top: var(--bw) solid var(--line); }
-.dw-tabpanel { padding: 14px; border-radius: 16px; background: var(--field); max-height: 380px; overflow: auto; }
+.dw-tabpanel { padding: 14px; border-radius: 16px; background: var(--field); max-height: 380px; overflow: auto; overflow-wrap: anywhere; }
 
 /* Stuck: options in place, not a takeover */
 .dw-sheet { margin-top: 14px; padding: 16px; border-radius: 18px; background: var(--surface); border: 2px solid var(--accent); animation: dwstepin .35s cubic-bezier(.3,1.5,.5,1); }
