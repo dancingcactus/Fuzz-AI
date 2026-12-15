@@ -93,7 +93,8 @@ pre.md { font-family: var(--font-code); font-size: 12.5px; white-space: pre-wrap
 .rendered ol, .rendered ul { margin: 4px 0; padding-left: 22px; }
 .rendered li { margin: 3px 0; }
 .big { font-size: 22px; }
-.big .item { padding: 14px 4px; grid-template-columns: 30px 1fr auto; }
+.big .item { padding: 12px 4px; }
+.big .tick { width: 30px; height: 30px; }
 .big .item .t small { font-size: 15px; }
 
 /* Cards: the app's action area under the content */
@@ -115,3 +116,20 @@ pre.md { font-family: var(--font-code); font-size: 12.5px; white-space: pre-wrap
 .tog.on { background: var(--accent); }
 .tog.on::after { left: 23px; }
 .bar #undo:disabled { opacity: .45; cursor: default; }
+
+/* Round 3: things for a person, each line with a checkbox */
+.list .item { grid-template-columns: 26px 1fr auto; }
+.list.ranked .item { grid-template-columns: 26px 22px 1fr auto; }
+.tick { width: 24px; height: 24px; border: var(--bw2) solid var(--muted); border-radius: 7px; display: grid; place-items: center; cursor: pointer; }
+.tick.on { background: var(--done); border-color: var(--done); }
+.tick.on::after { content: ""; width: 10px; height: 6px; border: 2.5px solid var(--surface); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+.item.done .t { text-decoration: line-through; color: var(--muted); }
+.big3 { font-size: 19px !important; margin-top: 18px !important; }
+.panel h3 + .list { margin-top: 0; }
+.kind { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.pick .chev { font-size: 11px; opacity: .8; }
+.bar #undo.fresh { border-color: var(--accent); color: var(--accent); }
+.row.left .meta { align-self: center; }
+.list:not(.ranked) .num::before { content: none; }
+.list:not(.ranked) .num { color: var(--muted); text-align: center; }
+.row.left .meta { flex: 1 1 auto; white-space: nowrap; }

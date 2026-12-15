@@ -19,7 +19,7 @@ async function snap(page, flow, name, did) {
     return {
       step: document.body.dataset.step,
       state: document.body.dataset.state,
-      bubble: document.getElementById('say').innerText.trim() + (document.getElementById('bubtns').innerText.trim() ? '  [' + document.getElementById('bubtns').innerText.trim().replace(/\n+/g, '] [') + ']' : ''),
+      bubble: document.getElementById('say').innerText.trim() + (document.getElementById('bubtns').innerText.trim() ? '  [' + document.getElementById('bubtns').innerText.trim().replace(/\n+/g, '] [') + ']' : '') + (document.getElementById('undo').disabled ? '' : '  (Undo in the header)'),
       headings: [...document.querySelectorAll('#view h2')].filter(vis).map(e => e.innerText.trim()),
       buttons: [...document.querySelectorAll('#view button')].filter(vis).map(e => e.innerText.trim().replace(/\s+/g, ' ')).filter((t, i, a) => t && a.indexOf(t) === i).slice(0, 14),
       copy: document.getElementById('view').innerText.trim().replace(/\n{2,}/g, '\n').slice(0, 1200),
@@ -38,22 +38,24 @@ const at = (page, id) => page.evaluate(h => { location.hash = h; }, id);
 
   /* 1. First suggestion on a card */
   await snap(page, 'main', 'suggest-card', 'Reached a card from Finance that asks a question for Dana');
-  await press(page, 'Save for Dana’s 1:1'); await snap(page, 'main', 'suggest-saved', 'Pressed Save for Dana’s 1:1');
-  await press(page, 'See Dana’s list'); await snap(page, 'main', 'suggest-list', 'Pressed See Dana’s list in Fuzz’s line');
+  await press(page, 'Save for Dana'); await snap(page, 'main', 'suggest-saved', 'Pressed Save for Dana');
+  await press(page, 'See Dana’s page'); await snap(page, 'main', 'suggest-page', 'Pressed See Dana’s page in Fuzz’s line');
 
   /* 2. Adding from New task */
   await at(page, 'n1-type'); await snap(page, 'add', 'add-typed', 'Pressed N and typed “for Dana: …”');
   await press(page, 'Add'); await snap(page, 'add', 'add-saved', 'Pressed Enter');
 
   /* 3. Due before the 1:1 */
-  await at(page, 'd1-card'); await snap(page, 'main', 'due-card', 'Reached a list item that’s due before Thursday');
+  await at(page, 'd1-card'); await snap(page, 'main', 'due-card', 'Reached a thing to discuss that’s due before Thursday');
   await press(page, 'Message Dana about it'); await snap(page, 'main', 'due-draft', 'Pressed Message Dana about it');
   await press(page, 'Approve and send'); await snap(page, 'main', 'due-sent', 'Approved and sent the message');
   await at(page, 'd1-card'); await press(page, 'Thursday is fine'); await snap(page, 'fine', 'due-fine', 'Pressed Thursday is fine instead');
 
-  /* 4. Before the 1:1 */
+  /* 4. Before and during the 1:1 */
   await at(page, 'p1-card'); await snap(page, 'main', 'before-card', 'Started Triage on Thursday morning');
   await press(page, 'Looks good'); await snap(page, 'main', 'before-good', 'Pressed Looks good');
+  await at(page, 'm1-meeting'); await snap(page, 'main', 'meeting', 'Opened Dana’s page for the meeting at 2:00');
+  await press(page, 'Tick the first two'); await snap(page, 'main', 'meeting-ticked', 'Ticked the first two as they came up');
 
   /* 5. Asking to read recordings */
   await at(page, 'r1-ask'); await snap(page, 'main', 'rec-ask', 'Reached the first card after the 1:1 ended');
@@ -61,20 +63,24 @@ const at = (page, id) => page.evaluate(h => { location.hash = h; }, id);
 
   /* 6. Follow-up */
   await at(page, 'f1-card'); await snap(page, 'main', 'follow-card', 'A minute later, the follow-up came up as a card, filled in');
-  await page.locator('.pick').nth(2).click(); await snap(page, 'main', 'follow-change', 'Tapped the answer on the reorg timeline');
+  await page.locator('.pick').nth(2).click(); await snap(page, 'main', 'follow-change', 'Tapped Next time ▾ on the reorg timeline');
   await press(page, '⧗ Waiting on Dana'); await snap(page, 'main', 'follow-changed', 'Picked Waiting on Dana');
   await press(page, 'Looks right'); await snap(page, 'main', 'follow-done', 'Pressed Looks right');
-  await at(page, 'x-settings'); await snap(page, 'recap', 'recap-setting', 'Opened Settings › 1:1s');
-  await at(page, 'f1-done-recap');
-  await snap(page, 'recap', 'recap-draft', 'With recaps turned on, pressed Looks right');
+  await at(page, 'x-settings'); await snap(page, 'recap', 'recap-setting', 'Opened Settings › People');
+  await at(page, 'f1-done-recap'); await snap(page, 'recap', 'recap-draft', 'With recaps turned on, pressed Looks right');
   await at(page, 'r1-ask'); await press(page, 'Not now'); await snap(page, 'norec', 'follow-blank', 'Pressed Not now on the transcript question');
-  await at(page, 's1-card'); await snap(page, 'main', 'follow-stale', 'Weeks later: an item said Next time a third time');
+  await at(page, 's1-card'); await snap(page, 'main', 'follow-stale', 'Weeks later: a thing said Next time a third time');
 
-  /* Ideas for the list */
-  await at(page, 'x-person'); await snap(page, 'ideas', 'idea-a-person', 'Opened Dana from People');
-  await at(page, 'x-person-after'); await snap(page, 'ideas', 'idea-a-after', 'Opened Dana after the 1:1');
-  await at(page, 'x-week'); await snap(page, 'ideas', 'idea-b-list', 'Opened Your 1:1s');
-  await at(page, 'p1-card'); await press(page, 'Open it for the meeting'); await snap(page, 'ideas', 'idea-d-meeting', 'Pressed Open it for the meeting');
+  /* 7. Watching for done */
+  await at(page, 'w1-card'); await snap(page, 'main', 'watch-card', 'Days later: Fuzz saw the recap go out and Dana reply');
+  await press(page, 'Looks right'); await snap(page, 'main', 'watch-done', 'Pressed Looks right');
+  await at(page, 'j1-card'); await snap(page, 'no1on1', 'jo-card', 'Three things for Jo piled up, with no 1:1');
+  await press(page, 'Draft a message to Jo'); await snap(page, 'no1on1', 'jo-draft', 'Pressed Draft a message to Jo');
+
+  /* 8. Where it lives */
+  await at(page, 'x-person-after'); await snap(page, 'ideas', 'person-after', 'Opened Dana after the 1:1');
+  await at(page, 'x-jo'); await snap(page, 'no1on1', 'person-jo', 'Opened Jo, who has no 1:1');
+  await at(page, 'x-week'); await snap(page, 'ideas', 'one-on-ones', 'Opened Your 1:1s');
 
   writeFileSync(join(OUT, 'frames.json'), JSON.stringify(frames, null, 1));
   await browser.close();
