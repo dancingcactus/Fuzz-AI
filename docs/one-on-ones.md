@@ -202,9 +202,10 @@ sources you've said yes to (Slack, email, meeting transcripts) for when a thing 
 - **Waiting on Dana:** done when she replies or delivers. This is the existing Waiting on someone check,
   now also reading meetings.
 
-He never closes a thing on his own. He pre-fills it for you to confirm, on one card in Triage that can
-hold several: "Looks like you sent Dana the Northwind recap on Tuesday." **Yes, it's done** or **Not yet**,
-with the link to where he saw it. Outside a 1:1 follow-up, these come at most once a day.
+He never closes a thing on his own. He pre-fills it for you to confirm, on one card in Triage per person
+that can hold several ("Looks done with Dana"): each line says where he saw it ("You sent it in Slack on
+Monday at 4:10.") with the link, and a **Done ▾** you can change, like the follow-up. **Looks right**
+closes them; **Not now** leaves them open. Outside a 1:1 follow-up, these come at most once a day.
 
 **Without a 1:1** Fuzz doesn't push. Things wait on the person's page, and you tick them there. Once a few
 things to discuss have piled up, or one has waited a few weeks, he offers once to draft a message to that
