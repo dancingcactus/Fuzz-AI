@@ -19,7 +19,7 @@ async function snap(page, flow, name, did) {
     return {
       step: document.body.dataset.step,
       state: document.body.dataset.state,
-      bubble: document.getElementById('say').innerText.trim(),
+      bubble: document.getElementById('say').innerText.trim() + (document.getElementById('bubtns').innerText.trim() ? '  [' + document.getElementById('bubtns').innerText.trim().replace(/\n+/g, '] [') + ']' : ''),
       headings: [...document.querySelectorAll('#view h2')].filter(vis).map(e => e.innerText.trim()),
       buttons: [...document.querySelectorAll('#view button')].filter(vis).map(e => e.innerText.trim().replace(/\s+/g, ' ')).filter((t, i, a) => t && a.indexOf(t) === i).slice(0, 14),
       copy: document.getElementById('view').innerText.trim().replace(/\n{2,}/g, '\n').slice(0, 1200),
@@ -39,7 +39,7 @@ const at = (page, id) => page.evaluate(h => { location.hash = h; }, id);
   /* 1. First suggestion on a card */
   await snap(page, 'main', 'suggest-card', 'Reached a card from Finance that asks a question for Dana');
   await press(page, 'Save for Dana’s 1:1'); await snap(page, 'main', 'suggest-saved', 'Pressed Save for Dana’s 1:1');
-  await press(page, 'See Dana’s list'); await snap(page, 'main', 'suggest-list', 'Opened Dana’s list');
+  await press(page, 'See Dana’s list'); await snap(page, 'main', 'suggest-list', 'Pressed See Dana’s list in Fuzz’s line');
 
   /* 2. Adding from New task */
   await at(page, 'n1-type'); await snap(page, 'add', 'add-typed', 'Pressed N and typed “for Dana: …”');
@@ -60,19 +60,20 @@ const at = (page, id) => page.evaluate(h => { location.hash = h; }, id);
   await press(page, 'Yes, for my 1:1s'); await snap(page, 'main', 'rec-reading', 'Pressed Yes, for my 1:1s');
 
   /* 6. Follow-up */
-  await press(page, 'Show it when it’s ready'); await snap(page, 'main', 'follow-card', 'The follow-up came back filled in');
+  await at(page, 'f1-card'); await snap(page, 'main', 'follow-card', 'A minute later, the follow-up came up as a card, filled in');
   await page.locator('.pick').nth(2).click(); await snap(page, 'main', 'follow-change', 'Tapped the answer on the reorg timeline');
   await press(page, '⧗ Waiting on Dana'); await snap(page, 'main', 'follow-changed', 'Picked Waiting on Dana');
   await press(page, 'Looks right'); await snap(page, 'main', 'follow-done', 'Pressed Looks right');
-  await press(page, 'Draft a recap'); await snap(page, 'main', 'follow-recap', 'Pressed Draft a recap');
+  await at(page, 'x-settings'); await snap(page, 'recap', 'recap-setting', 'Opened Settings › 1:1s');
+  await at(page, 'f1-done-recap');
+  await snap(page, 'recap', 'recap-draft', 'With recaps turned on, pressed Looks right');
   await at(page, 'r1-ask'); await press(page, 'Not now'); await snap(page, 'norec', 'follow-blank', 'Pressed Not now on the transcript question');
   await at(page, 's1-card'); await snap(page, 'main', 'follow-stale', 'Weeks later: an item said Next time a third time');
 
   /* Ideas for the list */
   await at(page, 'x-person'); await snap(page, 'ideas', 'idea-a-person', 'Opened Dana from People');
   await at(page, 'x-person-after'); await snap(page, 'ideas', 'idea-a-after', 'Opened Dana after the 1:1');
-  await at(page, 'x-week'); await snap(page, 'ideas', 'idea-b-week', 'Opened Your 1:1s');
-  await at(page, 'x-file'); await snap(page, 'ideas', 'idea-c-file', 'Opened the file under Artifacts');
+  await at(page, 'x-week'); await snap(page, 'ideas', 'idea-b-list', 'Opened Your 1:1s');
   await at(page, 'p1-card'); await press(page, 'Open it for the meeting'); await snap(page, 'ideas', 'idea-d-meeting', 'Pressed Open it for the meeting');
 
   writeFileSync(join(OUT, 'frames.json'), JSON.stringify(frames, null, 1));

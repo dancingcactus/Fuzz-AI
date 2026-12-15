@@ -1,6 +1,7 @@
 # 1:1 lists: things to bring up with someone
 
-Status: requirements drafted and decided (2026-12-15). Nothing built. Each decision is marked
+Status: requirements drafted and decided (2026-12-15). Nothing built. Storyboard round 1 reviewed the
+same day; round 2 is up for review. Each decision is marked
 **Decided** where it was made.
 
 ## Goal
@@ -153,8 +154,11 @@ in. You confirm all of them with **Looks right**, or change any one with a tap:
 - **Waiting on Dana**: becomes a Waiting on someone task, linked.
 - **Let it go**.
 
-Nothing goes to Dana from this card. If a follow-up message would help ("Here's what we agreed"), Fuzz
-offers to draft it as a task, and it waits for your yes like any other draft.
+Nothing goes to Dana from this card.
+
+**Recaps are a setting, off by default.** (Decided 2026-12-15, storyboard round 1.) With **Draft a recap
+after each 1:1** turned on in Settings › 1:1s, the card after the follow-up is a draft to Dana with what you
+agreed, and it waits for your yes like any other draft. With it off, Fuzz doesn't offer one.
 
 **Without a recording** (none was made, it isn't ready within a day, or you haven't given Fuzz that
 source) the card comes anyway, with nothing pre-filled, and says why in one line.
@@ -163,10 +167,22 @@ source) the card comes anyway, with nothing pre-filled, and says why in one line
 twice gets asked about once, the way stale cards are: "This has come up a few times. Still worth raising?"
 (Keep it, or Let it go.)
 
+### These are Triage cards
+
+**Decided (2026-12-15, storyboard round 1).** Every 1:1 card (the suggestion, due before the 1:1, before the
+1:1, asking to read the transcript, the follow-up, the stale question) uses the standard action area
+(`docs/card-actions.md`): a full-width lead, then one row of up to three. A press takes the card away: the
+next card comes up, Fuzz says in one line what happened, and Undo is in the header and in his line. There is
+no confirmation card and no waiting screen. When Fuzz reads a transcript, the next card comes up at once and
+the follow-up arrives as its own card when it's ready.
+
 ### 7. The person's page and the file
 
 - Each list lives on the person's page: the list, then a **History** of what was covered, newest 1:1
   first, each with its date.
+- A **Your 1:1s** page lists everyone you keep a list for, next 1:1 first, with the top few things each, and
+  opens their page. (Storyboard round 1: the person's page and this listing were kept; showing the Markdown
+  file as a screen was dropped.)
 - Fuzz writes the same thing as Markdown to the output folder, one file per person
   (`1on1s/Dana Lee.md`), so the per-person file habit still works and shows under Artifacts. The file is
   written by Fuzz; editing it doesn't come back in. **Decided (2026-12-15): one-way for now.** Two-way sync

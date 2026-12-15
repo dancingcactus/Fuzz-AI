@@ -14,20 +14,22 @@
 <header class="bar">
   <span class="brand">Fuzz</span>
   <nav aria-label="Spike screens">
-    <a href="#t1-card">Triage</a><a href="#x-person">Dana</a><a href="#x-week">1:1s</a><a href="#x-file">File</a>
+    <a href="#t1-card">Triage</a><a href="#x-week">1:1s</a><a href="#x-person">Dana</a><a href="#x-settings">Settings</a>
   </nav>
+  <button type="button" class="b small" id="undo" disabled>Undo</button>
   <span class="clock" id="when"></span>
 </header>
 <main class="stage">
   <div class="crumb" id="crumb"></div>
   <div class="perch">
     <div class="pwrap" id="pwrap"></div>
-    <div class="bubble" role="status" aria-live="polite"><span class="line" id="say"></span></div>
+    <div class="bubble" role="status" aria-live="polite"><span class="line" id="say"></span><span id="bubtns" class="bubtns"></span></div>
   </div>
   <div id="view"></div>
 </main>
 <script src="../../js/themes.js"></script>
 <script src="../../js/fuzz-svg.js"></script>
+<script src="../../js/card-actions.js"></script>
 <script src="proto.js"></script>
 </body>
 </html>

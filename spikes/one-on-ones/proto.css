@@ -65,10 +65,10 @@ body { padding: 0 0 60px; }
 .menu1 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; background: var(--field); border-radius: 12px; padding: 8px; }
 .unsure { font-style: italic; }
 
-/* Permission card */
-.perm { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 10px; }
-.perm div { background: var(--field); border-radius: 14px; padding: 10px 12px; font-size: 14px; }
-.perm b { display: block; font-family: var(--font-display); margin-bottom: 2px; }
+/* Permission card: one quiet list, so it can't be read as three choices */
+.perm { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 6px; padding: 12px 14px; border-left: 3px solid var(--line); font-size: 14px; }
+.perm dt { font-family: var(--font-display); font-weight: 800; }
+.perm dd { margin: 0; }
 
 /* Draft */
 .draft { background: var(--field); border-radius: 14px; padding: 12px 16px; white-space: pre-wrap; margin-top: 8px; }
@@ -95,3 +95,23 @@ pre.md { font-family: var(--font-code); font-size: 12.5px; white-space: pre-wrap
 .big { font-size: 22px; }
 .big .item { padding: 14px 4px; grid-template-columns: 30px 1fr auto; }
 .big .item .t small { font-size: 15px; }
+
+/* Cards: the app's action area under the content */
+.card .acts { margin-top: 16px; }
+.card .ca-line { margin-bottom: 2px; }
+.card-actions .menu[hidden] { display: none; }
+.bubtns { display: inline-flex; gap: 6px; flex: none; }
+.perch .bubble { max-width: 620px; }
+.bar #undo { margin-left: auto; }
+.bar #undo + .clock { margin-left: 0; }
+.pagetitle { font-family: var(--font-display); font-size: 26px; margin: 4px 0 12px; }
+.week { grid-template-columns: repeat(2, 1fr); }
+/* Settings */
+.set { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: var(--bw) solid var(--line); }
+.set b { display: block; }
+.set .meta { display: block; font-size: 13.5px; max-width: 54ch; }
+.tog { flex: none; width: 46px; height: 26px; border-radius: 999px; background: var(--line); position: relative; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); }
+.tog.on { background: var(--accent); }
+.tog.on::after { left: 23px; }
+.bar #undo:disabled { opacity: .45; cursor: default; }
