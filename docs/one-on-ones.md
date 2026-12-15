@@ -10,8 +10,8 @@ down with someone: a heads-up for your manager, feedback for a report, a questio
 Fuzz, the habit was a file per person, with a line added whenever something came up.
 
 Fuzz should keep that file for you. Adding to it takes one action, from anywhere. The list reads at a
-glance, one line per thing, with a link to the details for when you need them. Each line has a priority,
-so the time you have goes to what matters most.
+glance, one line per thing, with a link to the details for when you need them. The list is in priority
+order, and anything that can't wait is labelled, so the time you have goes to what matters most.
 
 ## Vocabulary
 
@@ -72,7 +72,7 @@ Every add has Undo.
 Each thing is one line you can scan:
 
 - **A short title**, a few words, written by Fuzz from what you said or the card it came from. You can edit it.
-- **Its priority** (see 4), as an icon and a word, never colour alone.
+- **Its place in the list** (see 4), and the Urgent label when it has one.
 - **One link to the details**, when there are any: the email, Slack thread, doc, task or series it came
   from. A thin record: the link and the ask, never a copy of the message (`PRODUCT.md`).
 - **An optional note**, folded away, for the line you'd want to say out loud.
@@ -82,19 +82,21 @@ the top of the list.
 
 ### 4. Priority
 
-Three levels, so choosing is fast:
+**Decided (2026-12-15): one ranked list, with an Urgent label.** No levels to choose between: the order
+is the priority, and the top of the list is what you cover first.
 
-| Level | Means | Default when |
-| --- | --- | --- |
-| **Must cover** | Has to happen in this 1:1 | Something is due before the one after, or they asked you about it |
-| **Should cover** | Worth the time if there is any | Everything else Fuzz saves |
-| **If there's time** | Nice to raise | A thought you parked for them, an FYI |
-
-- Fuzz picks the level when it saves a thing, and says why in a few words ("due before your next one").
-  You change it with one click or a key, with Undo.
-- The list is sorted by level, then by the order you set by dragging, then oldest first.
-- Fuzz can move a thing **up** on his own when something changes (a deadline lands before the 1:1), and
-  says so on the line. He never moves one down without asking.
+- **The rank.** Fuzz places a new thing where he thinks it belongs and says why in a few words ("it
+  touches Thursday's launch"). You move it by dragging, or with keys, with Undo. Your order wins: Fuzz
+  doesn't reorder things you placed.
+- **The Urgent label** marks a thing that has to happen in this 1:1. It is a tag, not a tier, and uses
+  the same test as the Urgent category in Triage (`docs/energy-and-priority.md`), measured against the 1:1
+  instead of today: something it links to is due before the 1:1 after this one, or the person asked you
+  about it. You can add or take off the label by hand.
+- **Urgent things sit at the top.** A thing that gets the label moves above the unlabelled ones, and Fuzz
+  says so on the line ("Moved up: due before your next one"). Within the urgent group, and below it, the
+  order is yours. Fuzz never moves a thing down without asking, and taking off the label leaves it where it is.
+- The label shows as an icon and the word "Urgent", never colour alone. There is no red, and no count of
+  urgent things.
 
 ### 5. Before the 1:1
 
@@ -111,7 +113,7 @@ Three levels, so choosing is fast:
 When the meeting ends, a card (in the next Triage) goes down the list, one tap per thing:
 
 - **Covered**: done, kept in the history.
-- **Next time**: stays on the list for the next one, at the same level.
+- **Next time**: stays on the list for the next one, in the same place.
 - **It's a task now**: becomes a task in your queue, or hand it to Fuzz, with the thing linked.
 - **Let it go**.
 
@@ -138,7 +140,7 @@ doesn't share a list or send it to the other person in this version.
 
 - Sharing the list with the other person. **Decided (2026-12-15): not yet.** The aim is a **shared
   document** you both work from, where they add things too. So keep each item able to round-trip: a stable
-  id per line, and the title, level and link as plain fields. Then a shared doc can be one more place the
+  id per line, and the title, rank, label and link as plain fields. Then a shared doc can be one more place the
   list is written to and read back from.
 - Notes taken during the meeting, or reading a transcript to mark things covered.
 - Team meetings and other recurring meetings with more than two people.
@@ -150,7 +152,5 @@ flow that teaches, so it goes through a storyboard (`docs/storyboarding.md`) bef
 
 ## Open questions
 
-1. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
-   levels with drag inside each: fast to pick, and still ordered.
-2. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
-   already brings the list to you, once.
+1. **Does a thing labelled Urgent make a card Urgent in Triage** on the day of the 1:1? Recommend no:
+   the pre-1:1 card already brings the list to you, once.
