@@ -108,14 +108,38 @@ is the priority, and the top of the list is what you cover first.
   things you're waiting on from Dana, and what moved in a series you share. They show as suggestions you
   keep or skip, apart from what you saved.
 
-### 6. After the 1:1
+### 6. After the 1:1: Fuzz checks the recording, then follows up
 
-When the meeting ends, a card (in the next Triage) goes down the list, one tap per thing:
+**Decided (2026-12-15): Fuzz follows up after every 1:1, and checks the recording first.**
 
-- **Covered**: done, kept in the history.
+**Checking the recording.** When the meeting ends and its recording or transcript is ready, Fuzz reads it
+against the list. It's one more source, read only with your yes, like email and chat (`docs/memory-layers.md`
+already counts meeting transcripts as a source). For each thing on the list Fuzz decides:
+
+| Fuzz finds | He pre-fills | And keeps |
+| --- | --- | --- |
+| It was talked about and settled | **Covered** | A link to the moment in the recording, and a line on what was said |
+| It came up but wasn't settled | **Next time** | The link, and what's still open, as the line's note |
+| It came up and someone said they'd do something | **It's a task now** (yours), or **Waiting on Dana** (theirs) | The link, and who said they'd do it |
+| It didn't come up | **Next time** | Nothing new |
+
+Thin records still hold: the link to the moment and Fuzz's one line, never a copy of the transcript.
+When Fuzz isn't sure he says so on the line ("I think this came up at 14:20"), and leaves it at Next time.
+
+**The follow-up card.** In the next Triage, one card goes down the list with Fuzz's answers already filled
+in. You confirm all of them with **Looks right**, or change any one with a tap:
+
+- **Covered**: done, kept in the history with its link.
 - **Next time**: stays on the list for the next one, in the same place.
 - **It's a task now**: becomes a task in your queue, or hand it to Fuzz, with the thing linked.
+- **Waiting on Dana**: becomes a Waiting on someone task, linked.
 - **Let it go**.
+
+Nothing goes to Dana from this card. If a follow-up message would help ("Here's what we agreed"), Fuzz
+offers to draft it as a task, and it waits for your yes like any other draft.
+
+**Without a recording** (none was made, it isn't ready within a day, or you haven't given Fuzz that
+source) the card comes anyway, with nothing pre-filled, and says why in one line.
 
 **Not now** on that card keeps everything as it was, for the next 1:1. A thing marked Next time more than
 twice gets asked about once, the way stale cards are: "This has come up a few times. Still worth raising?"
@@ -134,23 +158,28 @@ twice gets asked about once, the way stale cards are: "This has come up a few ti
 ### 8. Privacy
 
 1:1 notes can hold feedback and personal things. They stay on your Mac with the rest of your store. Fuzz
-doesn't share a list or send it to the other person in this version.
+reads a 1:1 recording only once you've said yes to that source, and keeps a link to it and his one line,
+not the recording. Fuzz doesn't share a list or send it to the other person in this version.
 
 ## Not in this version
 
 - Sharing the list with the other person. **Decided (2026-12-15): not yet.** The aim is a **shared
   document** you both work from, where they add things too. So keep each item able to round-trip: a stable
-  id per line, and the title, rank, label and link as plain fields. Then a shared doc can be one more place the
-  list is written to and read back from.
-- Notes taken during the meeting, or reading a transcript to mark things covered.
+  id per line, and the title, rank, label and link as plain fields. Then a shared doc can be one more
+  place the list is written to and read back from.
+- Notes taken during the meeting. (Reading the recording afterwards is in: see 6.)
 - Team meetings and other recurring meetings with more than two people.
 
 ## Teaching it
 
-Where Fuzz first tells you about 1:1 lists (the first suggestion on a card, the first pre-1:1 card) is a
-flow that teaches, so it goes through a storyboard (`docs/storyboarding.md`) before it's built, not this doc.
+Where Fuzz first tells you about 1:1 lists (the first suggestion on a card, the first pre-1:1 card, the
+first follow-up, and asking to read recordings) is a flow that teaches, so it goes through a storyboard
+(`docs/storyboarding.md`) before it's built, not this doc.
 
 ## Open questions
 
 1. **Does a thing labelled Urgent make a card Urgent in Triage** on the day of the 1:1? Recommend no:
    the pre-1:1 card already brings the list to you, once.
+2. **Where do recordings come from?** Zoom, Meet, Teams or a note-taker each store them differently, and
+   the transcript format is already open in `docs/memory-layers.md` (question 3). Recommend starting with
+   whichever tool you use for 1:1s, and settling it with that question.
