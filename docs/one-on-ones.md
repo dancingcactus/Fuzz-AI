@@ -31,6 +31,13 @@ so the time you have goes to what matters most.
 
 A thing to bring up can come from a task, and covering one can make a task (see 6). They link both ways.
 
+**Decided (2026-12-15): its own record, not a kind of task.** A small `agenda_items` table, written by
+events (`agenda.added`, `.edited`, `.reprioritized`, `.covered`, `.carried`, `.tasked`, `.let_go`) so Undo
+and replay work like everywhere else. Each item has a `person_id`, and an optional `task_id`, `series_id`
+and `source_ref` for its link. Items never show in the queue, the Lineup or the progress bar, and the
+energy ordering (`docs/energy-and-priority.md`) doesn't see them. Saving a card for a 1:1 closes its task
+as "Saved for a 1:1" and links the two, and Undo reopens it.
+
 ## Requirements
 
 ### 1. Who has a list
@@ -118,12 +125,12 @@ twice gets asked about once, the way stale cards are: "This has come up a few ti
   first, each with its date.
 - Fuzz writes the same thing as Markdown to the output folder, one file per person
   (`1on1s/Dana Lee.md`), so the per-person file habit still works and shows under Artifacts. The file is
-  written by Fuzz; editing it doesn't come back in (see open question 3).
+  written by Fuzz; editing it doesn't come back in (see open question 2).
 
 ### 8. Privacy
 
 1:1 notes can hold feedback and personal things. They stay on your Mac with the rest of your store. Fuzz
-never shares a list or sends it to the other person without a yes (see open question 2).
+never shares a list or sends it to the other person without a yes (see open question 1).
 
 ## Not in this version
 
@@ -138,15 +145,12 @@ flow that teaches, so it goes through a storyboard (`docs/storyboarding.md`) bef
 
 ## Open questions
 
-1. **Is a thing to bring up a kind of task, or its own record?** Recommend its own small record
-   (`agenda_items`, with events and Undo) linked to a task when there is one. Things to say shouldn't show
-   in the queue, the Lineup or the progress bar, and keeping them apart keeps those simple.
-2. **Send the list to the other person before the meeting?** Some people share an agenda doc. Recommend
+1. **Send the list to the other person before the meeting?** Some people share an agenda doc. Recommend
    not in this version; later as an action with a draft and a yes, like any outgoing message.
-3. **Should edits to the Markdown file come back into Fuzz?** That would let you keep working in the file
+2. **Should edits to the Markdown file come back into Fuzz?** That would let you keep working in the file
    the way you did before. Recommend one-way for now: two-way sync of a hand-edited file is a lot of work
    and easy to get wrong.
-4. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
+3. **Is three levels the right scale?** The alternative is a plain ranked order you drag. Recommend three
    levels with drag inside each: fast to pick, and still ordered.
-5. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
+4. **Does Must cover count as Urgent in Triage** on the day of the 1:1? Recommend no: the pre-1:1 card
    already brings the list to you, once.
