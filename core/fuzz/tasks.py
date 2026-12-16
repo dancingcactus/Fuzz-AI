@@ -762,14 +762,20 @@ def _link_source(core, task_id, title, link, run_id):
 def one_per_message(rows):
     """Each message once. One read again by a later run may sit on a task twice: keep the copy that counts
     (not ignored or withdrawn), the one the task came from if it's among them, else the latest. Rows carry
-    `msg` (source:source_id, None when there's no message behind it), dropped here. Order is kept."""
+    `msg` (source:source_id, None when there's no message behind it), dropped here. Order is kept.
+    A meeting is one message however many of its action-item rows (`file#row`) landed on the task."""
+    def msg(r):
+        m = r["msg"]
+        return m.split("#")[0] if m and m.startswith("meeting:") else m
+
     best = {}
     for r in rows:
-        if r["msg"] is None:
+        m = msg(r)
+        if m is None:
             continue
         rank = (r["role"] != "ignored" and not r["withdrawn"], r["role"] == "origin", r["id"])
-        if r["msg"] not in best or rank > best[r["msg"]][0]:
-            best[r["msg"]] = (rank, r["id"])
+        if m not in best or rank > best[m][0]:
+            best[m] = (rank, r["id"])
     keep = {i for _, i in best.values()}
     out = []
     for r in rows:

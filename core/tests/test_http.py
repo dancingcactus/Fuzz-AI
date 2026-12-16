@@ -143,6 +143,14 @@ class Api(Server):
                          [("update", "Any update? (edited)"), ("origin", "Can you send the Q4 numbers?")])
         self.assertEqual(len(tools._task_brief(core, tasks.live(core, tid))["sources"]), 2, "the executor sees it once too")
 
+    def test_a_meeting_with_several_asks_on_one_task_is_one_source(self):
+        def row(i, msg, role="context"):
+            return {"id": i, "role": role, "withdrawn": 0, "msg": msg}
+        rows = [row(1, "meeting:abc#aj-fail-open"), row(2, "meeting:abc#csp-ownership", "origin"),
+                row(3, "meeting:abc#prioritization-doc"), row(4, "meeting:xyz#standup"),
+                row(5, "email:m1#x"), row(6, "email:m1#y")]   # only a meeting's #row is a part of one message
+        self.assertEqual([r["id"] for r in tasks.one_per_message(rows)], [2, 4, 5, 6])
+
     def test_checkin_is_recorded_not_raised(self):
         self.req("POST", "/tasks", {"text": "One"})
         status, body = self.req("POST", "/checkin", {"answer": "tired"})
