@@ -81,7 +81,9 @@ def _calendar_ask(core):
         "SELECT schedule_anchor FROM tasks WHERE user_id=? AND schedule_anchor IS NOT NULL AND state!='merged'", (core.user_id,))
         if (t.get("schedule_anchor") or {}).get("event_id")]
     return {"read_now": booking.stale(core), "slot_titles": (core.config.get("booking") or {}).get("slot_titles") or ["Focus time"],
-            "days": 7, "your_holds": holds}
+            "days": 7, "your_holds": holds,
+            # recurring meetings with exactly two attendees, you and one other person: report them as one_on_ones
+            "one_on_ones": "recurring meetings with exactly two attendees (you and one person): {person: {name, email}, next_start, every, title}"}
 
 
 def _client(core):
@@ -270,7 +272,7 @@ def suggest_schedule(core, task_id, anchor=None, reason=None, you_said=None, cal
         scheduler.require_lease(core, task_id)
         if not isinstance(calendar, dict):
             raise FuzzError("calendar is {slots: [{start, end, title?}], holds?: [...]}", "calendar")
-        out["calendar"] = report_calendar(core, calendar.get("slots") or [], calendar.get("holds"))
+        out["calendar"] = report_calendar(core, calendar.get("slots") or [], calendar.get("holds"), calendar.get("one_on_ones"))
         if anchor is None:
             return out
     if anchor is None:
@@ -697,7 +699,7 @@ def submit_eval_text(core, case_id, text=None, cant_fetch=None):
     return evals.submit_text(core, case_id, text, cant_fetch)
 
 
-def report_calendar(core, slots, holds=None):
+def report_calendar(core, slots, holds=None, one_on_ones=None):
     """What the executor read from the calendar with its own connector (the core never reads it): free time and
     Focus time events ahead, and what became of Fuzz's holds. It reaches the executor as suggest_schedule's
     calendar argument, not a tool of its own."""
@@ -706,7 +708,13 @@ def report_calendar(core, slots, holds=None):
         raise FuzzError("slots is a list of {start, end, title?}: your free time and Focus time events", "slots")
     if holds is not None and not isinstance(holds, list):
         raise FuzzError("holds is a list of {event_id, start?, end?, cancelled?}", "holds")
-    return booking.report(core, slots, holds)
+    out = booking.report(core, slots, holds)
+    if one_on_ones is not None:   # recurring meetings with exactly two attendees, you and them (docs/one-on-ones.md)
+        if not isinstance(one_on_ones, list):
+            raise FuzzError("one_on_ones is a list of {person: {name, email}, next_start, every?, title?}", "one_on_ones")
+        from . import things
+        out["one_on_ones"] = things.report_one_on_ones(core, one_on_ones)
+    return out
 EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples")
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")

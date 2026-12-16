@@ -735,6 +735,38 @@
       gen++;
       return write(function () { return api('POST', '/deliverables/' + coreId + '/' + what, body || {}); }).then(syncThenRefresh);
     };
+    /* Things for someone (docs/one-on-ones.md): Your 1:1s, a person's page, and what you do there. Each write
+       returns the page as it is now, and offers Undo in the header for its change (undo_group). */
+    S.thingsList = function () { return api('GET', '/people/things'); };
+    S.thingsPage = function (pid) { return api('GET', '/people/' + pid + '/things'); };
+    function thingsWrite(path, body, undoLabel) {
+      gen++;
+      return write(function () { return api('POST', path, body || {}); }).then(function (r) { soon(0); return offerSeriesUndo(r, undoLabel); });
+    }
+    S.thingsAdd = function (pid, body, undoLabel) { return thingsWrite('/people/' + pid + '/things', body, undoLabel); };
+    /* Ticking a task on a person's page: it's done, with Undo like any other */
+    S.thingsTaskDone = function (tid, title) {
+      gen++;
+      return write(function () { return api('POST', '/tasks/' + tid + '/done', {}); }, title).then(function (r) { syncThenRefresh(); return offerSeriesUndo({}, 'Done: ' + title); });
+    };
+    S.thingsAction = function (itemId, what, body, undoLabel) { return thingsWrite('/things/' + itemId + '/' + what, body, undoLabel); };
+    /* New task's "for Dana: …", "I owe Dana: …" and "waiting on Dana: …" */
+    S.thingsCapture = function (text) {
+      return thingsWrite('/things', { text: text }, null).then(function (r) { syncThenRefresh(); return r; });
+    };
+    S.isThing = function (text) { return /^\s*(for|i owe|owe|waiting on|wait on)\s+[^:\n]{1,60}:\s*\S/i.test(text || ''); };
+    /* Save for Dana, from a card's Done menu: the card leaves; Fuzz says where it went once the core has it */
+    var saveFor = S.saveFor;
+    S.saveFor = function (id, name) {
+      var it = S.item(id), tid = it && it.coreId;
+      saveFor.apply(S, arguments);
+      if (!tid) return Promise.resolve(null);
+      gen++;
+      return write(function () { return api('POST', '/tasks/' + tid + '/save_for', { person: name }); }, it.title).then(function (r) {
+        syncThenRefresh();
+        return api('GET', '/tasks/' + tid).then(function (t) { return t && t.for_person; }, function () { return null; });
+      });
+    };
     /* "Same as…": this task merges into the one you picked; Undo splits it back out */
     wrap('sameAs', function (id, otherCoreId) {
       var tid = (S.item(id) || {}).coreId;

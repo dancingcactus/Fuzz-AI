@@ -47,6 +47,7 @@
     park:         { label: 'Park it', key: 'P', theme: 'clear', what: 'Out of triage with no date. It waits in Parked until someone follows up, or you bring it back.' },
     waiting:      { label: 'Waiting on someone', key: 'W', theme: 'clear', what: 'You’re blocked until they get back to you. Fuzz checks back.' },
     theirs:       { label: 'Not mine', key: 'X', theme: 'clear', what: 'It’s someone else’s to do. Fuzz lets it go, and brings it back if a new ask needs you.' },
+    savefor:      { label: 'Save to discuss', key: null, theme: 'clear', what: 'Off the queue, on their page for the next time you talk.' },
     letgo:        { label: 'Let it go', key: 'L', theme: 'clear', icon: 'leaf', what: 'Off your list. You can bring it back from Let go.' },
     keepparked:   { label: 'Keep it parked', key: null, theme: 'when', what: 'Stays parked. Fuzz won’t ask again for a few weeks.' },
     clarify:      { label: 'Bring it back', key: null, theme: 'who', icon: 'back', what: 'It’s an ordinary card again, first in line.' },

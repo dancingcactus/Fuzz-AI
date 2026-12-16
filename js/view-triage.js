@@ -371,7 +371,7 @@
     }
     var wi = 'Work in ' + Store.workIn;
     /* The standing menus (rule 15): one theme each, the same items wherever they appear */
-    var DONE = { theme: 'clear', items: ['park', 'waiting', 'theirs'] };
+    var DONE = { theme: 'clear', items: ['park', 'waiting', 'theirs'].concat(saveForItems(it)) };
     /* The time split button: Book time is the face when it's offered (docs/book-then-work.md), Later and the rest wait behind the chevron;
        where Book time already leads the card, Later stays the face. */
     var LATER = function (items) {
@@ -2169,6 +2169,26 @@
     Store.tell(it.id, note); delete edits[it.id + ':instr']; delete planOpen[it.id];
     return true;
   }
+  /* Save for Dana (docs/one-on-ones.md): under Done ▾, the people from the card first. Only with Fuzz running,
+     since their pages live in its store. */
+  function saveForItems(it) {
+    if (!Store.live || !it || it.kind !== 'task') return [];
+    return (it.people || []).filter(function (p) { return p.name; }).slice(0, 2).map(function (p) {
+      return { verb: 'savefor', label: 'Save for ' + p.name.split(/\s+/)[0], attrs: 'data-person="' + esc(p.name) + '"' };
+    });
+  }
+  function saveFor(name) {
+    var first = name.split(/\s+/)[0];
+    return quickClear('Saved for ' + first + ':', 'Saved for ' + first + '. It’s on their page, off your queue.', function (i) {
+      Store.saveFor(i.id, name).then(function (fp) {
+        if (!fp) return;
+        var talk = fp.talk || 'next time you talk';
+        Say.tell(/1:1/.test(talk) ? 'Saved for ' + first + ', for ' + talk + '. I’ll bring it up that morning.' : 'Saved for ' + first + ', for next time you talk.',
+          { link: { label: 'See ' + first + '’s page', href: '#/people/' + fp.id } });
+      });
+    }, 'Saved for ' + first + '.');
+  }
+
   async function quickClear(label, message, change, line, mood) {
     var it = cur(); if (!it) return;
     streak = 0;
@@ -2410,6 +2430,7 @@
       else if (a === 'nudge') moment(function () { return quickClear('Nudging ' + (cur().waitingOn || 'them') + ' about', 'Fuzz is drafting a nudge. It comes to you for your OK before anything is sent.', function (i) { Store.nudgeThem(i.id); }, 'On it. I’ll draft something friendly.'); });
       else if (a === 'keepwaiting') moment(function () { return quickClear('Still waiting on ' + (cur().waitingOn || 'them') + ':', 'Still waiting. Fuzz checks back in a few days.', function (i) { Store.keepWaiting(i.id); }, 'Okay, I’ll check back later.'); });
       else if (a === 'theirs') moment(function () { return quickClear('Not yours:', 'Off your list as someone else’s. Find it in Lineup, under Finished.', function (i) { Store.theirs(i.id); }, 'Not yours. I’ll leave it with them.'); });
+      else if (a === 'savefor') { var who = t.getAttribute('data-person'); if (who) moment(function () { return saveFor(who); }); }
       else if (a === 'letgo') moment(function () { return quickClear('Let go of', 'Let go. You can bring it back from Let go.', function (i) { Store.letGo(i.id); }, 'Let go. That one’s off your plate.', 'sleepy'); });
       else if (a === 'keepparked') moment(function () { return quickClear('Kept parked', 'Kept “' + cur().title + '” parked. Fuzz won’t ask again for a few weeks.', function (i) { Store.keepParked(i.id); }, 'Kept. It stays parked, no pressure.'); });
       else if (a === 'clarify') { var ci = cur(); sendNote(ci); Store.clarify(ci.id); renderCard(cur()); refocus(landing()); Fuzz.setMood('eager'); Fuzz.pAnim('hop'); Fuzz.say('Back on your list. What should happen to it?', { type: false }); }

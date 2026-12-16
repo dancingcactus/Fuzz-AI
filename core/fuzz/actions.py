@@ -115,7 +115,29 @@ TASK_VERBS = {
     "reopen": (_reopen, ()),
     # Tell Fuzz: a note sent just before your choice on the card, so it goes along with it
     "note": (lambda core, tid, body: tasks.tell(core, tid, body.get("text")), ()),
+    # Things for someone (docs/one-on-ones.md): Save for Dana closes it as a thing to discuss; for links it to her
+    "save_for": (lambda core, tid, body: _things().save_task(core, tid, body.get("person")), ()),
+    "for": (lambda core, tid, body: _things().link_task(core, tid, body.get("person")), ()),
+    "not_for": (lambda core, tid, body: _things().unlink_task(core, tid), ()),
 }
+
+
+def link_first_for(core, task_id, people):
+    """New task's + → Person "For Dana": the first person it's for gets it on their page, as You owe Dana
+    (docs/one-on-ones.md). A task that's already someone's keeps them. Here, not in tasks, so the domain never
+    imports things (tests/test_layers.py)."""
+    first = next((p for p in people or [] if isinstance(p, dict) and (p.get("role") or "for") == "for" and (p.get("name") or "").strip()), None)
+    if not first or (tasks.get(core, task_id) or {}).get("person_id"):
+        return None
+    try:
+        return _things().link_task(core, task_id, {k: first.get(k) for k in ("name", "email") if first.get(k)}, quiet=True)
+    except FuzzError:
+        return None   # yourself, or a name that isn't a person
+
+
+def _things():
+    from . import things
+    return things
 
 
 def task_action(core, task_id, verb, body=None):
@@ -159,13 +181,15 @@ UNDO_HOOKS = {
 
 
 def tick(core):
-    """The clock: the scheduler's tick, then Focus time (rhythm), then series (quiet ones rest, moving ones wake, next steps are suggested).
+    """The clock: the scheduler's tick, then Focus time (rhythm), then series (quiet ones rest, moving ones wake, next steps are suggested),
+    then the people files.
     Series run from here, not from the scheduler, so the domain never imports them (tests/test_layers.py)."""
     from . import rhythm, runs, scheduler
     from .series import suggest
     out = scheduler.tick(core)
     out["rhythm"] = rhythm.tick(core)   # Focus time: what was kept, the one question, two weeks kept scheduled
     out["series"] = suggest.tick(core)
+    out["things"] = _things().write_files(core)   # the people/<Name>.md files (docs/one-on-ones.md); things sits above the domain
     out["runs_reaped"] = runs.reap(core)
     out["runs_pruned"] = runs.prune(core)
     return out

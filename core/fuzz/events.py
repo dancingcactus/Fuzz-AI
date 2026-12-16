@@ -52,6 +52,9 @@ EVENT_TYPES = {
     "series.woke",         # a dormant one moved again
     "series.reopened",     # Start season 2
     "series.reviewed",     # its done-when checked and not true yet, or Fuzz couldn't check
+    # things for someone (things.py, docs/one-on-ones.md): to discuss is its own record; owing and waiting are tasks
+    "agenda.added", "agenda.edited", "agenda.reprioritized", "agenda.covered", "agenda.carried", "agenda.tasked",
+    "agenda.let_go", "task.person_linked", "task.person_unlinked", "people.one_on_ones",
     "group.created", "group.linked", "group.unlinked", "group.renamed", "group.wrapped",
     "group.collected", "group.working",   # working through a group: Fuzz has the answers / the run goes on
     "entity.merged", "entity.kept_separate", "entity.defined",
@@ -98,6 +101,7 @@ TABLES = {
     "decision_log": _t("id", {"status", "what"}, {"status": "undone"}),
     "memory_links": _t("id", {"removed"}, {"removed": 1}),
     "lessons": _t("id", {"status"}, {"status": "retired"}),
+    "agenda_items": _t("id", {"state", "title"}, {"state": "undone"}),
 }
 
 ACTORS = ("human", "fuzz:extractor", "fuzz:executor", "fuzz:sender", "fuzz:session", "fuzz:onboarding", "fuzz:recall", "system")
@@ -154,6 +158,9 @@ class Changes:
 
     def mlink(self, lid, **fields):
         return self._put("memory_links", lid, fields)
+
+    def agenda(self, aid, **fields):
+        return self._put("agenda_items", aid, fields)
 
     def state(self, key, value):
         return self._put("user_state", key, {"value": value})

@@ -93,6 +93,13 @@ def task_view(core, t, full=False):
     if t.get("deliverable_id"):   # its "For …" line
         d = core.one("SELECT id, title, tier, state FROM deliverables WHERE id=?", (t["deliverable_id"],))
         out["deliverable"] = d
+    if t.get("person_id"):   # its "For Dana" line (docs/one-on-ones.md)
+        from . import things
+        try:
+            p = things.person(core, t["person_id"])
+            out["for_person"] = {"id": p["id"], "name": p["name"], "talk": things.talk(core, p["id"])}
+        except FuzzError:
+            pass
     if t.get("series_id"):   # its "Part of …" line
         s = core.one("SELECT id, name, state, kind FROM series WHERE id=? AND user_id=?", (t["series_id"], core.user_id))
         if s and s["kind"] == "series" and s["state"] != "dropped":
@@ -214,6 +221,12 @@ class App:
             ("GET", r"/tasks/(\d+)/series", self.series_choices),
             ("POST", r"/tasks/(\d+)/refs", self.task_refs),
             ("GET", r"/people", self.people_search),
+            # things for someone (docs/one-on-ones.md): Your 1:1s, a person's page, adding, and each thing's moves
+            ("GET", r"/people/things", self.things_list),
+            ("GET", r"/people/(\d+)/things", self.things_page),
+            ("POST", r"/people/(\d+)/things", self.things_add),
+            ("POST", r"/things", self.things_capture),
+            ("POST", r"/things/(\d+)/(tick|edit|move|urgent|let_go|task)", self.things_action),
             ("POST", r"/tasks/(\d+)/series", self.task_series),
             ("GET", r"/tasks/(\d+)/part_of", self.part_of_choices),
             ("GET", r"/tasks/(\d+)/book_options", self.book_options),
@@ -710,6 +723,61 @@ class App:
         return {"lesson": learning.get(core, lid)}
 
     # ---- deliverables: named outcomes served by tasks from any channel
+    def things_list(self, core, m, body, q):
+        from . import things
+        return {"people": things.people_with_things(core)}
+
+    def things_page(self, core, m, body, q):
+        from . import things
+        pid = int(m.group(1))
+        out = things.page(core, pid)
+        things.write_file(core, out["person"]["id"])
+        return out
+
+    def things_add(self, core, m, body, q):
+        """The add field on a person's page: a thing to discuss, or with kind owe / wait, a task for them."""
+        from . import things
+        pid, kind = int(m.group(1)), body.get("kind") or "discuss"
+        if kind == "discuss":
+            aid, pid = things.add(core, pid, body.get("title"), note=body.get("note"), link=body.get("link"))
+            return dict(things.page(core, pid), added=aid, undo_group=self._newest_group(core)), 201
+        if kind not in ("owe", "wait"):
+            raise FuzzError("kind is discuss, owe or wait", "kind")
+        p = things.person(core, pid)
+        r = things.capture(core, f"{'I owe' if kind == 'owe' else 'waiting on'} {p['name']}: {body.get('title') or ''}")
+        return dict(things.page(core, p["id"]), added_task=r["task_id"], undo_group=self._newest_group(core)), 201
+
+    def things_capture(self, core, m, body, q):
+        """New task's "for Dana: …", "I owe Dana: …", "waiting on Dana: …". 422 when the line isn't one."""
+        from . import things
+        r = things.capture(core, body.get("text"))
+        if r is None:
+            raise FuzzError("Start with “for Dana:”, “I owe Dana:” or “waiting on Dana:”", "text", 422)
+        return dict(r, undo_group=self._newest_group(core)), 201
+
+    def things_action(self, core, m, body, q):
+        from . import things
+        aid, act = int(m.group(1)), m.group(2)
+        it = things._get(core, aid)
+        if act == "tick":
+            things.tick(core, aid)
+        elif act == "edit":
+            things.edit(core, aid, body.get("title"), body.get("note"))
+        elif act == "move":
+            things.move(core, aid, body.get("to"))
+        elif act == "urgent":
+            things.set_urgent(core, aid, bool(body.get("on")))
+        elif act == "let_go":
+            things.let_go(core, aid)
+        else:
+            things.to_task(core, aid, body.get("kind") or "owe")
+        return dict(things.page(core, it["person_id"]), undo_group=self._newest_group(core))
+
+    def _newest_group(self, core):
+        r = core.one("SELECT COALESCE(caused_by, id) g FROM events WHERE user_id=? AND actor='human' ORDER BY id DESC LIMIT 1",
+                     (core.user_id,))
+        return r and r["g"]
+
     def list_deliverables(self, core, m, body, q):
         from . import deliverables
         rows = core.all("SELECT * FROM deliverables WHERE user_id=? ORDER BY state='open' DESC, tier='active' DESC, id",
@@ -874,6 +942,7 @@ class App:
             if not isinstance(body.get(k) or [], list):
                 raise FuzzError(f"{k} is a list", k)
         n = tasks.add_refs(core, tid, body.get("people") or [], body.get("links") or [], body.get("artifacts") or [])
+        actions.link_first_for(core, tid, body.get("people") or [])
         return dict(task_view(core, tasks.require(core, tid), full=True), added=n)
 
     def people_search(self, core, m, body, q):

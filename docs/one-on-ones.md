@@ -1,8 +1,9 @@
 # Things for someone: what's between you and a person, and your 1:1s
 
-Status: requirements drafted and decided (2026-12-15). Nothing built. Storyboard rounds 1 and 2 reviewed the
-same day; after round 2 the model moved from "a list per 1:1" to "things that belong to a person, which a
-1:1 is one way to raise". Round 3 is up for review. Each decision is marked **Decided** where it was made.
+Status: requirements drafted and decided (2026-12-15). Storyboard rounds 1 and 2 reviewed the same day; after
+round 2 the model moved from "a list per 1:1" to "things that belong to a person, which a 1:1 is one way to
+raise". Round 3 came back all Right (2026-12-16). Slice 1 is built (see [As built](#as-built)). Each decision is
+marked **Decided** where it was made.
 
 ## Goal
 
@@ -252,6 +253,29 @@ this version.
 Where Fuzz first tells you about this (the first suggestion on a card, the first pre-1:1 card, the first
 follow-up, asking to read transcripts, the first "looks like this is done") is a flow that teaches, so it
 goes through a storyboard (`docs/storyboarding.md`) before it's built, not this doc.
+
+## As built
+
+**Slice 1 (2026-12-16): the record, the person's page and adding.** `core/fuzz/things.py`, `js/view-people.js`.
+
+- `agenda_items` (projected, events `agenda.*`) holds To discuss; tasks gained `person_id`
+  (`task.person_linked` / `task.person_unlinked`). Undo and replay work on both.
+- 1:1s come from the calendar read: `report_calendar`'s `one_on_ones` (recurring, exactly two attendees),
+  kept in `user_state.one_on_ones`. Without one, a thing is for "next time you talk".
+- Adding (2): New task's "for Dana:", "I owe Dana:", "waiting on Dana:" (`POST /things`); **Save for Dana**
+  under a card's Done ▾ for the people on the card (`POST /tasks/{id}/save_for`; the task closes as "Saved for
+  Dana"); New task's + → Person "For Dana" links the task; the add field on the person's page.
+- The line (3): checkbox (covered / done, Undo unticks), title, rank, Urgent label, one link, a folded note.
+  The ⋯ menu: Urgent, Edit, You owe Dana, Waiting on Dana, Let it go.
+- Priority (4): one ranked list; Urgent ones on top; move by drag or Alt+↑/↓; taking the label off leaves it
+  in place. Urgent is worked out from a linked due date against the 1:1 after next, or set by you.
+- Where it lives (8): `#/people` (Your 1:1s, in the Fuzz-head menu) and `#/people/{id}`, with History;
+  `people/<Name>.md` in the output folder, one way.
+- Tests: `core/tests/test_things.py`, `tests/ui/people.test.mjs`.
+
+**Not built yet:** the suggestion as a card's lead (2), the due-before-the-1:1 card (4), the before-1:1 card and
+meeting view (5), reading Meet transcripts and the follow-up (6), watching for done and the no-1:1 offer (7),
+the stale question, Dump mode sorting, and Settings › People.
 
 ## Open questions
 

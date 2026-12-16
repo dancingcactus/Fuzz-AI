@@ -1,0 +1,185 @@
+"""Things for someone (docs/one-on-ones.md): to discuss as its own record, owing and waiting as tasks with
+person_id, the person's page and Your 1:1s, New task's "for Dana:", Save for Dana on a card, the Urgent label,
+Undo and replay, and the people/<Name>.md file."""
+
+import os
+
+from helpers import CoreCase
+from test_http import Server
+
+from fuzz import actions, cards, events, tasks, things, tools
+from fuzz.db import FuzzError
+
+DANA = {"name": "Dana Lee", "email": "dana@acme.example"}
+
+
+class Things(CoreCase):
+    def setUp(self):
+        super().setUp()
+        cfg = self.core.config
+        cfg["output"] = {"folder": os.path.join(self.home, "out")}
+        self.core.save_config(cfg)
+        self.dana = things.resolve(self.core, DANA)
+
+    def weekly(self, when="2026-10-22T14:00:00Z"):
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": when, "every": "every Thursday"}])
+
+    def titles(self, rows):
+        return [r["title"] for r in rows]
+
+    # ---- people and 1:1s
+    def test_a_first_name_finds_the_person_you_already_have(self):
+        self.assertEqual(things.resolve(self.core, "Dana"), self.dana)
+        self.assertEqual(things.resolve(self.core, "dana@acme.example"), self.dana)
+
+    def test_you_cant_have_things_for_yourself(self):
+        with self.assertRaises(FuzzError):
+            things.resolve(self.core, "Justin")
+
+    def test_without_a_1on1_it_is_next_time_you_talk(self):
+        self.assertEqual(things.talk(self.core, self.dana), "next time you talk")
+        self.weekly()
+        self.assertEqual(things.talk(self.core, self.dana), "Thursday’s 1:1")
+        self.assertEqual(things.page(self.core, self.dana)["one_on_one"]["label"], "Thursday at 2")
+
+    # ---- adding
+    def test_for_dana_goes_on_her_page_not_into_the_queue(self):
+        self.weekly()
+        r = things.capture(self.core, "for Dana: reorg timeline, when do teams hear?")
+        self.assertEqual(r["kind"], "discuss")
+        self.assertEqual(r["said"], "That’s to discuss with Dana, so it’s on Dana’s page for Thursday, not in your queue.")
+        self.assertEqual(tasks.list_tasks(self.core), [])
+        self.assertEqual(self.titles(things.page(self.core, self.dana)["discuss"]), ["reorg timeline, when do teams hear?"])
+
+    def test_i_owe_and_waiting_on_make_linked_tasks(self):
+        a = things.capture(self.core, "I owe Dana: the Q1 risks doc")
+        b = things.capture(self.core, "waiting on Dana: sign-off on the Northwind budget")
+        self.assertEqual(tasks.get(self.core, a["task_id"])["state"], "triage")
+        self.assertEqual(tasks.get(self.core, b["task_id"])["state"], "waiting")
+        pg = things.page(self.core, self.dana)
+        self.assertEqual(self.titles(pg["owe"]), ["the Q1 risks doc"])
+        self.assertEqual(self.titles(pg["waiting"]), ["sign-off on the Northwind budget"])
+
+    def test_an_ordinary_line_isnt_a_thing(self):
+        self.assertIsNone(things.capture(self.core, "Write the launch note"))
+        self.assertIsNone(things.parse("Ask about lunch: tomorrow"))
+
+    def test_save_for_dana_closes_the_card_and_undo_reopens_it(self):
+        self.weekly()
+        tid = tasks.capture(self.core, "Ask Dana about the conference budget for March")
+        card = self.card_for(tid, "task")
+        out, _ = actions.task_action(self.core, tid, "save_for", {"person": self.dana})
+        t = tasks.get(self.core, tid)
+        self.assertEqual((t["state"], t["reason"], t["person_id"]), ("letgo", "Saved for Dana", self.dana))
+        self.assertNotIn(card["id"], [c["id"] for c, _ in cards.queue(self.core)])
+        disc = things.page(self.core, self.dana)["discuss"]
+        self.assertEqual([(d["title"], d["task_id"]) for d in disc], [("Ask Dana about the conference budget for March", tid)])
+        self.assertEqual(things.said_saved(self.core, self.dana),
+                         "Saved for Dana, for Thursday’s 1:1. I’ll bring it up that morning.")
+        actions.undo(self.core)
+        self.assertEqual(tasks.get(self.core, tid)["state"], "triage")
+        self.assertEqual(things.page(self.core, self.dana)["discuss"], [])
+
+    # ---- one line, then the details; priority
+    def test_tick_covers_it_and_undo_unticks(self):
+        aid, _ = things.add(self.core, self.dana, "Conference budget")
+        things.tick(self.core, aid)
+        pg = things.page(self.core, self.dana)
+        self.assertEqual(pg["discuss"], [])
+        self.assertEqual([i["title"] for g in pg["history"] for i in g["items"]], ["Conference budget"])
+        actions.undo(self.core)
+        self.assertEqual(self.titles(things.page(self.core, self.dana)["discuss"]), ["Conference budget"])
+
+    def test_your_order_wins_and_urgent_sits_on_top(self):
+        self.weekly()
+        a, _ = things.add(self.core, self.dana, "A")
+        b, _ = things.add(self.core, self.dana, "B")
+        c, _ = things.add(self.core, self.dana, "C")
+        things.move(self.core, c, 0)
+        self.assertEqual(self.titles(things.page(self.core, self.dana)["discuss"]), ["C", "A", "B"])
+        things.set_urgent(self.core, b, True)
+        disc = things.page(self.core, self.dana)["discuss"]
+        self.assertEqual(self.titles(disc), ["B", "C", "A"])
+        self.assertTrue(disc[0]["urgent"])
+        things.set_urgent(self.core, b, False)   # taking it off leaves it where it is
+        self.assertEqual(self.titles(things.page(self.core, self.dana)["discuss"]), ["B", "C", "A"])
+
+    def test_due_before_the_1on1_after_next_is_urgent_and_fuzz_says_why(self):
+        self.weekly()
+        things.add(self.core, self.dana, "Plain")
+        tid = tasks.capture(self.core, "Headcount form", due="2026-10-21")
+        things.save_task(self.core, tid, self.dana)
+        disc = things.page(self.core, self.dana)["discuss"]
+        self.assertEqual(self.titles(disc), ["Headcount form", "Plain"])
+        self.assertTrue(disc[0]["urgent"])
+        self.assertEqual(disc[0]["sub"], "Moved up: due before your next one")
+
+    def test_a_thing_can_become_a_task_you_owe_or_wait_on(self):
+        aid, _ = things.add(self.core, self.dana, "Northwind recap")
+        tid = things.to_task(self.core, aid, "owe")
+        pg = things.page(self.core, self.dana)
+        self.assertEqual((pg["discuss"], self.titles(pg["owe"])), ([], ["Northwind recap"]))
+        self.assertEqual(tasks.get(self.core, tid)["person_id"], self.dana)
+
+    # ---- where it lives
+    def test_your_1on1s_lists_next_1on1_first_and_no_1on1_last(self):
+        self.weekly()
+        things.capture(self.core, "for Jo Park: is a staff role worth it?")
+        things.add(self.core, self.dana, "Hiring plan")
+        rows = things.people_with_things(self.core)
+        self.assertEqual([r["person"]["name"] for r in rows], ["Dana Lee", "Jo Park"])
+        self.assertEqual(rows[0]["counts"], "1 to discuss")
+
+    def test_the_file_says_fuzz_writes_it(self):
+        things.add(self.core, self.dana, "Hiring plan")
+        path = things.file_path(self.core, "Dana Lee")
+        self.assertTrue(path.endswith(os.path.join("out", "people", "Dana Lee.md")))
+        body = open(path).read()
+        self.assertIn("Fuzz writes this file", body)
+        self.assertIn("1. [ ] Hiring plan", body)
+
+    def test_replay_lands_on_the_same_tables(self):
+        aid, _ = things.add(self.core, self.dana, "A")
+        things.add(self.core, self.dana, "B")
+        things.move(self.core, aid, 1)
+        things.capture(self.core, "I owe Dana: the doc")
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_the_calendar_read_reports_1on1s(self):
+        out = tools.report_calendar(self.core, [], None, [{"person": DANA, "next_start": "2026-10-22T14:00:00Z"}])
+        self.assertEqual(out["one_on_ones"], 1)
+        self.assertIsNotNone(things.one_on_one(self.core, self.dana))
+
+
+class ThingsHTTP(Server):
+    def test_page_add_and_tick(self):
+        s, r = self.req("POST", "/things", {"text": "for Dana Lee: hiring plan"})
+        self.assertEqual(s, 201)
+        pid = r["person"]["id"]
+        s, pg = self.req("GET", f"/people/{pid}/things")
+        self.assertEqual([d["title"] for d in pg["discuss"]], ["hiring plan"])
+        s, pg = self.req("POST", f"/people/{pid}/things", {"title": "conference budget"})
+        self.assertEqual(s, 201)
+        s, pg = self.req("POST", f"/things/{pg['discuss'][0]['id']}/tick", {})
+        self.assertEqual([d["title"] for d in pg["discuss"]], ["conference budget"])
+        s, lst = self.req("GET", "/people/things")
+        self.assertEqual(lst["people"][0]["person"]["name"], "Dana Lee")
+        s, r = self.req("POST", "/things", {"text": "just a task"})
+        self.assertEqual(s, 422)
+
+
+class NewTaskPlus(CoreCase):
+    def test_a_task_for_someone_goes_on_their_page(self):
+        tid = tasks.capture(self.core, "Send the Q1 risks doc")
+        people = [{"name": "Dana Lee", "role": "for"}]
+        tasks.add_refs(self.core, tid, people=people)
+        actions.link_first_for(self.core, tid, people)
+        pid = tasks.get(self.core, tid)["person_id"]
+        self.assertEqual([t["title"] for t in things.page(self.core, pid)["owe"]], ["Send the Q1 risks doc"])
+
+    def test_about_someone_doesnt(self):
+        tid = tasks.capture(self.core, "Read Dana's memo")
+        people = [{"name": "Dana Lee", "role": "about"}]
+        tasks.add_refs(self.core, tid, people=people)
+        actions.link_first_for(self.core, tid, people)
+        self.assertIsNone(tasks.get(self.core, tid)["person_id"])

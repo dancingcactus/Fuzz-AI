@@ -454,6 +454,8 @@
       /* the first sitting's step 3: the onboarding takes it (your ask for Triage time), so it isn't captured twice */
       var took = text && !attached.length && Onboard.takeCapture(text);
       if (took) { go.disabled = true; ta.value = ''; draft = ''; took.catch(function (e) { go.disabled = false; ta.value = text; Fuzz.say(e.message, { type: false }); }); return; }
+      /* "for Dana: …", "I owe Dana: …", "waiting on Dana: …" (docs/one-on-ones.md): onto Dana's page, not the queue */
+      if (Live.on() && Store.isThing && Store.isThing(text) && !attached.length && !serPick) return saveThing(text);
       var picked = attached.slice(), docs = picked.map(function (f) { return f.name; }), into = serPick, extra = refs;
       if (into && into.start && !text) { Fuzz.say('Say what the series is about first: that note is where Fuzz starts.', { type: false }); ta.focus(); return; }
       var it = Store.capture(text, docs, picked, into, extra);
@@ -469,6 +471,16 @@
       moodFor(docs.length ? 'thinking' : 'happy', docs.length ? 2600 : 1400);
       /* The onboarding's first task goes on to the wait, where Fuzz says what he's doing with it */
       Onboard.captured(it);
+    }
+    function saveThing(text) {
+      go.disabled = true;
+      Store.thingsCapture(text).then(function (r) {
+        go.disabled = false; ta.value = ''; draft = ''; Dictate.abort();
+        var first = r.person.name.split(/\s+/)[0];
+        confirm = r.said;
+        Say.tell(r.said, { link: { label: 'See ' + first + '’s page', href: '#/people/' + r.person.id } });
+        Fuzz.pAnim('hop'); Fuzz.checkGlyph(1300); moodFor('happy', 1400); ta.focus();
+      }, function (e) { go.disabled = false; Fuzz.say(e.message, { type: false }); ta.focus(); });
     }
     go.addEventListener('click', submit);
     Fuzz.mount(root, {});

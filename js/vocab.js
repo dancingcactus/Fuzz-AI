@@ -371,7 +371,10 @@ window.FuzzVocab = {
   "schedule",
   "back",
   "reopen",
-  "note"
+  "note",
+  "save_for",
+  "for",
+  "not_for"
  ],
  "memoryKinds": [
   "entity_person",

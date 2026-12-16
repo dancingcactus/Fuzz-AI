@@ -12,6 +12,8 @@
     tasks: { view: window.TasksView, title: 'Lineup' },
     /* the bigger things you're working on (docs/series.md); #/series/<id> opens one's sheet */
     series: { view: window.SeriesView, title: 'Series' },
+    /* things for someone (docs/one-on-ones.md): Your 1:1s; #/people/<id> opens a person's page */
+    people: { view: window.PeopleView, title: 'Your 1:1s' },
     artifacts: { view: window.ArtifactsView, title: 'Artifacts' },
     capture: { view: window.CaptureView, title: 'New' },
     welcome: { view: window.Onboard.view, title: 'Welcome' },
@@ -110,6 +112,7 @@
         '<div class="navmenu" id="navmenu" role="menu" aria-label="Lineup, Series, Artifacts and Settings" hidden>' +
           '<a role="menuitem" href="#/tasks" data-menu="tasks">' + ICON.list + '<span><b>Lineup</b><small id="menu-lineup">Who has the ball</small></span></a>' +
           '<a role="menuitem" href="#/series" data-menu="series">' + SeriesView.ICON + '<span><b>Series</b><small id="menu-series">What you’re in the middle of</small></span></a>' +
+          '<a role="menuitem" href="#/people" data-menu="people">' + PeopleView.ICON + '<span><b>Your 1:1s</b><small>Things for the people you talk to</small></span></a>' +
           '<a role="menuitem" href="#/artifacts" data-menu="artifacts">' + ICON.file + '<span><b>Artifacts</b><small id="menu-artifacts">What Fuzz made</small></span></a>' +
           '<hr>' +
           '<a role="menuitem" href="#/settings" data-menu="settings">' + ICON.gear + '<span><b>Settings</b><small>Themes, connections, how Fuzz works</small></span></a>' +

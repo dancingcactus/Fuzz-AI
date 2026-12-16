@@ -1,0 +1,649 @@
+"""Things for someone: what's between you and a person, and your 1:1s (docs/one-on-ones.md).
+
+Three kinds, all belonging to a person entity:
+  To discuss       its own record (agenda_items): a thing to say or ask, in one ranked list with an Urgent label
+  You owe Dana     an ordinary task with person_id
+  Waiting on Dana  a Waiting on someone task with person_id
+
+A recurring 1:1 is one way Fuzz queues them up. It's reported with the calendar (booking.report's one_on_ones)
+and kept in user_state["one_on_ones"]: {person_id: {next_at, every, title}}. Without one, a thing waits for
+"next time you talk".
+
+Every change is an event, so Undo and replay work like everywhere else. Fuzz also writes each person's things
+to <output folder>/people/<Name>.md, one way: the file says so at the top.
+"""
+
+import hashlib
+import json
+import os
+import re
+from datetime import timedelta
+
+from . import cards, events, states, tasks, timeres
+from .db import FuzzError, iso, parse_iso
+
+TITLE_MAX = 120
+NOTE_MAX = 500
+STEP = 1024.0                 # the gap between ranks when Fuzz places a thing at an end
+KINDS = ("discuss", "owe", "wait")
+# "for Dana: …", "I owe Dana: …", "waiting on Dana: …" in New task
+PREFIX = re.compile(r"^\s*(for|i owe|owe|waiting on|wait on)\s+([^:\n]{1,60}?)\s*:\s*(.+)$", re.I | re.S)
+KIND_OF = {"for": "discuss", "i owe": "owe", "owe": "owe", "waiting on": "wait", "wait on": "wait"}
+
+
+# ---------------------------------------------------------------- people
+
+def person(core, pid):
+    """The person entity, followed through merges. 404 when it isn't a person."""
+    from .matching import entities
+    e = core.one("SELECT * FROM entities WHERE id=? AND user_id=?", (int(pid), core.user_id))
+    if e and e.get("redirect_to"):
+        e = core.one("SELECT * FROM entities WHERE id=? AND user_id=?", (entities._follow(core, e["id"]), core.user_id))
+    if not e or e["type"] != "person":
+        raise FuzzError(f"No person {pid}", "person_id", 404)
+    e["name"] = entities.display_name(core.conn, e)
+    e["email"] = (core.one("SELECT value FROM identifiers WHERE entity_id=? AND type='email' LIMIT 1", (e["id"],)) or {}).get("value")
+    return e
+
+
+def resolve(core, who):
+    """A person entity for a name, an email or an id: the one Fuzz knows, or a new one for a new name."""
+    from .matching import entities
+    if isinstance(who, int) or (isinstance(who, str) and who.isdigit()):
+        return person(core, int(who))["id"]
+    if isinstance(who, dict):
+        if who.get("entity_id") or who.get("person_id"):
+            return person(core, who.get("entity_id") or who.get("person_id"))["id"]
+        p = {k: who.get(k) for k in ("name", "email") if who.get(k)}
+    else:
+        name = (who or "").strip()
+        p = {"email": name} if "@" in name else {"name": name}
+    if not p.get("name") and not p.get("email"):
+        raise FuzzError("Who is it for? Give a name or an email", "person")
+    me = core.config.get("me", {})
+    if entities._is_me(p, me):
+        raise FuzzError("That's you. Things for someone are for other people", "person")
+    eid = entities.lookup_person(core, p)
+    if eid is None and p.get("name"):   # a first name you've used for one person already: "Dana" is Dana Lee
+        from . import people
+        hits = people.search(core, p["name"], limit=2)
+        exact = [h for h in hits if h["name"].lower().split()[0] == p["name"].lower().split()[0]]
+        if len(exact) == 1:
+            eid = exact[0]["entity_id"]
+    if eid is None:
+        got = entities.resolve_person(core, p, me)
+        if not got:
+            raise FuzzError("That's you. Things for someone are for other people", "person")
+        eid = got[0]
+    return entities._follow(core, eid)
+
+
+def first_name(name):
+    return (name or "").split()[0] if name else "them"
+
+
+# ---------------------------------------------------------------- 1:1s
+
+def one_on_ones(core):
+    v = (core.one("SELECT value FROM user_state WHERE user_id=? AND key='one_on_ones'", (core.user_id,)) or {}).get("value")
+    try:
+        return json.loads(v) if v else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def one_on_one(core, pid):
+    """{next_at, every, title} for a recurring 1:1 with this person, or None."""
+    return one_on_ones(core).get(str(pid))
+
+
+def report_one_on_ones(core, found, actor="fuzz:executor"):
+    """From the calendar read: recurring meetings with exactly two attendees, you and them. Each is
+    {person: {name, email}, next_start, every?, title?}. Replaces what Fuzz knew. Returns how many."""
+    me = core.config.get("me", {})
+    from .matching import entities
+    out = {}
+    for i, m in enumerate(found or []):
+        who = (m or {}).get("person") or {}
+        nxt = parse_iso((m or {}).get("next_start") or "")
+        if not (who.get("name") or who.get("email")) or not nxt:
+            raise FuzzError(f"one_on_ones[{i}] needs person {{name, email}} and next_start", f"one_on_ones[{i}]")
+        if entities._is_me(who, me):
+            continue
+        pid = resolve(core, who)
+        out[str(pid)] = {"next_at": iso(nxt),
+                         "every": ((m.get("every") or "").strip()[:60] or None), "title": ((m.get("title") or "").strip()[:120] or None)}
+    with core.tx(actor):
+        ch = events.Changes()
+        ch.state("one_on_ones", json.dumps(out))
+        events.emit(core, "people.one_on_ones", changes=ch, data={"n": len(out)})
+    return len(out)
+
+
+def _local(core, iso_s):
+    return parse_iso(iso_s).astimezone(timeres.local_tz(core))
+
+
+def _day(core, iso_s):
+    """"today", "tomorrow", a weekday within the week, else "Thursday 24 December"."""
+    d = _local(core, iso_s).date()
+    today = core.now().astimezone(timeres.local_tz(core)).date()
+    n = (d - today).days
+    if n == 0:
+        return "today"
+    if n == 1:
+        return "tomorrow"
+    if 1 < n < 7:
+        return d.strftime("%A")
+    return f"{d.strftime('%A')} {d.day} {d.strftime('%B')}"
+
+
+def _clock(core, iso_s):
+    t = _local(core, iso_s)
+    h = t.hour % 12 or 12
+    return f"{h}:{t.minute:02d}" if t.minute else f"{h}"
+
+
+def talk(core, pid):
+    """When a thing to discuss comes up: "Thursday’s 1:1" or "next time you talk"."""
+    o = one_on_one(core, pid)
+    if not o or not o.get("next_at"):
+        return "next time you talk"
+    d = _day(core, o["next_at"])
+    return "today’s 1:1" if d == "today" else "tomorrow’s 1:1" if d == "tomorrow" else f"{d}’s 1:1" if " " not in d \
+        else f"your 1:1 on {d}"
+
+
+def _after_next(core, pid):
+    """The 1:1 after the next one: Urgent means due before it. Weekly unless Fuzz knows better."""
+    o = one_on_one(core, pid)
+    if not o or not o.get("next_at"):
+        return None
+    every = (o.get("every") or "").lower()
+    days = 14 if "other" in every or "two weeks" in every or "fortnight" in every else 28 if "month" in every else 7
+    return parse_iso(o["next_at"]) + timedelta(days=days)
+
+
+# ---------------------------------------------------------------- reading
+
+def items(core, pid, state="open"):
+    return core.all("SELECT * FROM agenda_items WHERE user_id=? AND person_id=? AND state=? ORDER BY rank, id",
+                    (core.user_id, pid, state))
+
+
+def _due(core, it):
+    """Its date: its own, or the task's, deliverable's or series' it links to."""
+    if it.get("due"):
+        return it["due"]
+    if it.get("task_id"):
+        t = tasks.get(core, it["task_id"])
+        if t and t.get("due"):
+            return t["due"]
+        if t and t.get("deliverable_id"):
+            d = core.one("SELECT due FROM deliverables WHERE id=? AND user_id=?", (t["deliverable_id"], core.user_id))
+            if d and d.get("due"):
+                return d["due"]
+    return None
+
+
+def is_urgent(core, it, pid=None):
+    """The label: yours when you set it, else something it links to is due before the 1:1 after this one
+    (or, with no 1:1, within the week)."""
+    if it.get("urgent") is not None:
+        return bool(it["urgent"])
+    due = _due(core, it)
+    if not due:
+        return False
+    limit = _after_next(core, pid or it["person_id"]) or core.now() + timedelta(days=7)
+    return parse_iso(due) < limit
+
+
+def ordered(core, pid):
+    """To discuss, top first: the Urgent ones above the rest, and your order within each."""
+    rows = items(core, pid)
+    for it in rows:
+        it["is_urgent"] = is_urgent(core, it, pid)
+    return [x for x in rows if x["is_urgent"]] + [x for x in rows if not x["is_urgent"]]
+
+
+def tasks_for(core, pid, live=True):
+    rows = core.all("SELECT * FROM tasks WHERE user_id=? AND person_id=? AND state!='merged' ORDER BY order_key, id",
+                    (core.user_id, pid))
+    return [t for t in rows if (t["state"] in states.LIVE) == live]
+
+
+def _link(core, it):
+    if it.get("link"):
+        return {"title": it.get("link_title") or "Link", "href": it["link"]}
+    if it.get("task_id"):
+        t = tasks.get(core, it["task_id"])
+        if t:
+            return {"title": "Task", "task_id": t["id"]}
+    return None
+
+
+def _item_view(core, it, pid):
+    t = tasks.get(core, it["task_id"]) if it.get("task_id") else None
+    sub = it.get("why")
+    if not sub and t and t.get("series_id"):
+        s = core.one("SELECT name FROM series WHERE id=? AND user_id=?", (t["series_id"], core.user_id))
+        sub = f"Part of {s['name']}" if s else None
+    due = _due(core, it)
+    if not sub and due:
+        sub = f"Due {_day(core, due)}"
+    return {"id": it["id"], "kind": "discuss", "title": it["title"], "note": it.get("note"),
+            "urgent": it.get("is_urgent", is_urgent(core, it, pid)), "urgent_set": it.get("urgent"),
+            "sub": sub, "link": _link(core, it), "task_id": it.get("task_id")}
+
+
+def _task_view(core, t, kind):
+    sub = []
+    if t.get("due"):
+        sub.append(f"Due {_day(core, t['due'])}")
+    if kind == "wait" and t.get("schedule_fire_at"):
+        sub.append(f"I’ll check back {_day(core, t['schedule_fire_at'])}")
+    return {"id": t["id"], "kind": kind, "title": t["title"], "state": t["state"], "sub": " · ".join(sub) or None,
+            "link": {"title": "Task", "task_id": t["id"]}, "task_id": t["id"]}
+
+
+def history(core, pid, limit=40):
+    """What was closed, newest first, grouped by the day it closed (a 1:1's day says so)."""
+    rows = []
+    for it in core.all("SELECT * FROM agenda_items WHERE user_id=? AND person_id=? AND state IN ('covered','tasked','let_go') "
+                       "ORDER BY closed_at DESC, id DESC LIMIT ?", (core.user_id, pid, limit)):
+        rows.append({"at": it["closed_at"], "title": it["title"], "how": it["state"], "line": it.get("closed_note"),
+                     "link": _link(core, it) if it["state"] != "tasked" else None})
+    for t in tasks_for(core, pid, live=False):
+        if t["state"] == "done":
+            rows.append({"at": t["state_changed_at"], "title": t["title"], "how": "done", "line": None,
+                         "link": {"title": "Task", "task_id": t["id"]}})
+    rows.sort(key=lambda r: r["at"] or "", reverse=True)
+    o = one_on_one(core, pid)
+    weekday = _local(core, o["next_at"]).weekday() if o and o.get("next_at") else None
+    groups, by = [], {}
+    for r in rows[:limit]:
+        d = _local(core, r["at"]).date() if r["at"] else None
+        key = d.isoformat() if d else ""
+        if key not in by:
+            label = f"{d.strftime('%A')} {d.day} {d.strftime('%B')}" if d else "Earlier"
+            by[key] = {"day": key, "label": ("1:1 · " + label) if d and d.weekday() == weekday else label, "items": []}
+            groups.append(by[key])
+        by[key]["items"].append(r)
+    return groups
+
+
+def page(core, pid):
+    """The person's page: Things for Dana in three sections, then History."""
+    p = person(core, pid)
+    o = one_on_one(core, p["id"])
+    meet = None
+    if o and o.get("next_at"):
+        meet = {"next_at": o["next_at"], "every": o.get("every"), "title": o.get("title"),
+                "label": f"{_day(core, o['next_at'])} at {_clock(core, o['next_at'])}"}
+    live = tasks_for(core, p["id"])
+    return {"person": {"id": p["id"], "name": p["name"], "first": first_name(p["name"]), "email": p.get("email")},
+            "one_on_one": meet, "talk": talk(core, p["id"]),
+            "discuss": [_item_view(core, it, p["id"]) for it in ordered(core, p["id"])],
+            "owe": [_task_view(core, t, "owe") for t in live if t["state"] != "waiting"],
+            "waiting": [_task_view(core, t, "wait") for t in live if t["state"] == "waiting"],
+            "history": history(core, p["id"])}
+
+
+def people_with_things(core):
+    """Your 1:1s: everyone with something open, next 1:1 first, people with no 1:1 last."""
+    ids = {r["person_id"] for r in core.all("SELECT DISTINCT person_id FROM agenda_items WHERE user_id=? AND state='open'", (core.user_id,))}
+    ids |= {r["person_id"] for r in core.all("SELECT DISTINCT person_id FROM tasks WHERE user_id=? AND person_id IS NOT NULL", (core.user_id,))
+            if tasks_for(core, r["person_id"])}
+    ids |= {int(k) for k in one_on_ones(core)}
+    out = []
+    for pid in ids:
+        try:
+            pg = page(core, pid)
+        except FuzzError:
+            continue
+        if not (pg["discuss"] or pg["owe"] or pg["waiting"] or pg["one_on_one"]):
+            continue
+        n = len(pg["discuss"]), len(pg["owe"]), len(pg["waiting"])
+        counts = [f"{n[0]} to discuss" if n[0] else None, f"you owe {n[1]}" if n[1] else None, f"waiting on {n[2]}" if n[2] else None]
+        out.append({"person": pg["person"], "one_on_one": pg["one_on_one"], "talk": pg["talk"],
+                    "top": pg["discuss"][:3], "counts": " · ".join(c for c in counts if c) or "Nothing open"})
+    out.sort(key=lambda r: (r["one_on_one"] is None, (r["one_on_one"] or {}).get("next_at") or "", r["person"]["name"].lower()))
+    return out
+
+
+# ---------------------------------------------------------------- writing
+
+def _get(core, aid):
+    it = core.one("SELECT * FROM agenda_items WHERE id=? AND user_id=?", (int(aid), core.user_id))
+    if not it or it["state"] == "undone":
+        raise FuzzError(f"No thing to discuss {aid}", "item_id", 404)
+    return it
+
+
+def _place(core, pid, urgent):
+    """Where Fuzz puts a new thing, and why in a few words: an urgent one at the top, the rest at the end."""
+    rows = ordered(core, pid)
+    if urgent and rows:
+        return rows[0]["rank"] - STEP, "Moved up: due before your next one"
+    return (max((r["rank"] for r in rows), default=0.0) + STEP), None
+
+
+def _clean_title(text):
+    t = " ".join((text or "").split())
+    if not t:
+        raise FuzzError("Say what it is, in a few words", "title")
+    return t[:TITLE_MAX]
+
+
+def add(core, who, title, note=None, link=None, link_title=None, source_ref=None, task_id=None, series_id=None,
+        due=None, actor="human", ch=None, log=None):
+    """A thing to discuss with someone. Fuzz places it and says why. Returns (item id, person id)."""
+    pid = resolve(core, who)
+    title = _clean_title(title)
+    p = person(core, pid)
+    probe = {"due": due, "task_id": task_id, "urgent": None, "person_id": pid}
+    urgent = is_urgent(core, probe, pid)
+    rank, why = _place(core, pid, urgent)
+    with core.tx(actor):
+        aid = core.new_id("agenda_items")
+        own = ch is None
+        ch = ch or events.Changes()
+        ch.agenda(aid, person_id=pid, title=title, note=(note or "").strip()[:NOTE_MAX] or None, rank=rank, urgent=None,
+                  why=why, state="open", task_id=task_id, series_id=series_id, source_ref=source_ref, link=link,
+                  link_title=link_title, due=due, created_at=core.now_iso())
+        if own:
+            events.emit(core, "agenda.added", task_id=task_id, changes=ch,
+                        data={"item_id": aid, "person_id": pid, "person": p["name"]},
+                        log=log or ("status", f"Saved for {first_name(p['name'])}: {title}"))
+    write_file(core, pid)
+    return aid, pid
+
+
+def link_task(core, task_id, who, actor="human", quiet=False):
+    """The task is for this person: You owe them, or Waiting on them. It shows on their page."""
+    t = tasks.require(core, task_id)
+    pid = resolve(core, who)
+    p = person(core, pid)
+    with core.tx(actor):
+        ch = events.Changes()
+        ch.task(t["id"], person_id=pid)
+        events.emit(core, "task.person_linked", task_id=t["id"], changes=ch, data={"person_id": pid, "quiet": quiet},
+                    log=("status", f"For {p['name']}."))
+    write_file(core, pid)
+    return pid
+
+
+def unlink_task(core, task_id):
+    t = tasks.require(core, task_id)
+    if not t.get("person_id"):
+        raise FuzzError("This task isn't for anyone", "task_id", 409)
+    pid = t["person_id"]
+    with core.tx("human"):
+        ch = events.Changes()
+        ch.task(t["id"], person_id=None)
+        events.emit(core, "task.person_unlinked", task_id=t["id"], changes=ch, data={"person_id": pid},
+                    log=("status", "You took this off their page."))
+    write_file(core, pid)
+
+
+def save_task(core, task_id, who, card=None):
+    """Save for Dana, from a Triage card: the task closes as "Saved for Dana" and a thing to discuss takes its
+    place, linked to it. Undo reopens the task and takes the thing away. Returns {item_id, person_id, said}."""
+    t = tasks.require(core, task_id)
+    if t["state"] not in states.LIVE:
+        raise FuzzError("This task is already closed", "task_id", 409)
+    pid = resolve(core, who)
+    p = person(core, pid)
+    first = first_name(p["name"])
+    src = core.one("SELECT link, title FROM sources WHERE task_id=? AND user_id=? AND withdrawn=0 AND link IS NOT NULL "
+                   "AND role IN ('origin','link') ORDER BY role='origin' DESC, id LIMIT 1", (t["id"], core.user_id))
+    with core.tx("human"):
+        ch = events.Changes()
+        tasks.move(core, ch, t, "letgo", card=card, add_tags=("saved_for",), reason=f"Saved for {first}", question=None,
+                   person_id=pid)
+        if card:
+            cards.mark_answered(core, ch, card, "save_for", pid)
+        aid, _ = add(core, pid, t["title"], link=(src or {}).get("link"), link_title=(src or {}).get("title"),
+                     task_id=t["id"], series_id=t.get("series_id"), ch=ch)
+        events.emit(core, "agenda.added", task_id=t["id"], changes=ch,
+                    data={"item_id": aid, "person_id": pid, "person": p["name"], "from_task": True},
+                    log=("status", f"Saved for {first}, for {talk(core, pid)}."))
+        cards.sync(core, t["id"])
+    write_file(core, pid)
+    return {"item_id": aid, "person_id": pid, "said": said_saved(core, pid)}
+
+
+def said_saved(core, pid):
+    """Fuzz's line after a save: "Saved for Dana, for Thursday’s 1:1. I’ll bring it up that morning." """
+    first = first_name(person(core, pid)["name"])
+    o = one_on_one(core, pid)
+    if o and o.get("next_at"):
+        return f"Saved for {first}, for {talk(core, pid)}. I’ll bring it up that morning."
+    return f"Saved for {first}, for next time you talk. It’s on {first}’s page."
+
+
+def _change(core, it, typ, log=None, data=None, **fields):
+    with core.tx("human"):
+        ch = events.Changes()
+        ch.agenda(it["id"], **fields)
+        events.emit(core, typ, task_id=it.get("task_id"), changes=ch, log=log,
+                    data=dict({"item_id": it["id"], "person_id": it["person_id"]}, **(data or {})))
+    write_file(core, it["person_id"])
+
+
+def edit(core, aid, title=None, note=None):
+    it = _get(core, aid)
+    f = {}
+    if title is not None:
+        f["title"] = _clean_title(title)
+    if note is not None:
+        f["note"] = note.strip()[:NOTE_MAX] or None
+    if not f:
+        raise FuzzError("Change the title or the note", "title")
+    _change(core, it, "agenda.edited", log=("status", f"Changed: {f.get('title', it['title'])}"), data={"from": it["title"]}, **f)
+
+
+def tick(core, aid):
+    """Ticked: covered, in the meeting or anywhere else. Undo unticks it."""
+    it = _get(core, aid)
+    if it["state"] != "open":
+        raise FuzzError("This one's already closed", "item_id", 409)
+    _change(core, it, "agenda.covered", log=("status", f"Covered: {it['title']}"), closed_at=core.now_iso(), closed_note="You ticked it.", state="covered")
+
+
+def let_go(core, aid):
+    it = _get(core, aid)
+    if it["state"] != "open":
+        raise FuzzError("This one's already closed", "item_id", 409)
+    _change(core, it, "agenda.let_go", log=("status", f"Let go: {it['title']}"), closed_at=core.now_iso(), closed_note="You let it go.", state="let_go")
+
+
+def to_task(core, aid, kind="owe"):
+    """It turns into a task you owe them, or one you're waiting on them for. The two stay linked."""
+    it = _get(core, aid)
+    if it["state"] != "open":
+        raise FuzzError("This one's already closed", "item_id", 409)
+    if kind not in ("owe", "wait"):
+        raise FuzzError("kind is owe or wait", "kind")
+    p = person(core, it["person_id"])
+    with core.tx("human"):
+        tid = tasks.capture(core, it["title"])
+        ch = events.Changes()
+        ch.task(tid, person_id=p["id"])
+        ch.agenda(it["id"], state="tasked", task_id=tid, closed_at=core.now_iso(),
+                  closed_note=("You owe " if kind == "owe" else "Waiting on ") + first_name(p["name"]))
+        events.emit(core, "agenda.tasked", task_id=tid, changes=ch, data={"item_id": it["id"], "person_id": p["id"], "kind": kind},
+                    log=("status", f"From a thing to discuss with {p['name']}."))
+        if kind == "wait":
+            tasks.wait(core, tid, on=p["name"])
+    write_file(core, p["id"])
+    return tid
+
+
+def set_urgent(core, aid, on):
+    """Add or take off the label. On, it moves above the unlabelled ones; off, it stays where it is."""
+    it = _get(core, aid)
+    pid = it["person_id"]
+    rows = ordered(core, pid)
+    f = {"urgent": 1 if on else 0}
+    if on:
+        f["rank"] = rows[0]["rank"] - STEP if rows and rows[0]["id"] != it["id"] else it["rank"]
+        f["why"] = None
+    else:   # it sits at the top of the unlabelled ones: where it was on screen
+        rest = [r for r in rows if not r["is_urgent"] and r["id"] != it["id"]]
+        f["rank"] = rest[0]["rank"] - STEP / 4 if rest else it["rank"]
+    _change(core, it, "agenda.reprioritized", log=("status", ("Urgent: " if on else "Not urgent: ") + it["title"]),
+            data={"urgent": bool(on)}, **f)
+
+
+def move(core, aid, to):
+    """Put it at position `to` (0 is the top) in To discuss. Your order wins: Fuzz doesn't reorder it."""
+    it = _get(core, aid)
+    rows = [r for r in ordered(core, it["person_id"]) if r["id"] != it["id"]]
+    try:
+        to = max(0, min(int(to), len(rows)))
+    except (TypeError, ValueError):
+        raise FuzzError("to is a position in the list, 0 at the top", "to")
+    if not rows:
+        return
+    if to == 0:
+        rank = rows[0]["rank"] - STEP
+    elif to == len(rows):
+        rank = rows[-1]["rank"] + STEP
+    else:
+        a, b = rows[to - 1]["rank"], rows[to]["rank"]
+        rank = (a + b) / 2 if a < b else a + 0.001
+    f = {"rank": rank, "why": None}
+    # moving it among the urgent ones, or out of them, sets the label to match where you put it
+    above, below = rows[to - 1] if to else None, rows[to] if to < len(rows) else None
+    if True:   # where you put it says whether it's urgent
+        if above is not None and above["is_urgent"] and (below is None or below["is_urgent"]):
+            f["urgent"] = 1
+        elif below is not None and not below["is_urgent"] and (above is None or not above["is_urgent"]):
+            f["urgent"] = 0 if is_urgent(core, it) else it.get("urgent")
+    _change(core, it, "agenda.reprioritized", log=("status", f"Moved: {it['title']}"), data={"to": to}, **f)
+
+
+# ---------------------------------------------------------------- New task: "for Dana: …"
+
+def parse(text):
+    """("discuss" | "owe" | "wait", name, rest) for a New task line that starts with a person, else None."""
+    m = PREFIX.match(text or "")
+    if not m:
+        return None
+    name, rest = m.group(2).strip(), m.group(3).strip()
+    if not rest or len(name.split()) > 4:
+        return None
+    return KIND_OF[m.group(1).lower()], name, rest
+
+
+def capture(core, text):
+    """New task's "for Dana: …", "I owe Dana: …" and "waiting on Dana: …". Returns {kind, person, item_id |
+    task_id, said}, or None when the line doesn't start with a person."""
+    got = parse(text)
+    if not got:
+        return None
+    kind, name, rest = got
+    pid = resolve(core, name)
+    p = person(core, pid)
+    first = first_name(p["name"])
+    if kind == "discuss":
+        aid, _ = add(core, pid, rest)
+        return {"kind": kind, "person": {"id": pid, "name": p["name"]}, "item_id": aid,
+                "said": f"That’s to discuss with {first}, so it’s on {first}’s page for "
+                        f"{talk(core, pid).replace('’s 1:1', '')}, not in your queue."
+                        if one_on_one(core, pid) else
+                        f"That’s to discuss with {first}, so it’s on {first}’s page for next time you talk, not in your queue."}
+    with core.tx("human"):
+        tid = tasks.capture(core, rest)
+        ch = events.Changes()
+        ch.task(tid, person_id=pid)
+        events.emit(core, "task.person_linked", task_id=tid, changes=ch, data={"person_id": pid},
+                    log=("status", f"For {p['name']}."))
+        if kind == "wait":
+            tasks.wait(core, tid, on=p["name"])
+    write_file(core, pid)
+    return {"kind": kind, "person": {"id": pid, "name": p["name"]}, "task_id": tid,
+            "said": f"Added: you owe {first}. It’s in your queue and on {first}’s page." if kind == "owe"
+            else f"Added: you’re waiting on {first}. I’ll check back, and it’s on {first}’s page."}
+
+
+# ---------------------------------------------------------------- the file
+
+def _safe(name):
+    return re.sub(r'[\x00-\x1f/\\:*?"<>|]', " ", name or "").strip(" .")[:80] or "Someone"
+
+
+def file_path(core, name):
+    from . import outputs
+    root = outputs.folder(core) or core.home
+    return os.path.join(root, "people", _safe(name) + ".md")
+
+
+def markdown(core, pid):
+    pg = page(core, pid)
+    first = pg["person"]["first"]
+    out = [f"# Things for {pg['person']['name']}", "",
+           "*Fuzz writes this file from what's on the person's page. Changes here aren't read back.*", ""]
+    if pg["one_on_one"]:
+        out += [f"Next 1:1: {pg['one_on_one']['label']}" + (f" ({pg['one_on_one']['every']})" if pg["one_on_one"].get("every") else ""), ""]
+    def sec(h, rows, ranked):
+        out.extend([f"## {h}", ""])
+        if not rows:
+            out.append("Nothing open.")
+        for i, r in enumerate(rows, 1):
+            lead = f"{i}." if ranked else "-"
+            urg = "**Urgent** " if r.get("urgent") else ""
+            link = r.get("link") or {}
+            tail = f" ([{link['title']}]({link['href']}))" if link.get("href") else ""
+            out.append(f"{lead} [ ] {urg}{r['title']}{tail}")
+            if r.get("sub"):
+                out.append(f"   {r['sub']}")
+            if r.get("note"):
+                out.append(f"   > {r['note']}")
+        out.append("")
+    sec("To discuss", pg["discuss"], True)
+    sec(f"You owe {first}", pg["owe"], False)
+    sec(f"Waiting on {first}", pg["waiting"], False)
+    if pg["history"]:
+        out += ["## History", ""]
+        for g in pg["history"]:
+            out.append(f"### {g['label']}")
+            for r in g["items"]:
+                out.append(f"- [x] {r['title']}" + (f": {r['line']}" if r.get("line") else ""))
+            out.append("")
+    return "\n".join(out).rstrip() + "\n"
+
+
+def write_file(core, pid):
+    """<output folder>/people/<Name>.md, rewritten only when it changes. Kept in memory_files, so it shows under
+    Artifacts. A failure to write never stops the change that asked for it."""
+    try:
+        p = person(core, pid)
+        body = markdown(core, p["id"])
+        path = file_path(core, p["name"])
+        digest = hashlib.sha256(body.encode()).hexdigest()
+        row = core.one("SELECT * FROM memory_files WHERE user_id=? AND path=?", (core.user_id, path))
+        if row and row["digest"] == digest and os.path.isfile(path):
+            return row["id"]
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w") as f:
+            f.write(body)
+        os.replace(path + ".tmp", path)
+        if row:
+            core.q("UPDATE memory_files SET digest=?, updated_at=? WHERE id=?", (digest, core.now_iso(), row["id"]))
+            return row["id"]
+        return core.q("INSERT INTO memory_files (user_id, kind, title, path, digest, updated_at) VALUES (?,?,?,?,?,?)",
+                      (core.user_id, "things", f"Things for {p['name']}", path, digest, core.now_iso())).lastrowid
+    except (OSError, FuzzError):
+        return None
+
+
+def write_files(core):
+    """From the scheduler's tick: rewrite the people files every few minutes, so an Undo shows up there too."""
+    last = getattr(core, "_things_written", None)
+    if last is None or (core.now() - last).total_seconds() >= 300:
+        for r in people_with_things(core):
+            write_file(core, r["person"]["id"])
+        core._things_written = core.now()
+    return {}
