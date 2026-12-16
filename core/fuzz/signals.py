@@ -84,6 +84,18 @@ MEETING = {   # the meeting as a whole, on any of its signals (one knowledge ite
                    "open_questions": {"type": "array", "items": {"type": "string", "maxLength": 300}}},
     "additionalProperties": False}
 
+# A message with no new ask, outside any thread Fuzz knows: what it does for work someone owes the person
+# (matcher.cross_channel). delivered: sends what was asked or answers the question; progress: a status on it;
+# done: says it's finished; chatter: none of these (thanks, jokes, accepts, FYIs about nothing open).
+REGARDING_KINDS = ("delivered", "progress", "done", "chatter")
+REGARDING = {
+    "type": "object", "required": ["kind"],
+    "properties": {"kind": {"enum": list(REGARDING_KINDS)},
+                   # one line on the work it's about, in words a task would use ("Floor plan for the Elm
+                   # Street store"); the matcher compares it with the tasks' asks
+                   "about": {"type": "string", "minLength": 1, "maxLength": 200}},
+    "additionalProperties": False}
+
 SIGNAL = {
     "type": "object",
     "required": ["source", "source_id"],
@@ -106,6 +118,7 @@ SIGNAL = {
         "resolved": {"type": "boolean"},  # the one who asked, saying it's sorted: nothing more is needed
         # the next move on the thread is this person's, not the person's: they were handed it, or took it on
         "waiting_on": {"type": "string", "minLength": 1, "maxLength": 120},
+        "regarding": REGARDING,
         "candidates": {"type": "array", "items": CANDIDATE},
         # memory (docs/memory-layers.md)
         "facts": {"type": "array", "items": FACT},
@@ -188,6 +201,13 @@ def check_signals(signals):
         if s.get("waiting_on") and (s.get("answers") or s.get("resolved") or s.get("withdrawn")):
             raise FuzzError(f"signals[{i}]: a message that settles or withdraws the ask leaves no one to wait on",
                             f"signals[{i}].waiting_on")
+        reg = s.get("regarding")
+        if reg and (s.get("candidates") or s.get("withdrawn")):
+            raise FuzzError(f"signals[{i}]: regarding is for a message with no new ask; a new ask goes in candidates",
+                            f"signals[{i}].regarding")
+        if reg and reg["kind"] != "chatter" and not reg.get("about"):
+            raise FuzzError(f"signals[{i}].regarding.about: say in one line what work it's about",
+                            f"signals[{i}].regarding.about")
 
 
 SERIES_PART = {"type": "object", "required": ["name", "tasks"],

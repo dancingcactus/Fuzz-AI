@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "The global extraction set: invented messages for Alex Chen at an invented company. Each case says whether the message holds an ask for Alex. Committed to a public repo, so nothing here may come from a real message: real cases stay in each person's own store, and reach this file only as invented copies (fuzz eval copy).",
+  "about": "The global extraction set: invented messages for Alex Chen at an invented company. Each case says whether the message holds an ask for Alex, and a case with no ask may say what it does for open work (regarding: delivered, progress, done or chatter). Committed to a public repo, so nothing here may come from a real message: real cases stay in each person's own store, and reach this file only as invented copies (fuzz eval copy).",
   "cases": [
     {
       "name": "dm-direct-ask",
@@ -1051,6 +1051,535 @@
       "expected": {
         "has_my_ask": true,
         "ask": "Follow up on Mara Fenwick's message"
+      }
+    },
+    {
+      "name": "regarding-doc-link-alone",
+      "kind": "skip",
+      "why": "A bare doc link in a DM, just before the meeting notes that asked for it: it delivers the doc",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Mina Okafor",
+          "email": "mina@acme.example",
+          "slack_id": "UMINA01"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "DM with Mina Okafor",
+        "text": "https://docs.acme.example/d/elm-st-floor-plan (Elm Street Store: Floor Plan v2)"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "delivered"
+      }
+    },
+    {
+      "name": "regarding-answer-to-own-question",
+      "kind": "skip",
+      "why": "Someone answers what the person asked, in a new message: delivered, not chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Tomas Berg",
+          "email": "tomas@acme.example",
+          "slack_id": "UTOMB01"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "DM with Tomas Berg",
+        "text": "The bakery supplier invoices monthly, not per order. Lee Park handles their account if you need terms."
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "delivered"
+      }
+    },
+    {
+      "name": "regarding-order-placed",
+      "kind": "skip",
+      "why": "An order placed for what was asked: it delivers it (or says that part is done)",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rui Duarte",
+          "email": "rui@acme.example",
+          "slack_id": "URUI001"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#store-openings",
+        "text": "Placed it: PO-4417 for the two espresso grinders, arriving the 14th"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": [
+          "delivered",
+          "done"
+        ]
+      }
+    },
+    {
+      "name": "regarding-status-tasting-booked",
+      "kind": "skip",
+      "why": "A status on work someone owes the person, in a team channel: progress, not the thing itself",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rui Duarte",
+          "email": "rui@acme.example",
+          "slack_id": "URUI001"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#menu-team",
+        "text": "Booked a tasting run for Thursday at 2"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "progress"
+      }
+    },
+    {
+      "name": "regarding-status-costing",
+      "kind": "skip",
+      "why": "Costing done, fitting it to the budget still underway: progress",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rui Duarte",
+          "email": "rui@acme.example",
+          "slack_id": "URUI001"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#menu-team",
+        "text": "Costed out the autumn dishes; now checking which ones fit the food budget"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "progress"
+      }
+    },
+    {
+      "name": "regarding-status-maybe-items",
+      "kind": "skip",
+      "why": "Items that might be cut while the menu is still being settled: progress",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rui Duarte",
+          "email": "rui@acme.example",
+          "slack_id": "URUI001"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#menu-team",
+        "text": "Might drop these from the launch menu: the fig tart (maybe) and the cold brew float (maybe)"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "progress"
+      }
+    },
+    {
+      "name": "regarding-finished-and-live",
+      "kind": "skip",
+      "why": "The work is finished: done",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Mina Okafor",
+          "email": "mina@acme.example",
+          "slack_id": "UMINA01"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#store-openings",
+        "text": "Signage is up and the Elm Street lights are on. All set."
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": [
+          "done",
+          "delivered"
+        ]
+      }
+    },
+    {
+      "name": "regarding-praise",
+      "kind": "skip",
+      "why": "Praise for a colleague in a team channel: chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Tomas Berg",
+          "email": "tomas@acme.example",
+          "slack_id": "UTOMB01"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#menu-team",
+        "text": "Ines makes the best croissants in town, no contest."
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "chatter"
+      }
+    },
+    {
+      "name": "regarding-will-do-thanks",
+      "kind": "skip",
+      "why": "\"Sounds good, thanks\" to someone else: chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Mina Okafor",
+          "email": "mina@acme.example",
+          "slack_id": "UMINA01"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#suppliers",
+        "text": "Sounds good Tomas, appreciate it!"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "chatter"
+      }
+    },
+    {
+      "name": "regarding-looping-in",
+      "kind": "skip",
+      "why": "A bare \"looping you in\" on a forward: chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Mina Okafor",
+          "email": "mina@acme.example",
+          "slack_id": "UMINA01"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "#suppliers",
+        "text": "Looping you in."
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "chatter"
+      }
+    },
+    {
+      "name": "regarding-thanks",
+      "kind": "skip",
+      "why": "A plain thank-you: chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rui Duarte",
+          "email": "rui@acme.example",
+          "slack_id": "URUI001"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "DM with Rui Duarte",
+        "text": "Cheers!"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "chatter"
+      }
+    },
+    {
+      "name": "regarding-calendar-accept",
+      "kind": "skip",
+      "why": "A calendar acceptance: chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "email",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rui Duarte",
+          "email": "rui@acme.example",
+          "slack_id": "URUI001"
+        },
+        "people": [],
+        "channel": "Inbox",
+        "text": "Rui Duarte accepted: Menu tasting, Thu 2:00pm"
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "chatter"
+      }
+    },
+    {
+      "name": "regarding-product-newsletter",
+      "kind": "skip",
+      "why": "Product marketing mail: chatter",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "email",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "Rotawise",
+          "email": "hello@rotawise.example"
+        },
+        "people": [],
+        "channel": "Inbox",
+        "text": "Plan smarter shifts in half the time. Here's what's new in Rotawise this month."
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": "chatter"
+      }
+    },
+    {
+      "name": "regarding-bot-thanks",
+      "kind": "skip",
+      "why": "A training bot confirming the person finished something: chatter (a bot is never the one a task waits on)",
+      "input": {
+        "me": {
+          "names": [
+            "Alex Chen",
+            "Alex"
+          ],
+          "emails": [
+            "alex@acme.example"
+          ],
+          "slack_ids": [
+            "UALEX01"
+          ]
+        },
+        "source": "slack",
+        "ts": "2026-10-21T16:40:00Z",
+        "from": {
+          "name": "TrainingBot",
+          "slack_id": "UBOT001"
+        },
+        "people": [
+          {
+            "name": "Alex Chen",
+            "slack_id": "UALEX01"
+          }
+        ],
+        "channel": "DM with TrainingBot",
+        "text": "Nice work finishing the food safety module! Your certificate is on its way."
+      },
+      "expected": {
+        "has_my_ask": false,
+        "regarding": [
+          "chatter",
+          "done"
+        ]
       }
     }
   ]

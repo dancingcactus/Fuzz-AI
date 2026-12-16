@@ -1,0 +1,742 @@
+{
+  "format": 1,
+  "about": "The global update routing set: a message with no new ask, outside any thread Fuzz knows, and whether the matcher sends it to the judge with the task it's about, drops it, and what it does once placed. Invented, at an invented cafe chain: a doc sent before the meeting notes that asked for it, status notes in a team channel, praise and thanks. Scored by `fuzz eval updates` with no model: the extractor's label is given, and the judge places each message where `place` says. Names and addresses are on the example domains.",
+  "cases": [
+    {
+      "name": "doc-sent-before-its-ask",
+      "kind": "route",
+      "why": "A bare doc link in a DM, just before the meeting notes that asked for it: once the task exists, the DM goes to the judge with it and joins its sources",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T14:49:00Z",
+            "quote": "(doc link)",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Elm Street store floor plan"
+            },
+            "early": true,
+            "links": [
+              "https://docs.acme.example/d/elm-st-floor-plan"
+            ]
+          }
+        ],
+        "place": {
+          "link": "plan"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "link",
+              "plan"
+            ]
+          },
+          {
+            "source_on": [
+              "link",
+              "plan"
+            ]
+          },
+          {
+            "state": [
+              "plan",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "doc-sent-while-you-wait",
+      "kind": "route",
+      "why": "The doc arrives in a DM while the task waits on its sender: it comes back to you",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ],
+            "wait_on": "Mina Okafor"
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:30:00Z",
+            "quote": "Here's the floor plan",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Elm Street store floor plan"
+            }
+          }
+        ],
+        "place": {
+          "link": "plan"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "link",
+              "plan"
+            ]
+          },
+          {
+            "state": [
+              "plan",
+              "triage"
+            ]
+          },
+          {
+            "tag": [
+              "plan",
+              "returning"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "progress-in-another-channel-keeps-it-waiting",
+      "kind": "route",
+      "why": "Three status notes in a team channel on the shortlist you're waiting for, and a thank-you: the notes join the task and it keeps waiting (even with the wait's name misspelled); the thanks is dropped",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "menu",
+            "ask": "Send the owners the autumn menu shortlist with Rui Duarte and Tomas Berg",
+            "people": [
+              {
+                "name": "Rui Duarte",
+                "email": "rui@acme.example",
+                "slack_id": "URUI001"
+              },
+              {
+                "name": "Tomas Berg",
+                "email": "tomas@acme.example",
+                "slack_id": "UTOMB01"
+              }
+            ],
+            "wait_on": "Ruy Duarte"
+          }
+        ],
+        "messages": [
+          {
+            "id": "tasting",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Booked a tasting run for Thursday at 2",
+            "regarding": {
+              "kind": "progress",
+              "about": "Tasting for the autumn menu"
+            }
+          },
+          {
+            "id": "maybe",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T15:20:00Z",
+            "quote": "Might drop the fig tart and the cold brew float",
+            "regarding": {
+              "kind": "progress",
+              "about": "Autumn menu shortlist"
+            }
+          },
+          {
+            "id": "costing",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T16:00:00Z",
+            "quote": "Costed out the autumn dishes; checking them against the budget",
+            "regarding": {
+              "kind": "progress",
+              "about": "Autumn menu costs"
+            }
+          },
+          {
+            "id": "thanks",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T16:05:00Z",
+            "quote": "Cheers!",
+            "regarding": {
+              "kind": "chatter"
+            }
+          }
+        ],
+        "place": {
+          "tasting": "menu",
+          "maybe": "menu",
+          "costing": "menu"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "tasting",
+              "menu"
+            ]
+          },
+          {
+            "judged_with": [
+              "costing",
+              "menu"
+            ]
+          },
+          {
+            "source_on": [
+              "maybe",
+              "menu"
+            ]
+          },
+          {
+            "dropped": "thanks"
+          },
+          {
+            "state": [
+              "menu",
+              "waiting"
+            ]
+          },
+          {
+            "no_tag": [
+              "menu",
+              "returning"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "praise-is-dropped",
+      "kind": "route",
+      "why": "Praise from someone on the task, in the task's own channel: chatter never reaches the judge",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "menu",
+            "ask": "Send the owners the autumn menu shortlist with Rui Duarte and Tomas Berg",
+            "people": [
+              {
+                "name": "Rui Duarte",
+                "email": "rui@acme.example",
+                "slack_id": "URUI001"
+              },
+              {
+                "name": "Tomas Berg",
+                "email": "tomas@acme.example",
+                "slack_id": "UTOMB01"
+              }
+            ],
+            "wait_on": "Ruy Duarte"
+          }
+        ],
+        "messages": [
+          {
+            "id": "praise",
+            "from": {
+              "name": "Tomas Berg",
+              "email": "tomas@acme.example",
+              "slack_id": "UTOMB01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Ines makes the best croissants in town.",
+            "regarding": {
+              "kind": "chatter"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "praise"
+          },
+          {
+            "state": [
+              "menu",
+              "waiting"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlabelled-message-is-dropped",
+      "kind": "route",
+      "why": "A message from an extractor before regarding existed: dropped, as before",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "(doc link)"
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "link"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stranger-delivers-nothing",
+      "kind": "route",
+      "why": "Someone on none of the open tasks sends a doc: nothing to judge it against",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "doc",
+            "from": {
+              "name": "Lee Park",
+              "email": "lee@acme.example",
+              "slack_id": "ULEEP01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Floor plan attached",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Elm Street store floor plan"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "doc"
+          },
+          {
+            "state": [
+              "plan",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bot-confirmation-is-not-matched",
+      "kind": "route",
+      "why": "A training bot says you finished a module: a bot is on no task, so it's dropped. By design for now: the task stays open until you close it",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "training",
+            "ask": "Finish the food safety training module",
+            "people": [
+              {
+                "name": "Lee Park",
+                "email": "lee@acme.example",
+                "slack_id": "ULEEP01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "bot",
+            "from": {
+              "name": "TrainingBot",
+              "slack_id": "UBOT001"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Nice work finishing the food safety module!",
+            "regarding": {
+              "kind": "done",
+              "about": "Food safety training finished"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "bot"
+          },
+          {
+            "state": [
+              "training",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "same-sender-two-tasks-placed-by-the-work",
+      "kind": "route",
+      "why": "Mina is on two open tasks; her doc goes to the judge with the floor plan task, and only that one gets it",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          },
+          {
+            "id": "party",
+            "ask": "Plan the Elm Street opening party with Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "(doc link)",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Elm Street store floor plan"
+            }
+          }
+        ],
+        "place": {
+          "link": "plan"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "link",
+              "plan"
+            ]
+          },
+          {
+            "source_on": [
+              "link",
+              "plan"
+            ]
+          },
+          {
+            "state": [
+              "party",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "done-asks-before-closing",
+      "kind": "route",
+      "why": "\"Placed it\" for the order you were waiting on, as done: it comes back asking whether to close it",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "order",
+            "ask": "Get the espresso grinder order placed",
+            "people": [
+              {
+                "name": "Rui Duarte",
+                "email": "rui@acme.example",
+                "slack_id": "URUI001"
+              }
+            ],
+            "wait_on": "Rui Duarte"
+          }
+        ],
+        "messages": [
+          {
+            "id": "placed",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Placed it: PO-4417 for the two espresso grinders",
+            "regarding": {
+              "kind": "done",
+              "about": "Espresso grinder order"
+            }
+          }
+        ],
+        "place": {
+          "placed": "order"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "placed",
+              "order"
+            ]
+          },
+          {
+            "state": [
+              "order",
+              "triage"
+            ]
+          },
+          {
+            "tag": [
+              "order",
+              "looks_done"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "look-back-stops-at-six-hours",
+      "kind": "route",
+      "why": "A doc sent seven hours before the ask that names its sender: too far back to look",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T08:00:00Z",
+            "quote": "(doc link)",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Elm Street store floor plan"
+            },
+            "early": true
+          }
+        ],
+        "place": {
+          "link": "plan"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "link"
+          },
+          {
+            "state": [
+              "plan",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "own-message-elsewhere",
+      "kind": "route",
+      "why": "Your own status note in a team channel is not news about your own task",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "mine",
+            "from": {
+              "name": "Alex Chen",
+              "email": "alex@acme.example",
+              "slack_id": "UALEX01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Pinged Mina for the floor plan",
+            "regarding": {
+              "kind": "progress",
+              "about": "Elm Street store floor plan"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "name": "judge-says-not-this-one",
+      "kind": "route",
+      "why": "A doc from someone on the task, but about something else: the judge sees it and says new, so the task gets nothing",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "plan",
+            "ask": "Get the Elm Street floor plan from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "menu",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Staff lunch order for Thursday",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Thursday staff lunch order"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "not_source_on": [
+              "menu",
+              "plan"
+            ]
+          },
+          {
+            "state": [
+              "plan",
+              "triage"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
