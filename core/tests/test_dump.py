@@ -224,9 +224,10 @@ class DumpHttp(Server):
         dump.submit(core, did, ITEMS, "Here you go.")
         with mock.patch("fuzz.engine.run_now") as run:
             self.assertEqual(self.req("GET", f"/dumps/{did}")[1]["state"], "committed")
-            self.assertEqual([c.args[1] for c in run.call_args_list], ["executor"], "Fuzz starts on the new tasks")
+            self.assertEqual([c.args[1] for c in run.call_args_list], ["executor", "executor"],
+                             "Fuzz starts on the new tasks, a run for each free slot")
             self.req("GET", f"/dumps/{did}")
-            self.assertEqual(run.call_count, 1, "and polling again doesn't start it twice")
+            self.assertEqual(run.call_count, 2, "and polling again doesn't start more")
 
     def test_no_engine_means_no_dump_and_nothing_is_kept(self):
         status, err = self.req("POST", "/dumps", {"text": TEXT})
