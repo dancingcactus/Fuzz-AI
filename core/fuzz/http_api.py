@@ -1028,7 +1028,8 @@ class App:
         front = int(q["front"]) if (q.get("front") or "").isdigit() else None   # the card on screen stays first
         with core.reading():
             cur = groups.run(core)
-            return {"cards": [cards.view(core, c, t) for c, t in cards.queue(core, front)],
+            from . import things
+            return {"cards": [things.card_view(core, cards.view(core, c, t)) for c, t in cards.queue(core, front)],
                     "moment": cards.moment(core), "energy": priority.energy(core),
                     "focus": focus.current(core), "focus_chips": focus.chips(core),
                     "group_run": {"group_id": cur["group_id"], "tasks": cur["tasks"]} if cur else None,

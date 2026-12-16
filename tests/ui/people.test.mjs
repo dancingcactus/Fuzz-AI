@@ -1,6 +1,7 @@
 /* Things for someone (docs/one-on-ones.md), against a real core: New task's "for Dana:" goes on her page, not the
    queue; Your 1:1s lists her; her page adds, ticks (Undo unticks) and holds You owe Dana; Save for Dana under a
-   card's Done ▾ takes the card off the queue and puts it on her page. Needs uv, like live.test.mjs.
+   card's Done ▾ takes the card off the queue and puts it on her page; on the day of a 1:1, one card with what's
+   between you, which opens the meeting view, where ticking covers a thing. Needs uv, like live.test.mjs.
    Run: cd tests/ui && npm install && npm test */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,6 +104,53 @@ test('live: Save for Dana under Done takes the card off the queue', { skip: !HAV
   const pg = await api('GET', `/people/${t.for_person.id}/things`);
   assert.ok(pg.discuss.some(d => d.title === 'Ask Dana about the offsite date'));
   await page.waitForFunction(() => /Saved for Dana, for next time you talk\./.test(document.body.textContent), null, { timeout: 15000 });
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+/* A 1:1 later today, as the calendar read would report it */
+function reportOneOnOne(who, hoursFromNow) {
+  const r = spawnSync('uv', ['run', '--project', join(ROOT, 'core'), 'python', '-c', `
+from datetime import datetime, timedelta, timezone
+from fuzz.db import Core
+from fuzz import things
+c = Core(${JSON.stringify(home)})
+at = datetime.now(timezone.utc) + timedelta(hours=${hoursFromNow})
+things.report_one_on_ones(c, [{"person": ${JSON.stringify(who)}, "next_start": at.isoformat(), "every": "every week"}], actor="system")
+`], { cwd: join(ROOT, 'core'), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+test('live: the morning of a 1:1, one card with what’s between you; it opens the meeting view', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  await api('POST', '/things', { text: 'for Priya Shah: promo packet, what’s still missing' });
+  await api('POST', '/things', { text: 'I owe Priya Shah: feedback on her talk proposal' });
+  const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0);   /* the test home's tz is UTC */
+  reportOneOnOne({ name: 'Priya Shah', email: 'priya@acme.example' }, Math.min(1, (midnight - Date.now()) / 3.6e6 / 2));
+  await api('POST', '/tick', {});
+  const cardsNow = (await api('GET', '/cards')).cards.filter(c => c.kind === 'one_on_one');
+  if (!cardsNow.length) return;   /* too close to midnight UTC for a 1:1 "later today" */
+  assert.match(cardsNow[0].prompt, /^Your 1:1 with Priya is at [\d:]+\. Here’s what’s between you\.$/);
+  const page = await newPage('#/triage');
+  await page.waitForFunction(() => Store.queue().some(i => i.oneOnOne), null, { timeout: 60000 });
+  await page.evaluate(() => { const it = Store.queue().filter(i => i.oneOnOne)[0]; Store.pick(it.id); App.refresh(); });
+  await page.locator('.oo').waitFor({ timeout: 15000 });
+  assert.match(await page.textContent('.oo'), /promo packet, what’s still missing/);
+  assert.match(await page.textContent('.oo'), /You owe Priya\s*·?\s*feedback on her talk proposal/);
+  /* add one to discuss, right on the card */
+  await page.fill('#oo-add-t', 'Her April conference talk');
+  await page.press('#oo-add-t', 'Enter');
+  await page.waitForFunction(() => /Her April conference talk/.test(document.querySelector('.oo')?.textContent || ''), null, { timeout: 15000 });
+  /* Open it for the meeting: the same lines, large; ticking covers one */
+  await page.click('[data-dv="open_meeting"]');
+  await page.waitForFunction(() => document.querySelector('.person-one.meeting'), null, { timeout: 15000 });
+  await page.click('.meeting .pp-list.ranked .pp-item:first-child [data-act="tick"]');
+  await page.waitForFunction(() => /Covered: promo packet/.test(document.body.textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('.meeting .pp-list.ranked .pp-item.done'), null, { timeout: 15000 });
+  const pid = cardsNow[0].payload.person_id;
+  const pg = await api('GET', `/people/${pid}/things`);
+  assert.deepEqual(pg.discuss.map(d => d.title), ['Her April conference talk']);
+  const c = (await api('GET', '/cards')).cards.filter(x => x.kind === 'one_on_one');
+  assert.equal(c.length, 0, 'the card is answered');
   assert.deepEqual(page.errors, []);
   await page.close();
 });

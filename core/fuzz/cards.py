@@ -66,6 +66,9 @@ CARD_KINDS = {
                             suggested="help", safe="help"),
     "series_next": CardKind("series", "Add this next step?", ("add", "mine", "not_needed"), suggested="add"),
     "series_season": CardKind("series", "Start season 2?", ("season2", "not_part"), suggested="season2"),
+    # the morning of a 1:1 (things.py, docs/one-on-ones.md): what's between you; nothing is sent or changed
+    "one_on_one": CardKind("people", "Your 1:1 is today. Here’s what’s between you.", ("looks_good", "open_meeting", "not_now"),
+                           suggested="looks_good"),
     # Was this a decision? (memory/mcards.py)
     "decision": CardKind("question", "Was this a decision?", ("record", "not_decision", "not_sure"),
                          suggested="record", safe="not_decision"),

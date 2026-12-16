@@ -1648,3 +1648,20 @@ html.calm .empty .ac-next li { animation: none; }
 .pp-hist summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
 .pp-hist ul { margin: 4px 0 8px; padding-left: 20px; }
 .pp-how { color: var(--done); font-weight: 700; }
+/* the morning of a 1:1, in Triage (js/view-triage.js oneOnOneHTML) */
+.oo h3 { margin: 14px 0 4px; font-family: var(--font-display); font-size: 16px; }
+.oo-list { list-style: none; margin: 0; padding: 0; }
+.oo-list li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 7px 2px; border-top: var(--bw) solid var(--line); }
+.oo-list li:first-child { border-top: 0; }
+.oo-list li.oo-gone { opacity: .45; text-decoration: line-through; }
+.oo-n { font-family: var(--font-display); color: var(--muted); text-align: center; }
+.oo-t { font-weight: 600; }
+.oo-t small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.oo-add { display: flex; gap: 8px; margin: 8px 0 4px; }
+.oo-add input { flex: 1; min-height: 40px; border-radius: 10px; border: var(--bw2, 2px) solid var(--line); background: var(--field); padding: 6px 10px; font: inherit; color: var(--ink); }
+/* the meeting view: the same lines, large (js/view-people.js) */
+.person-one.meeting .pp-item { padding: 14px 4px; font-size: 20px; }
+.person-one.meeting .pp-t small { font-size: 15px; }
+.person-one.meeting .pp-tick { width: 32px; height: 32px; }
+.person-one.meeting .pp-item { grid-template-columns: 36px 26px 1fr auto; }
+.person-one.meeting .pp-list:not(.ranked) .pp-item { grid-template-columns: 36px 1fr auto; }

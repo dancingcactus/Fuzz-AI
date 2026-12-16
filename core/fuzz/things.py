@@ -524,6 +524,85 @@ def move(core, aid, to):
     _change(core, it, "agenda.reprioritized", log=("status", f"Moved: {it['title']}"), data={"to": to}, **f)
 
 
+# ---------------------------------------------------------------- the morning of a 1:1
+
+def _today(core):
+    return core.now().astimezone(timeres.local_tz(core)).date()
+
+
+def _before_cards(core, pid=None, status=None):
+    rows = core.all("SELECT * FROM cards WHERE user_id=? AND kind='one_on_one'" + (" AND status=?" if status else "") + " ORDER BY id",
+                    (core.user_id,) + ((status,) if status else ()))
+    return [c for c in rows if pid is None or (c.get("payload") or {}).get("person_id") == pid]
+
+
+def raise_before_cards(core):
+    """On the day of a 1:1, before it starts: one card, "Your 1:1 with Dana is at 2. Here’s what’s between
+    you." Only when something is open with her, and only once for that 1:1. A card whose 1:1 has started is
+    put away: the meeting view takes over then. Returns the new card ids."""
+    now, today, made = core.now(), _today(core), []
+    for c in _before_cards(core, status="open"):   # its 1:1 has started
+        at = parse_iso((c.get("payload") or {}).get("next_at") or "")
+        if at and at <= now:
+            with core.tx("system"):
+                ch = events.Changes()
+                ch.card(c["id"], status="expired", answer={"option": None, "value": None})
+                events.emit(core, "card.expired", changes=ch, data={"kind": "one_on_one", "card_id": c["id"]})
+    for key, o in one_on_ones(core).items():
+        nxt = o.get("next_at")
+        if not nxt:
+            continue
+        at = parse_iso(nxt)
+        if at <= now or _local(core, nxt).date() != today:
+            continue
+        pid = int(key)
+        if any((c.get("payload") or {}).get("next_at") == nxt for c in _before_cards(core, pid)):
+            continue
+        try:
+            p = person(core, pid)
+        except FuzzError:
+            continue
+        if not (items(core, pid) or tasks_for(core, pid)):
+            continue   # nothing open: no card
+        first = first_name(p["name"])
+        with core.tx("system"):
+            made.append(cards.create(core, "one_on_one", None,
+                                     prompt=f"Your 1:1 with {first} is at {_clock(core, nxt)}. Here’s what’s between you.",
+                                     reason=f"1:1 · {p['name']} · today at {_clock(core, nxt)}" + (f" · {o['title']}" if o.get("title") else ""),
+                                     payload={"person_id": pid, "next_at": nxt, "first": first}, where="front"))
+    return made
+
+
+def card_view(core, v):
+    """GET /cards: a 1:1 card carries what's between you as of now, so it's never stale."""
+    if v.get("kind") != "one_on_one":
+        return v
+    pid = (v.get("payload") or {}).get("person_id")
+    try:
+        pg = page(core, pid)
+    except FuzzError:
+        return v
+    return dict(v, payload=dict(v.get("payload") or {}, things={k: pg[k] for k in ("person", "discuss", "owe", "waiting")}))
+
+
+def answer_before(core, card, option):
+    """Looks good, or Open it for the meeting: the card goes, and nothing about the meeting is sent or changed.
+    Not now: it goes to the end of the list, and comes back before the 1:1."""
+    pay = card.get("payload") or {}
+    first = pay.get("first") or "them"
+    with core.tx("human"):
+        ch = events.Changes()
+        if option == "not_now":
+            ch.card(card["id"], order_key=cards.next_order(core, "back"), postponed=(card.get("postponed") or 0) + 1)
+            log = f"Your 1:1 with {first}: later."
+        else:
+            cards.mark_answered(core, ch, card, option)
+            log = f"Ready for your 1:1 with {first}. Nothing was sent."
+        events.emit(core, "card.answered", changes=ch, log=("status", log),
+                    data={"kind": "one_on_one", "option": option, "person_id": pay.get("person_id")})
+    return {"person_id": pay.get("person_id")}
+
+
 # ---------------------------------------------------------------- New task: "for Dana: …"
 
 def parse(text):

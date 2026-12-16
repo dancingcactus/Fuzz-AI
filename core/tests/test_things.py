@@ -183,3 +183,60 @@ class NewTaskPlus(CoreCase):
         tasks.add_refs(self.core, tid, people=people)
         actions.link_first_for(self.core, tid, people)
         self.assertIsNone(tasks.get(self.core, tid)["person_id"])
+
+
+class BeforeTheOneOnOne(CoreCase):
+    """The morning of a 1:1: one card with what's between you (docs/one-on-ones.md, 5)."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = things.resolve(self.core, DANA)
+        # the clock starts Tuesday 20 October, 9:00 UTC: Dana's 1:1 is today at 2
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-20T14:00:00Z", "every": "every Tuesday"}])
+
+    def kinds(self):
+        return [c["kind"] for c, _ in cards.queue(self.core)]
+
+    def test_nothing_open_no_card(self):
+        self.assertEqual(things.raise_before_cards(self.core), [])
+
+    def test_one_card_on_the_day_with_everything_between_you(self):
+        things.add(self.core, self.dana, "Hiring plan")
+        things.capture(self.core, "I owe Dana: the Q1 risks doc")
+        [cid] = things.raise_before_cards(self.core)
+        self.assertEqual(things.raise_before_cards(self.core), [], "once per 1:1")
+        c = cards.get(self.core, cid)
+        self.assertEqual(c["prompt"], "Your 1:1 with Dana is at 2. Here’s what’s between you.")
+        self.assertEqual(cards.queue(self.core)[0][0]["id"], cid, "it comes first")
+        v = things.card_view(self.core, cards.view(self.core, c))
+        self.assertEqual([d["title"] for d in v["payload"]["things"]["discuss"]], ["Hiring plan"])
+        self.assertEqual([d["title"] for d in v["payload"]["things"]["owe"]], ["the Q1 risks doc"])
+
+    def test_looks_good_puts_it_away_and_sends_nothing(self):
+        things.add(self.core, self.dana, "Hiring plan")
+        [cid] = things.raise_before_cards(self.core)
+        actions.answer_card(self.core, cid, "looks_good")
+        self.assertEqual(cards.get(self.core, cid)["status"], "answered")
+        self.assertEqual(self.core.all("SELECT * FROM drafts"), [])
+        actions.undo(self.core)
+        self.assertEqual(cards.get(self.core, cid)["status"], "open")
+
+    def test_not_now_goes_to_the_end_and_stays(self):
+        things.add(self.core, self.dana, "Hiring plan")
+        tasks.capture(self.core, "Something else")
+        [cid] = things.raise_before_cards(self.core)
+        actions.answer_card(self.core, cid, "not_now")
+        self.assertEqual(cards.get(self.core, cid)["status"], "open")
+        self.assertEqual(cards.queue(self.core)[-1][0]["id"], cid)
+
+    def test_once_it_starts_the_card_goes(self):
+        things.add(self.core, self.dana, "Hiring plan")
+        [cid] = things.raise_before_cards(self.core)
+        self.clock.advance(hours=5, minutes=1)
+        things.raise_before_cards(self.core)
+        self.assertEqual(cards.get(self.core, cid)["status"], "expired")
+
+    def test_another_day_no_card(self):
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-22T14:00:00Z"}])
+        things.add(self.core, self.dana, "Hiring plan")
+        self.assertEqual(things.raise_before_cards(self.core), [])

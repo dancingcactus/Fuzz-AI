@@ -290,7 +290,12 @@ def _series(core, card, t, option, value):
     return ask.answer(core, card, option, value)
 
 
-HANDLERS = {"series_new": _series, "series_role": _series, "series_next": _series, "series_season": _series,
+def _one_on_one(core, card, t, option, value):
+    from . import things   # here, not at the top: things reads tasks and cards, which answers sits beside
+    return things.answer_before(core, card, option)
+
+
+HANDLERS = {"one_on_one": _one_on_one, "series_new": _series, "series_role": _series, "series_next": _series, "series_season": _series,
             "task": _task_answer, "duplicate": _duplicate, "entity_person": _entity_person,
             "entity_term": _entity_term, "is_task": _is_task, "draft": _draft, "nudge": _draft,
             "permission": _permission, "hold": _hold, "rhythm_best": _rhythm_best, "rhythm_plan": _rhythm_plan, "part_of": _deliverable, "deliverable": _deliverable,

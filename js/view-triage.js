@@ -170,6 +170,14 @@
       if (card.style.display === 'none' && !ciOpen && !scOpen) showNext();
     } else if (e.type === 'work') {
       stats();
+      /* The 1:1 card's lists come from the core: one added (or let go) from the card shows once it's back */
+      var oit = shownCard && Store.item(shownCard.id), oo = oit && oit.oneOnOne && card.querySelector('.oo');
+      if (oo) {
+        var tmp = document.createElement('div'); tmp.innerHTML = oneOnOneHTML(oit);
+        var typing = document.activeElement && document.activeElement.id === 'oo-add-t', left = typing ? $('#oo-add-t').value : '';
+        oo.replaceWith(tmp.querySelector('.oo'));
+        if (typing) { var ni = $('#oo-add-t'); ni.value = left; ni.focus(); }
+      }
       if (card.style.display === 'none' && !ciOpen && !scOpen && !foOpen) renderEmpty();   /* the focus question hides the card, but the queue isn't empty */
     } else if (e.type === 'wrapped') {
       /* The last task in a group finished, so the thread is closed: a bigger moment than one task, and a line
@@ -828,6 +836,28 @@
     }
     return h;
   }
+  /* The morning of a 1:1 (docs/one-on-ones.md, 5): what's between you, in the three kinds. You can add one to discuss
+     or let one go here; nothing about the meeting is sent or changed. */
+  function oneOnOneHTML(it) {
+    var th = (it.payload || {}).things || {}, first = (it.payload || {}).first || 'them';
+    function rows(list, ranked) {
+      return '<ol class="oo-list' + (ranked ? ' ranked' : '') + '">' + list.map(function (x, i) {
+        return '<li><span class="oo-n" aria-hidden="true">' + (ranked ? i + 1 : '·') + '</span><span class="oo-t">' +
+          (x.urgent ? '<span class="pp-urg">Urgent</span>' : '') + esc(x.title) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span>' +
+          (ranked ? '<button type="button" class="linkbtn small" data-oolg="' + x.id + '" aria-label="Let go: ' + esc(x.title) + '">Let go</button>' : '') + '</li>';
+      }).join('') + '</ol>';
+    }
+    var h = '<section class="oo">';
+    h += '<h3>To discuss</h3>' + ((th.discuss || []).length ? rows(th.discuss, true) : '<p class="meta">Nothing yet.</p>');
+    h += '<form class="oo-add" id="oo-add" data-pid="' + esc((th.person || {}).id || '') + '"><label class="sr" for="oo-add-t">Add one to discuss</label>' +
+      '<input id="oo-add-t" autocomplete="off" placeholder="Add one to discuss"><button class="btn small" type="submit">Add</button></form>';
+    if ((th.owe || []).length) h += '<h3>You owe ' + esc(first) + '</h3>' + rows(th.owe, false);
+    if ((th.waiting || []).length) h += '<h3>Waiting on ' + esc(first) + '</h3>' + rows(th.waiting, false);
+    h += '</section>';
+    var label = { looks_good: 'Looks good', open_meeting: 'Open it for the meeting', not_now: 'Not now' };
+    return h + '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'looks_good', label: label.looks_good } },
+      row: [{ answer: { n: 2, dv: 'open_meeting', label: label.open_meeting } }, { answer: { n: 3, dv: 'not_now', label: label.not_now, also: 'S' } }] }) + '</div>';
+  }
   /* Focus time and Triage time: when you get things done, and the weekly plan for your calendar (core/fuzz/rhythm.py) */
   function rhythmHTML(it) {
     var p = it.payload || {};
@@ -843,6 +873,7 @@
     h += whyHTML(it.incoming);
     if (it.memory) return h + memoryHTML(it) + dvButtons(it, it.cardOptions || []) + UI.idTag(it);
     if (it.series) return h + seriesHTML(it) + UI.idTag(it);
+    if (it.oneOnOne) return tagrow({ source: '' }, '<span class="tag tag--info">' + esc(it.source) + '</span>') + askHTML(it.ask) + oneOnOneHTML(it) + UI.idTag(it);
     if (it.rhythm) return h + rhythmHTML(it) + dvButtons(it, (it.cardOptions || []).filter(function (o) { return !(o === 'always_allow' && (it.payload || {}).via === 'file'); })) + UI.idTag(it);   /* Always allow means nothing for a file you download */
     if (it.cardKind === 'week_plan' && p.steps) {
       h += (p.all || []).map(function (d) {
@@ -2189,6 +2220,20 @@
     }, 'Saved for ' + first + '.');
   }
 
+  /* The 1:1 card's answers: Looks good (Fuzz says nothing was sent), Open it for the meeting, Not now */
+  function answerOneOnOne(it, opt) {
+    var p = it.payload || {}, first = p.first || 'them', pid = p.person_id, at = (it.ask || '').match(/is at ([\d:]+)/);
+    var meet = '#/people/' + pid + '?meeting=1';
+    if (opt === 'open_meeting') { Store.answerCard(it.id, opt); App.navigate(meet); return; }
+    if (opt === 'not_now') moment(function () { return quickClear('Later:', 'Your 1:1 with ' + first + ' waits at the end of the list.', function (i) { Store.answerCard(i.id, opt); }, 'Okay. It’s at the end of the list.'); });
+    else moment(function () {
+      return quickClear('Ready for your 1:1 with ' + first + ':', 'Ready. Nothing was sent to ' + first + '.', function (i) {
+        Store.answerCard(i.id, opt);
+        setTimeout(function () { Say.tell('Ready for ' + (at ? at[1] : 'your 1:1') + '. Nothing was sent to ' + first + '. Tick things off as you go, if you like.', { link: { label: 'Open it for the meeting', href: meet } }); }, 700);
+      }, 'Ready. Nothing was sent to ' + first + '.');
+    });
+  }
+
   async function quickClear(label, message, change, line, mood) {
     var it = cur(); if (!it) return;
     streak = 0;
@@ -2344,11 +2389,18 @@
       }
       var sa = e.target.closest('[data-seranchor]');
       if (sa && card.contains(sa)) { sa.setAttribute('aria-pressed', String(sa.getAttribute('aria-pressed') !== 'true')); return; }
+      var oolg = e.target.closest('[data-oolg]');
+      if (oolg && card.contains(oolg)) {   /* the 1:1 card: let one go */
+        var oli = oolg.closest('li'); if (oli) oli.classList.add('oo-gone');
+        Store.thingsAction(+oolg.dataset.oolg, 'let_go', {}, 'Let go: ' + (oli ? oli.querySelector('.oo-t').textContent : '')).then(function () { Fuzz.say('Let go. It’s in the history on their page.', { type: false }); }, function (er) { Fuzz.say(er.message, { type: false }); });
+        return;
+      }
       var dv = e.target.closest('[data-dv]');
       if (dv && card.contains(dv)) {
         var dit = cur(), dopt = dv.dataset.dv, dval = dv.dataset.why ? { why: dv.dataset.why } : dvValue(dit, dopt);
         /* no calendar tool: approving the plan downloads it as a calendar file (a Triage habit is one repeating event) */
         if (dit && dit.rhythm && dit.cardKind === 'rhythm_plan' && dopt !== 'skip' && (dit.payload || {}).via === 'file' && window.Ics) Ics.download(Ics.forSlots((dit.payload || {}).slots, (dit.payload || {}).skipped), 'Fuzz Focus time.ics', { name: 'Focus time' });
+        if (dit && dit.oneOnOne) { answerOneOnOne(dit, dopt); return; }
         if (dopt === 'define' && !dval) { var dd = $('#mem-def'); if (dd) dd.focus(); Fuzz.say('What does it mean? A few words is plenty.', { type: false }); return; }
         if (dopt === 'neither' && !dval) { var dn = $('#mem-neither'); if (dn) dn.focus(); Fuzz.say('What is it, then? Type it in and press Neither again.', { type: false }); return; }
         /* Something was off, with its list still folded: open it first, so you can say what */
@@ -2612,6 +2664,13 @@
     card.addEventListener('submit', function (e) {
       if (e.target.id === 'wait-form') { e.preventDefault(); waitOn($('#wait-who').value); return; }
       if (e.target.id === 'pause-form') { e.preventDefault(); var note = $('#pause-q').value; pausing = false; moment(function () { return quickClear('Paused', 'Paused “' + cur().title + '”. It’s back in the list' + (note.trim() ? ', with where you left off.' : '.'), function (i) { Store.pause(i.id, note); }, 'Paused. It’ll be here when you’re back to it.'); }); return; }
+      if (e.target.id === 'oo-add') {   /* the 1:1 card: one more to discuss */
+        e.preventDefault();
+        var oi = $('#oo-add-t'), ot = oi.value.trim(), opid = e.target.dataset.pid; if (!ot || !opid) return;
+        oi.value = '';
+        Store.thingsAdd(+opid, { title: ot }, 'Added to discuss: ' + ot).then(function () { Fuzz.say('Added. It’s on the list for today.', { type: false }); }, function (er) { oi.value = ot; Fuzz.say(er.message, { type: false }); });
+        return;
+      }
       if (e.target.id !== 'revise') return;
       e.preventDefault();
       if ($('#revise-text').value.trim()) moment(reviseDraft);

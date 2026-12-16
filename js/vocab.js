@@ -217,6 +217,16 @@ window.FuzzVocab = {
    "suggested": "season2",
    "safe": null
   },
+  "one_on_one": {
+   "family": "people",
+   "options": [
+    "looks_good",
+    "open_meeting",
+    "not_now"
+   ],
+   "suggested": "looks_good",
+   "safe": null
+  },
   "decision": {
    "family": "question",
    "options": [

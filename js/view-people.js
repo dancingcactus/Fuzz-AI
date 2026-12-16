@@ -11,6 +11,8 @@
   var V = {};
   var esc = UI.esc;
   var root = null, unsub = null, pid = null, data = null, list = null, editing = null, drag = null;
+  /* The meeting view (#/people/<id>?meeting=1): the same lines, large. What you tick stays on screen, struck through. */
+  var meeting = false, ticked = [];
   function svg(d, w, s) { return '<svg width="' + (s || 16) + '" height="' + (s || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2.4) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
   var BACK = svg('<path d="M15 18l-6-6 6-6"/>');
   var DOTS = svg('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', 2.4, 18);
@@ -26,6 +28,8 @@
     root = container;
     pid = info && info.arg && /^\d+$/.test(info.arg) ? +info.arg : null;
     data = null; list = null; editing = null;
+    meeting = !!(pid && info.params && info.params.meeting === '1'); ticked = [];
+    if (meeting) Say.tell('Tick a thing when you’ve covered it. I’ll check the rest afterwards.');
     root.innerHTML = '<section class="people-page"><p class="meta">Opening…</p></section>';
     load();
     root.addEventListener('click', onClick);
@@ -80,11 +84,12 @@
   function paint(force) {
     if (!root || !data || (!force && busy())) return;
     var p = data.person, first = p.first, o = data.one_on_one, y = window.scrollY;
+    if (meeting) return paintMeeting(y);
     var meta = o ? '1:1 ' + (o.every ? o.every + ' · ' : '') + 'next: ' + o.label : 'No 1:1 on your calendar · next time you talk';
     var h = '<article class="people-page person-one" aria-labelledby="pp-name">' +
       '<div class="sp-bar"><a class="btn small sp-back" href="#/people">' + BACK + 'Your 1:1s</a></div>' +
       '<div class="pp-head"><div class="pp-av" aria-hidden="true">' + esc(initials(p.name)) + '</div><div><h1 id="pp-name">' + esc(p.name) + '</h1>' +
-      '<p class="meta">' + esc(meta) + '</p></div></div>' +
+      '<p class="meta">' + esc(meta) + (o ? ' · <a href="#/people/' + p.id + '?meeting=1">Open for the meeting</a>' : '') + '</p></div></div>' +
       '<h2 class="pp-things">Things for ' + esc(first) + '</h2>' +
       '<form class="pp-add" id="pp-add"><label class="sr" for="pp-add-t">Add something for ' + esc(first) + '</label>' +
       '<input id="pp-add-t" autocomplete="off" placeholder="Add something for ' + esc(first) + '"><button class="btn small" type="submit">Add</button></form>' +
@@ -96,13 +101,36 @@
     window.scrollTo(0, y);
   }
 
-  function section(title, rows, ranked) {
-    var h = '<section class="pp-sec"><h3>' + esc(title) + '</h3>';
-    if (!rows.length) return h + '<p class="meta">Nothing open.</p></section>';
-    return h + '<ol class="pp-list' + (ranked ? ' ranked' : '') + '">' + rows.map(function (x, i) { return line(x, ranked, i); }).join('') + '</ol></section>';
+  function paintMeeting(y) {
+    var p = data.person, first = p.first;
+    function withTicked(kind, rows) {   /* what you ticked here stays where it was, done */
+      var out = rows.slice();
+      ticked.filter(function (t) { return t.kind === kind; }).forEach(function (t) { out.splice(Math.min(t.at, out.length), 0, Object.assign({}, t.x, { done: true })); });
+      return out;
+    }
+    root.innerHTML = '<article class="people-page person-one meeting" aria-labelledby="pp-name">' +
+      '<div class="sp-bar"><a class="btn small sp-back" href="#/people/' + p.id + '">' + BACK + first + '’s page</a></div>' +
+      '<p class="meta">1:1 · ' + esc(p.name) + ' · now</p><h1 id="pp-name" class="sr">' + esc(p.name) + ': in the 1:1</h1>' +
+      section('To discuss', withTicked('discuss', data.discuss), true, true) +
+      section('You owe ' + first, withTicked('owe', data.owe), false, true) +
+      section('Waiting on ' + first, withTicked('wait', data.waiting), false, true) + '</article>';
+    window.scrollTo(0, y);
   }
 
-  function line(x, ranked, i) {
+  function section(title, rows, ranked, inMeeting) {
+    var h = '<section class="pp-sec"><h3>' + esc(title) + '</h3>';
+    if (!rows.length) return h + '<p class="meta">Nothing open.</p></section>';
+    return h + '<ol class="pp-list' + (ranked ? ' ranked' : '') + '">' + rows.map(function (x, i) { return line(x, ranked, i, inMeeting); }).join('') + '</ol></section>';
+  }
+
+  function line(x, ranked, i, inMeeting) {
+    if (inMeeting) {
+      return '<li class="pp-item' + (x.done ? ' done' : '') + '" data-kind="' + x.kind + '" data-id="' + x.id + '">' +
+        '<button type="button" class="pp-tick' + (x.done ? ' on' : '') + '" role="checkbox" aria-checked="' + !!x.done + '"' + (x.done ? ' disabled' : ' data-act="tick"') +
+        ' aria-label="' + (x.kind !== 'discuss' ? 'Done: ' : 'Covered: ') + esc(x.title) + '"></button>' +
+        (ranked ? '<span class="pp-num" aria-hidden="true">' + (i + 1) + '</span>' : '') +
+        '<span class="pp-t">' + (x.urgent ? URG : '') + esc(x.title) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span></span></li>';
+    }
     var id = x.kind + '-' + x.id, task = x.kind !== 'discuss';
     var link = x.link ? (x.link.href ? '<a class="pp-go" href="' + esc(x.link.href) + '" target="_blank" rel="noopener">' + esc(x.link.title) + ' ↗</a>'
       : x.link.task_id ? '<a class="pp-go" href="#/tasks" title="In your Lineup">Task</a>' : '') : '';
@@ -158,6 +186,12 @@
     closeMenus();
     if (a === 'tick') {
       t.setAttribute('aria-checked', 'true'); t.classList.add('on'); r.li.classList.add('done');
+      if (meeting) {
+        var rows = r.kind === 'discuss' ? data.discuss : r.kind === 'owe' ? data.owe : data.waiting;
+        ticked.push({ kind: r.kind, at: rows.indexOf(r.x), x: r.x });
+        var now = ticked.map(function (k) { return k.x.title; });
+        Say.tell((r.kind === 'discuss' ? 'Covered: ' : 'Done: ') + now.join(', ') + '.');
+      }
       if (r.kind === 'discuss') act(r.id, 'tick', {}, 'Covered: ' + r.x.title);
       else Store.thingsTaskDone(r.id, r.x.title).then(function () { load(); }, said);
     } else if (a === 'urgent') act(r.id, 'urgent', { on: !r.x.urgent }, (r.x.urgent ? 'Not urgent: ' : 'Urgent: ') + r.x.title);

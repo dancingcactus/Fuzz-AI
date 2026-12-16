@@ -2,7 +2,7 @@
 
 Status: requirements drafted and decided (2026-12-15). Storyboard rounds 1 and 2 reviewed the same day; after
 round 2 the model moved from "a list per 1:1" to "things that belong to a person, which a 1:1 is one way to
-raise". Round 3 came back all Right (2026-12-16). Slice 1 is built (see [As built](#as-built)). Each decision is
+raise". Round 3 came back all Right (2026-12-16). Slices 1 and 2 are built (see [As built](#as-built)). Each decision is
 marked **Decided** where it was made.
 
 ## Goal
@@ -273,8 +273,21 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
   `people/<Name>.md` in the output folder, one way.
 - Tests: `core/tests/test_things.py`, `tests/ui/people.test.mjs`.
 
-**Not built yet:** the suggestion as a card's lead (2), the due-before-the-1:1 card (4), the before-1:1 card and
-meeting view (5), reading Meet transcripts and the follow-up (6), watching for done and the no-1:1 offer (7),
+**Slice 2 (2026-12-16): the morning of the 1:1, and the meeting view (5).**
+
+- Card kind `one_on_one` ("Your 1:1 with Dana is at 2. Here’s what’s between you."), raised by
+  `things.raise_before_cards` from the scheduler tick: on the 1:1's day, before it starts, only when something is
+  open with her, once per 1:1, at the front of the queue. It shows To discuss (ranked, Let go on each), an add
+  field, You owe and Waiting on. It's put away (expired) once the 1:1 starts.
+- Answers: **Looks good** ("Ready for 2. Nothing was sent to Dana. Tick things off as you go, if you like.",
+  with a link to the meeting view), **Open it for the meeting**, **Not now** (to the back of the queue, still
+  open). Undo reopens the card.
+- The meeting view: `#/people/{id}?meeting=1`, also "Open for the meeting" on her page. The same lines, larger;
+  ticking covers one and keeps it struck through, with "Covered: …".
+- Tests: `BeforeTheOneOnOne` in `core/tests/test_things.py`; the third test in `tests/ui/people.test.mjs`.
+
+**Not built yet:** the suggestion as a card's lead (2), the due-before-the-1:1 card (4), Fuzz's Keep/Skip
+suggestions and reordering on the 1:1 card (5; reorder on her page), reading Meet transcripts and the follow-up (6), watching for done and the no-1:1 offer (7),
 the stale question, Dump mode sorting, and Settings › People.
 
 ## Open questions
