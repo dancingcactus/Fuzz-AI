@@ -34,7 +34,11 @@ class Stub:
             return json.dumps({"candidates": []})
         case = next(c for c in SEEDS if c["input"]["text"] == msg["text"])
         mine = case["expected"]["has_my_ask"]
-        return "Here you go:\n" + json.dumps({"candidates": [{"ask": "x", "owner": "me"}] if mine else []})
+        out = {"candidates": [{"ask": "x", "owner": "me"}] if mine else []}
+        want = case["expected"].get("regarding")
+        if want:   # what a message with no ask does for open work
+            out["regarding"] = {"kind": want if isinstance(want, str) else want[0], "about": "x"}
+        return "Here you go:\n" + json.dumps(out)
 
 
 class Harness(CoreCase):

@@ -441,6 +441,13 @@ def _cmd_eval(a):
         if not run["gate_ok"]:
             sys.exit(1)
         return
+    if a.op == "updates":   # a message outside its thread: dropped, or to the judge with its task; no model
+        from . import updates_evals
+        run = updates_evals.run(core, sets=a.set, against=a.against)
+        _print(updates_evals.summary(core, run))
+        if not run["gate_ok"]:
+            sys.exit(1)
+        return
     if a.op == "priority":   # what a check-in's answer does to the queue: no model, invented days
         from . import priority_evals
         run = priority_evals.run(core, sets=a.set, against=a.against)
@@ -809,7 +816,7 @@ def parser():
     s = sub.add_parser("eval", help="evals: list cases, score them, compare two versions head to head, rebaseline after "
                                     "changing the cases, or show a run")
     s.add_argument("op", choices=["seed", "cases", "run", "compare", "rebaseline", "show", "spots", "dupes", "senders", "drafts", "executor",
-                                  "send", "recall", "dump", "series", "priority", "copy", "copies", "approve", "reject"])
+                                  "send", "recall", "dump", "series", "priority", "updates", "copy", "copies", "approve", "reject"])
     s.add_argument("--history", action="store_true",
                    help="drafts: score the drafts Fuzz already wrote against what you sent, instead of writing new ones")
     s.add_argument("--voice", action="store_true",

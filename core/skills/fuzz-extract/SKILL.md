@@ -1,7 +1,7 @@
 ---
 name: fuzz-extract
 description: Run Fuzz extraction. Reads the person's email, Slack and meeting summaries since the last run with your own connectors, turns each ask into a signal, and judges which existing Fuzz task each ask belongs to. Use when asked to "run Fuzz extraction", "pull my asks into Fuzz" or "update Fuzz from email and Slack".
-prompt_version: extract-0.21
+prompt_version: extract-0.22
 ---
 
 # Fuzz extraction
@@ -13,7 +13,7 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`extract-0.21`). It returns the person's
+1. **`whoami`**, passing this skill's `prompt_version` (`extract-0.22`). It returns the person's
    names, email addresses, Slack IDs and the folders to read. Use these; never guess who they are.
    When it gives `me_wanted` (`slack_id`, `email` or both), Fuzz doesn't know that account of theirs
    yet, and can't tell their own replies from anyone else's there. Read the profile each connector
@@ -109,6 +109,20 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
      this?", that's James. Keep any new ask for the person as a candidate on the same signal: a new ask
      that's already handed off reopens straight into waiting. Not for "I'll ask around" with no one
      named, a question the person must still answer, or a hand-off of someone else's work.
+   - **Every message with no new ask gets `regarding`**: what it does for work someone owes the person, judged
+     from the message itself. People often answer somewhere other than where they were asked: the doc lands
+     in a DM, the status in a team channel. Fuzz looks for an open task the sender is on and asks you which
+     one it's about (step 7), so the label only has to say what kind of message it is:
+     - `delivered`: sends the thing or the answer ("Here's the floor plan", a doc link on its own, "The contact is
+       Sam Lee", "Filed it: ABC-123").
+     - `progress`: a status on work, not the work itself ("Halfway through the estimates", "Booked the
+       tasting for Thursday at 2", "Still waiting on legal").
+     - `done`: says the work is finished ("All wrapped up", "Shipped it", "That's merged").
+     - `chatter`: anything else. Thanks, praise, jokes, "will do", "looping you in", calendar accepts and
+       invites, newsletters and product mail, bot messages, and questions the person asked.
+     Add `about`, one line naming the work in words a task would use ("Floor plan for the Elm Street
+     store", not "the doc"), for every kind but `chatter`. A link on its own is `delivered`: name the doc
+     from its title or address. Not on a signal with candidates: a new ask goes there instead.
    - The person's own message (an email or invite they sent, their Slack post) is an ask only when they
      commit to something beyond the message itself ("I'll send the deck Friday"). An invite they sent,
      or their note on why they're meeting, has `"candidates": []`: the calendar already holds it.
@@ -159,6 +173,11 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
    `new_ask: true` only when the person is asked for something new (not "thanks" or "done").
    Use a medium confidence when unsure: that becomes a question for the person, not a silent merge.
    Offer `new_title` when the merged task's title should change.
+   An item with `update` (and no `ask`) is a message from outside any thread Fuzz knows, with its `kind` and
+   `about`; its shortlist holds open tasks its sender is on. Say `same` with the `task_id` only when the
+   message is plainly about that task's work (the doc it asked for, a status on it); otherwise `new`, and
+   it's dropped. Never `related` for these. The same sender on several tasks is normal: pick by the work,
+   not the person.
    Each item also lists the person's `deliverables` (named outcomes many tasks serve, like "The
    report builder launch"). When the ask serves one, add its `deliverable_id` to the verdict; your
    `confidence` decides whether Fuzz links it quietly or asks them.

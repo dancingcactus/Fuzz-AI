@@ -23,6 +23,7 @@ than what we had before?**
 | `fuzz eval dump` | The dump splitter: a messy dump gives few tasks, nothing is lost, personal items stay in, a calm line | Yes, 2 repeats |
 | `fuzz eval series [--try <id>]` | Next steps in a series: invented series, and your answers through the lessons | No |
 | `fuzz eval priority` | What a check-in's answer does to the queue: today's set and its order | No |
+| `fuzz eval updates` | A message with no ask outside its thread: dropped, or to the judge with the task it's about, and what it does once placed | No |
 | `fuzz eval copy <case>` / `copies` / `approve <id>` / `reject <id>` | A personal case's invented copy, on its way to the repo | Yes |
 | `fuzz eval spots` | What you said on "How did Fuzz do on this?" | No |
 
@@ -71,6 +72,10 @@ It also says which side moved since that run, the app or the cases (see **Changi
     `series_suggest.json`): no model.
 14. **Sender and recall evals** (`send_evals.py`, `recall_evals.py`; `eval_seeds/send.json`, `recall.json`): the
     executor's harness, with each role's own tools.
+15. **Update routing evals** (`updates_evals.py`, `eval_seeds/updates.json`): a message outside its
+    thread, from invented copies of real triage (a doc sent before its ask, status notes in a team channel,
+    praise and thanks), replayed through the matcher with an oracle judge. The extractor's half, the
+    `regarding` label, is scored by the extraction eval's `regarding-*` cases.
 
 First live runs on Copilot, 2026-11-17, on a copy of the store: extraction global 9 of 9 at 3/3 and the one
 personal case 1/3; executor 4 of 4 at 2/2; global draft rules 3 of 3; the matcher as in item 5. The drafts
