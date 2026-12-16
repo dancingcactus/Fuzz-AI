@@ -481,7 +481,7 @@
        Fuzz's memory (same person?, what is this?, was this a decision?, which is right?) */
     cards.forEach(function (c) {
       var check = CHECK_KINDS.indexOf(c.kind) > -1, memory = check || MEMORY_KINDS.indexOf(c.kind) > -1;
-      var series = SERIES_KINDS.indexOf(c.kind) > -1, rhythm = RHYTHM_KINDS.indexOf(c.kind) > -1, oneOnOne = c.kind === 'one_on_one';
+      var series = SERIES_KINDS.indexOf(c.kind) > -1, rhythm = RHYTHM_KINDS.indexOf(c.kind) > -1, oneOnOne = ['one_on_one', 'one_on_one_ask', 'one_on_one_followup', 'thing_stale'].indexOf(c.kind) > -1;
       if (c.task || (['deliverable', 'week_plan', 'deliverable_new'].indexOf(c.kind) < 0 && !memory && !series && !rhythm && !oneOnOne)) return;
       var id = 'c' + c.id;
       /* "Same as an existing one" needs a picker this card doesn't have yet; Not sure yet is the way out */
@@ -928,6 +928,9 @@
     /* How a Focus time session went, so the block it was in can be judged productive (core/fuzz/rhythm.py) */
     rhythm: function () { return api('GET', '/rhythm'); },
     rhythmSet: function (best) { return api('PUT', '/rhythm', { best: best }); },
+    /* Settings › People: whether Fuzz reads 1:1 transcripts (core/fuzz/things.py) */
+    peopleSettings: function () { return api('GET', '/people/settings'); },
+    peopleSet: function (body) { return api('PUT', '/people/settings', body); },
     rhythmSeen: function () { return api('POST', '/rhythm/seen', {}).catch(function () {}); },
     rhythmOutcome: function (minutes, finished) { return api('POST', '/rhythm/outcome', { minutes: minutes, finished: !!finished }); },
     /* The Guide: what Fuzz did on its own while you were away (at least the last two hours) */

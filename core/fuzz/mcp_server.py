@@ -258,6 +258,22 @@ def build(core, role, task_id=None):
             return _call(tools.report_series_done, core, series_id, evidence, cant_check)
 
         @srv.tool()
+        def report_one_on_one(person_id: int, start: str, found: list[dict[str, Any]] | None = None,
+                              transcript_link: str | None = None, recording_link: str | None = None,
+                              no_transcript: str | None = None) -> dict:
+            """For each of whoami's one_on_one_transcripts (a 1:1 that ended, and the person said yes to reading its
+            transcript): find the transcript Google Meet saved for that meeting (on the calendar event, or in their
+            Drive) and read it against its `things`. For each thing that came up, one entry in found: {ref (from
+            things), outcome, line, at?, link?, unsure?}. outcome: covered (talked about and settled), next (came
+            up, not settled: line says what's still open), owe (the person said they'd do it), wait (the other
+            person said they would), done (a task they owed, said to be done); a task takes only done or next.
+            line: one short sentence on what was said, in your own words ("It's in budget."), never a quote of
+            the transcript. at: where in the recording ("14:20"); link: to that moment, when you have one.
+            unsure: true when you aren't sure it came up. Leave out what didn't come up. No transcript (none
+            saved, no access): pass no_transcript with why, and found empty. Nothing closes until they confirm."""
+            return _call(tools.report_one_on_one, core, person_id, start, found, transcript_link, recording_link, no_transcript)
+
+        @srv.tool()
         def report_deliverable_done(deliverable_id: int, evidence: str | None = None,
                                     cant_check: str | None = None) -> dict:
             """For each of whoami's deliverables_to_check, look for its done-when's evidence with your lookup

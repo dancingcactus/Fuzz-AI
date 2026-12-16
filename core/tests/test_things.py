@@ -7,7 +7,7 @@ import os
 from helpers import CoreCase
 from test_http import Server
 
-from fuzz import actions, cards, events, tasks, things, tools
+from fuzz import actions, cards, events, states, tasks, things, tools
 from fuzz.db import FuzzError
 
 DANA = {"name": "Dana Lee", "email": "dana@acme.example"}
@@ -240,3 +240,194 @@ class BeforeTheOneOnOne(CoreCase):
         things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-22T14:00:00Z"}])
         things.add(self.core, self.dana, "Hiring plan")
         self.assertEqual(things.raise_before_cards(self.core), [])
+
+
+class AfterTheOneOnOne(CoreCase):
+    """After a 1:1: Fuzz asks once to read transcripts, the executor reads one, and the follow-up card goes down
+    the things with Fuzz's answers filled in (docs/one-on-ones.md, 6)."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = things.resolve(self.core, DANA)
+        # Tuesday 20 October, 9:00 UTC: Dana's 1:1 is today at 2, until 2:30
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-20T14:00:00Z",
+                                               "next_end": "2026-10-20T14:30:00Z", "every": "every Tuesday"}])
+        self.hiring, _ = things.add(self.core, self.dana, "Hiring plan")
+        self.budget, _ = things.add(self.core, self.dana, "Conference budget")
+        self.reorg, _ = things.add(self.core, self.dana, "Reorg timeline")
+        self.owe = things.capture(self.core, "I owe Dana: the Q1 risks doc")["task_id"]
+
+    def cards_of(self, kind):
+        return [c for c, _ in cards.queue(self.core) if c["kind"] == kind]
+
+    def end_meeting(self, tick_hiring=True):
+        self.clock.advance(hours=5, minutes=10)   # 2:10, in the meeting
+        actions.tick(self.core)
+        if tick_hiring:
+            things.tick(self.core, self.hiring)
+        self.clock.advance(minutes=25)   # 2:35, it ended
+        actions.tick(self.core)
+
+    def item(self, aid):
+        return self.core.one("SELECT * FROM agenda_items WHERE id=?", (aid,))
+
+    def test_nothing_before_it_ends(self):
+        self.clock.advance(hours=5, minutes=10)
+        actions.tick(self.core)
+        self.assertEqual(self.cards_of("one_on_one_ask"), [])
+
+    def test_once_it_ends_fuzz_asks_to_read_transcripts(self):
+        self.end_meeting()
+        [c] = self.cards_of("one_on_one_ask")
+        self.assertEqual(c["prompt"], "Can I read the transcripts of your 1:1s?")
+        self.assertEqual(c["reason"], "1:1 · Dana Lee · ended 2:30")
+        actions.tick(self.core)
+        self.assertEqual(len(self.cards_of("one_on_one_ask")), 1, "asked once")
+
+    def test_yes_for_my_1on1s_and_the_executor_reads_it(self):
+        self.end_meeting()
+        [c] = self.cards_of("one_on_one_ask")
+        actions.answer_card(self.core, c["id"], "yes_all")
+        [r] = tools.whoami(self.core, "executor")["one_on_one_transcripts"]
+        self.assertEqual(r["person"]["name"], "Dana Lee")
+        refs = {t["title"]: t["ref"] for t in r["things"]}
+        self.assertEqual(set(refs), {"Hiring plan", "Conference budget", "Reorg timeline", "the Q1 risks doc"})
+        self.assertTrue(next(t for t in r["things"] if t["title"] == "Hiring plan")["ticked"])
+        out = tools.report_one_on_one(self.core, self.dana, r["start"], [
+            {"ref": refs["Hiring plan"], "outcome": "covered", "line": "Sending the form with the new dates.", "at": "3:10"},
+            {"ref": refs["Conference budget"], "outcome": "covered", "line": "It’s in budget.", "at": "9:45",
+             "link": "https://meet.example/rec#t=585"},
+            {"ref": refs["Reorg timeline"], "outcome": "covered", "line": "Teams hear in January.", "unsure": True},
+        ], transcript_link="https://docs.example/t")
+        f = cards.get(self.core, out["card_id"])
+        self.assertEqual(f["kind"], "one_on_one_followup")
+        self.assertEqual(f["prompt"], "How it went with Dana")
+        self.assertTrue(f["reason"].endswith("· from the Meet transcript and your ticks"))
+        rows = {r["title"]: r for r in f["payload"]["rows"]}
+        self.assertEqual(rows["Hiring plan"]["pick"], "covered")
+        self.assertEqual(rows["Hiring plan"]["line"], "You ticked it. I heard: Sending the form with the new dates.")
+        self.assertEqual(rows["Conference budget"]["pick"], "covered")
+        self.assertEqual(rows["Reorg timeline"]["pick"], "next", "unsure: it stays at Next time")
+        self.assertEqual(rows["the Q1 risks doc"]["line"], "Not mentioned.")
+        self.assertNotIn("one_on_one_transcripts", tools.whoami(self.core, "executor"), "read once")
+        # Looks right, with one changed: the reorg timeline is waiting on Dana
+        actions.answer_card(self.core, f["id"], "looks_right", {"picks": {rows["Reorg timeline"]["ref"]: "wait"}})
+        self.assertEqual(self.item(self.budget)["state"], "covered")
+        self.assertEqual(self.item(self.budget)["closed_note"], "It’s in budget.")
+        self.assertEqual(self.item(self.budget)["closed_link"], "https://meet.example/rec#t=585")
+        self.assertEqual(self.item(self.hiring)["closed_note"], "You ticked it. I heard: Sending the form with the new dates.")
+        self.assertEqual(self.item(self.reorg)["state"], "tasked")
+        self.assertEqual(tasks.get(self.core, self.item(self.reorg)["task_id"])["state"], "waiting")
+        self.assertIn(tasks.get(self.core, self.owe)["state"], states.LIVE, "Next time: still yours")
+        self.assertEqual(self.core.all("SELECT * FROM drafts"), [], "nothing goes to Dana")
+        # one Undo puts it all back
+        actions.undo(self.core)
+        self.assertEqual(self.item(self.budget)["state"], "open")
+        self.assertEqual(self.item(self.reorg)["state"], "open")
+        self.assertEqual(cards.get(self.core, f["id"])["status"], "open")
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_not_now_on_the_ask_follows_up_from_your_ticks(self):
+        self.end_meeting()
+        [c] = self.cards_of("one_on_one_ask")
+        actions.answer_card(self.core, c["id"], "not_now")
+        [f] = self.cards_of("one_on_one_followup")
+        self.assertTrue(f["payload"]["blank"])
+        self.assertEqual(f["payload"]["why"], "Without the transcript I only know what you ticked.")
+        rows = {r["title"]: r for r in f["payload"]["rows"]}
+        self.assertEqual((rows["Hiring plan"]["pick"], rows["Hiring plan"]["line"]), ("covered", "You ticked it."))
+        self.assertIsNone(rows["Conference budget"]["pick"], "you pick the rest")
+        self.assertEqual(cards.queue(self.core)[0][0]["id"], f["id"], "it's the next card")
+        # Save with nothing else picked: they stay, for next time
+        actions.answer_card(self.core, f["id"], "looks_right", {"picks": {rows["Conference budget"]["ref"]: "covered"}})
+        self.assertEqual(self.item(self.budget)["state"], "covered")
+        self.assertEqual(self.item(self.reorg)["state"], "open")
+        # the next one isn't asked about for a month: its follow-up comes from your ticks
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-27T14:00:00Z"}])
+        self.clock.advance(days=7)
+        actions.tick(self.core)
+        self.assertEqual(self.cards_of("one_on_one_ask"), [])
+        self.assertEqual(len(self.cards_of("one_on_one_followup")), 1)
+
+    def test_just_this_one_asks_again_next_time(self):
+        self.end_meeting()
+        [c] = self.cards_of("one_on_one_ask")
+        actions.answer_card(self.core, c["id"], "just_this")
+        self.assertEqual(len(tools.whoami(self.core, "executor")["one_on_one_transcripts"]), 1)
+        tools.report_one_on_one(self.core, self.dana, "2026-10-20T14:00:00Z", no_transcript="No transcript was saved")
+        [f] = self.cards_of("one_on_one_followup")
+        self.assertEqual(f["payload"]["why"], "No transcript was saved, so I only know what you ticked.")
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-27T14:00:00Z"}])
+        self.clock.advance(days=7)
+        actions.tick(self.core)
+        self.assertEqual(len(self.cards_of("one_on_one_ask")), 1, "Just this one: asked again")
+
+    def test_a_transcript_not_ready_within_a_day(self):
+        self.end_meeting()
+        [c] = self.cards_of("one_on_one_ask")
+        actions.answer_card(self.core, c["id"], "yes_all")
+        self.clock.advance(hours=25)
+        actions.tick(self.core)
+        [f] = self.cards_of("one_on_one_followup")
+        self.assertEqual(f["payload"]["why"], "The transcript wasn’t ready within a day, so I only know what you ticked.")
+
+    def test_with_a_yes_already_fuzz_just_reads(self):
+        self.end_meeting()
+        [c] = self.cards_of("one_on_one_ask")
+        actions.answer_card(self.core, c["id"], "yes_all")
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-27T14:00:00Z"}])
+        self.clock.advance(days=7)
+        actions.tick(self.core)
+        self.assertEqual(self.cards_of("one_on_one_ask"), [])
+        [r] = tools.whoami(self.core, "executor")["one_on_one_transcripts"]
+        self.assertEqual(r["start"], "2026-10-27T14:00:00Z")
+        self.assertEqual(len(self.cards_of("one_on_one_followup")), 1, "last week's wasn't read within a day")
+
+    def test_the_calendar_read_after_it_started_still_gets_a_follow_up(self):
+        self.clock.advance(hours=5, minutes=10)   # in the meeting, the calendar is read: next week's
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-27T14:00:00Z"}])
+        self.clock.advance(minutes=25)
+        actions.tick(self.core)
+        self.assertEqual(len(self.cards_of("one_on_one_ask")), 1)
+
+    def test_not_now_on_the_follow_up_changes_nothing(self):
+        self.end_meeting(tick_hiring=False)
+        [c] = self.cards_of("one_on_one_ask")
+        actions.answer_card(self.core, c["id"], "not_now")
+        [f] = self.cards_of("one_on_one_followup")
+        actions.answer_card(self.core, f["id"], "not_now")
+        self.assertEqual([self.item(a)["state"] for a in (self.hiring, self.budget, self.reorg)], ["open"] * 3)
+        self.assertEqual([self.item(a)["carried"] for a in (self.hiring, self.budget, self.reorg)], [None] * 3)
+
+    def test_carried_three_times_asks_if_still_worth_raising(self):
+        for week in range(3):
+            if week:
+                things.report_one_on_ones(self.core, [{"person": DANA, "next_start": ["", "2026-10-27T14:00:00Z", "2026-11-03T14:00:00Z"][week]}])
+                self.clock.advance(days=7, minutes=-35)
+            self.end_meeting(tick_hiring=False)
+            for c in self.cards_of("one_on_one_ask"):
+                actions.answer_card(self.core, c["id"], "not_now")
+            [f] = self.cards_of("one_on_one_followup")
+            actions.answer_card(self.core, f["id"], "looks_right")
+        self.assertEqual(self.item(self.reorg)["carried"], 3)
+        stale = self.cards_of("thing_stale")
+        self.assertEqual(sorted(c["prompt"] for c in stale), ["Conference budget", "Hiring plan", "Reorg timeline"])
+        s = next(c for c in stale if c["prompt"] == "Reorg timeline")
+        self.assertEqual(s["reason"], "For Dana · to discuss since 20 October")
+        actions.answer_card(self.core, s["id"], "let_go")
+        self.assertEqual(self.item(self.reorg)["state"], "let_go")
+        k = next(c for c in stale if c["prompt"] == "Hiring plan")
+        actions.answer_card(self.core, k["id"], "keep")
+        self.assertEqual((self.item(self.hiring)["state"], self.item(self.hiring)["carried"]), ("open", 0))
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_settings_turns_reading_off_and_on(self):
+        self.assertEqual(things.settings(self.core), {"read_transcripts": False})
+        things.set_transcripts(self.core, True)
+        self.end_meeting()
+        self.assertEqual(self.cards_of("one_on_one_ask"), [], "on in Settings: no need to ask")
+        self.assertEqual(len(tools.whoami(self.core, "executor")["one_on_one_transcripts"]), 1)
+        things.set_transcripts(self.core, False)
+        self.assertEqual(things.settings(self.core), {"read_transcripts": False})
+        actions.undo(self.core)
+        self.assertEqual(things.settings(self.core), {"read_transcripts": True})

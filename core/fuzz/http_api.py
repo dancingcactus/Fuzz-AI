@@ -223,6 +223,8 @@ class App:
             ("GET", r"/people", self.people_search),
             # things for someone (docs/one-on-ones.md): Your 1:1s, a person's page, adding, and each thing's moves
             ("GET", r"/people/things", self.things_list),
+            ("GET", r"/people/settings", self.people_settings),
+            ("PUT", r"/people/settings", self.people_settings),
             ("GET", r"/people/(\d+)/things", self.things_page),
             ("POST", r"/people/(\d+)/things", self.things_add),
             ("POST", r"/things", self.things_capture),
@@ -726,6 +728,13 @@ class App:
     def things_list(self, core, m, body, q):
         from . import things
         return {"people": things.people_with_things(core)}
+
+    def people_settings(self, core, m, body, q):
+        """Settings › People: whether Fuzz reads 1:1 transcripts from Google Meet."""
+        from . import things
+        if body and "read_transcripts" in body:
+            things.set_transcripts(core, bool(body["read_transcripts"]))
+        return things.settings(core)
 
     def things_page(self, core, m, body, q):
         from . import things

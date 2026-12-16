@@ -69,6 +69,13 @@ CARD_KINDS = {
     # the morning of a 1:1 (things.py, docs/one-on-ones.md): what's between you; nothing is sent or changed
     "one_on_one": CardKind("people", "Your 1:1 is today. Here’s what’s between you.", ("looks_good", "open_meeting", "not_now"),
                            suggested="looks_good"),
+    # after a 1:1 (things.py): may Fuzz read 1:1 transcripts; the follow-up, each line pre-filled; a thing that keeps
+    # being carried to the next one
+    "one_on_one_ask": CardKind("people", "Can I read the transcripts of your 1:1s?", ("yes_all", "just_this", "not_now"),
+                               suggested="yes_all"),
+    "one_on_one_followup": CardKind("people", "How it went", ("looks_right", "not_now"), suggested="looks_right"),
+    "thing_stale": CardKind("people", "This has come up a few times. Still worth raising?", ("keep", "let_go", "not_sure"),
+                            suggested="keep", safe="keep"),
     # Was this a decision? (memory/mcards.py)
     "decision": CardKind("question", "Was this a decision?", ("record", "not_decision", "not_sure"),
                          suggested="record", safe="not_decision"),

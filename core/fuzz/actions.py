@@ -190,6 +190,7 @@ def tick(core):
     out["rhythm"] = rhythm.tick(core)   # Focus time: what was kept, the one question, two weeks kept scheduled
     out["series"] = suggest.tick(core)
     out["one_on_one"] = len(_things().raise_before_cards(core))   # the morning of a 1:1: what's between you
+    out["one_on_one_after"] = len(_things().raise_after_cards(core))   # after it: read the transcript, or follow up
     out["things"] = _things().write_files(core)   # the people/<Name>.md files (docs/one-on-ones.md); things sits above the domain
     out["runs_reaped"] = runs.reap(core)
     out["runs_pruned"] = runs.prune(core)

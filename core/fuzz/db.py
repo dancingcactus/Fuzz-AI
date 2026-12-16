@@ -175,6 +175,8 @@ CREATE TABLE IF NOT EXISTS agenda_items (   -- things to discuss with a person (
   due TEXT,                        -- its own date, when it has one
   closed_at TEXT,
   closed_note TEXT,                -- one line on how it closed ("Covered", "You let it go")
+  closed_link TEXT,                -- the moment in the 1:1's recording it was settled, when Fuzz found one
+  carried INTEGER,                 -- how many 1:1 follow-ups said Next time: three asks "Still worth raising?"
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS groups (
@@ -702,6 +704,7 @@ MIGRATIONS = {"runs": [("usage", "TEXT")],
                         ("deliverable_id", "INTEGER"), ("maybe_deliverable_id", "INTEGER"),
                         ("next_step", "TEXT"), ("session_id", "TEXT"), ("session_launch", "TEXT"), ("session_at", "TEXT"),
                         ("expires_at", "TEXT"), ("series_id", "INTEGER"), ("person_id", "INTEGER")],
+              "agenda_items": [("closed_link", "TEXT"), ("carried", "INTEGER")],
               # the first eval tables went out without these (2026-11-11)
               "eval_cases": [("signal_key", "TEXT"), ("offers", "INTEGER NOT NULL DEFAULT 0"), ("offered_at", "TEXT"),
                              ("quote", "TEXT"), ("withdrawn", "INTEGER NOT NULL DEFAULT 0"),

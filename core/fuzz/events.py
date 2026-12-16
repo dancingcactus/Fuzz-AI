@@ -55,6 +55,7 @@ EVENT_TYPES = {
     # things for someone (things.py, docs/one-on-ones.md): to discuss is its own record; owing and waiting are tasks
     "agenda.added", "agenda.edited", "agenda.reprioritized", "agenda.covered", "agenda.carried", "agenda.tasked",
     "agenda.let_go", "task.person_linked", "task.person_unlinked", "people.one_on_ones",
+    "people.one_on_one_held", "people.one_on_one_reading", "people.one_on_one_followed",   # after a 1:1: its follow-up
     "group.created", "group.linked", "group.unlinked", "group.renamed", "group.wrapped",
     "group.collected", "group.working",   # working through a group: Fuzz has the answers / the run goes on
     "entity.merged", "entity.kept_separate", "entity.defined",

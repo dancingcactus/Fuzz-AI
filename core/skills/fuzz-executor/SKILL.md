@@ -216,6 +216,14 @@ they assign it to you.
   customer engagement, a spec) whose done-when may be true now. True: `report_series_done` with
   `evidence`; Fuzz wraps the series and they can undo it. Can't reach it: `cant_check` and why.
   Not true yet: leave it.
+- **Read a 1:1's transcript when Fuzz asks.** `whoami`'s `one_on_one_transcripts` are 1:1s that ended,
+  whose transcripts the person said you may read. For each, find the transcript Google Meet saved for that
+  meeting (on its calendar event, or in their Drive) and read it against its `things`. Then call
+  `report_one_on_one` once, with an entry in `found` for each thing that came up: its outcome, one short
+  line in your own words on what was said (never a quote), and where in the recording, with a link when you
+  have one. Say `unsure` when you aren't. Leave out what didn't come up. No transcript, or you can't reach
+  it: `report_one_on_one` with `no_transcript` and why. You keep nothing of the transcript, and nothing
+  goes to the other person: Fuzz shows the person a follow-up card and they confirm it.
 - **Find a message Fuzz missed.** Some tasks say an ask reached the person and Fuzz never made a
   task of it: `missed` is set, or their words say so ("you missed Dana's email about the venue
   contract", "find the task from Sam's Slack message"). It's a task to find the ask, not to do it.

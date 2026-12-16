@@ -154,3 +154,64 @@ test('live: the morning of a 1:1, one card with what’s between you; it opens t
   assert.deepEqual(page.errors, []);
   await page.close();
 });
+
+/* Python against the test home, for what the calendar read and the executor would hand in */
+function py(code) {
+  const r = spawnSync('uv', ['run', '--project', join(ROOT, 'core'), 'python', '-c',
+    `from fuzz.db import Core\nfrom fuzz import things, tools\nc = Core(${JSON.stringify(home)})\n` + code], { cwd: join(ROOT, 'core'), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim();
+}
+
+test('live: after a 1:1, Fuzz asks to read the transcript, then the follow-up; one line changed, Looks right', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  for (const t of ['for Jo Park: Is a staff role worth it next year?', 'for Jo Park: Offsite notes', 'for Jo Park: Team budget'])
+    await api('POST', '/things', { text: t });
+  /* Jo's 1:1 started 40 minutes ago and ended 10 minutes ago */
+  py(`from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+things.report_one_on_ones(c, [{"person": {"name": "Jo Park", "email": "jo@acme.example"}, "next_start": (now - timedelta(minutes=40)).isoformat(), "next_end": (now - timedelta(minutes=10)).isoformat()}], actor="system")`);
+  await api('POST', '/tick', {});
+  const page = await newPage('#/triage');
+  const pick = async kind => {
+    await page.waitForFunction(k => Store.queue().some(i => i.cardKind === k), kind, { timeout: 60000 });
+    await page.evaluate(k => { const it = Store.queue().filter(i => i.cardKind === k)[0]; Store.pick(it.id); App.refresh(); }, kind);
+  };
+  await pick('one_on_one_ask');
+  await page.locator('.perm').waitFor({ timeout: 15000 });
+  assert.match(await page.textContent('#card'), /Can I read the transcripts of your 1:1s\?/);
+  assert.match(await page.textContent('#card'), /I don’t keep the transcript, and nothing goes to the other person\./);
+  await page.click('[data-dv="yes_all"]');
+  await page.waitForFunction(() => /Reading the transcript against what’s between you and Jo/.test(document.body.textContent), null, { timeout: 15000 });
+  assert.deepEqual(await api('GET', '/people/settings'), { read_transcripts: true });
+
+  /* the executor reads it and hands in what it heard */
+  const pid = JSON.parse(py(`import json
+[r] = tools.whoami(c, "executor")["one_on_one_transcripts"]
+refs = {t["title"]: t["ref"] for t in r["things"]}
+tools.report_one_on_one(c, r["person_id"], r["start"], [
+  {"ref": refs["Is a staff role worth it next year?"], "outcome": "covered", "line": "Worth it: talk to the director.", "at": "6:30", "link": "https://meet.example/rec#t=390"},
+  {"ref": refs["Team budget"], "outcome": "owe", "line": "You said you’d send the numbers by Friday."}])
+print(json.dumps(r["person_id"]))`));
+  await page.evaluate(() => Live.sync && Live.sync());
+  await pick('one_on_one_followup');
+  await page.locator('.fu-list').waitFor({ timeout: 15000 });
+  assert.match(await page.textContent('#card'), /How it went with Jo/);
+  assert.match(await page.textContent('.fu-list'), /Worth it: talk to the director\./);
+  assert.match(await page.textContent('.fu-list'), /Offsite notes\s*↻ Next time/);
+  assert.match(await page.textContent('.fu-list'), /It didn’t come up\./);
+  /* change one: the offsite notes were covered after all */
+  await page.click('.fu[data-ref] >> nth=1 >> [data-fupick]');
+  await page.waitForFunction(() => /What happened with offsite notes\?/.test(document.body.textContent), null, { timeout: 15000 });
+  await page.click('.fu[data-ref] >> nth=1 >> [data-pick="covered"]');
+  await page.waitForFunction(() => /You changed this\./.test(document.querySelector('.fu-list').textContent), null, { timeout: 15000 });
+  await page.click('[data-dv="looks_right"]');
+  await page.waitForFunction(() => /Saved to Jo’s page\. One new thing you owe Jo\./.test(document.body.textContent), null, { timeout: 15000 });
+  let pg;
+  for (let i = 0; i < 50; i++) { pg = await api('GET', `/people/${pid}/things`); if (!pg.discuss.length) break; await new Promise(r => setTimeout(r, 200)); }
+  assert.deepEqual(pg.discuss.map(d => d.title), [], 'nothing left to discuss');
+  assert.deepEqual(pg.owe.map(d => d.title), ['Team budget']);
+  const hist = pg.history.flatMap(g => g.items);
+  assert.ok(hist.some(r => r.title === 'Is a staff role worth it next year?' && r.moment === 'https://meet.example/rec#t=390'));
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

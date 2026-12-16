@@ -171,7 +171,7 @@
     } else if (e.type === 'work') {
       stats();
       /* The 1:1 card's lists come from the core: one added (or let go) from the card shows once it's back */
-      var oit = shownCard && Store.item(shownCard.id), oo = oit && oit.oneOnOne && card.querySelector('.oo');
+      var oit = shownCard && Store.item(shownCard.id), oo = oit && oit.cardKind === 'one_on_one' && card.querySelector('.oo');
       if (oo) {
         var tmp = document.createElement('div'); tmp.innerHTML = oneOnOneHTML(oit);
         var typing = document.activeElement && document.activeElement.id === 'oo-add-t', left = typing ? $('#oo-add-t').value : '';
@@ -839,6 +839,9 @@
   /* The morning of a 1:1 (docs/one-on-ones.md, 5): what's between you, in the three kinds. You can add one to discuss
      or let one go here; nothing about the meeting is sent or changed. */
   function oneOnOneHTML(it) {
+    if (it.cardKind === 'one_on_one_ask') return transcriptAskHTML(it);
+    if (it.cardKind === 'one_on_one_followup') return followupHTML(it);
+    if (it.cardKind === 'thing_stale') return staleHTML(it);
     var th = (it.payload || {}).things || {}, first = (it.payload || {}).first || 'them';
     function rows(list, ranked) {
       return '<ol class="oo-list' + (ranked ? ' ranked' : '') + '">' + list.map(function (x, i) {
@@ -857,6 +860,61 @@
     var label = { looks_good: 'Looks good', open_meeting: 'Open it for the meeting', not_now: 'Not now' };
     return h + '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'looks_good', label: label.looks_good } },
       row: [{ answer: { n: 2, dv: 'open_meeting', label: label.open_meeting } }, { answer: { n: 3, dv: 'not_now', label: label.not_now, also: 'S' } }] }) + '</div>';
+  }
+  /* After a 1:1 (docs/one-on-ones.md, 6). First: may Fuzz read the transcripts Meet saves? */
+  function transcriptAskHTML(it) {
+    return '<dl class="perm"><dt>What I read</dt><dd>The transcript Google Meet saves to your Drive for a 1:1, only after it ends.</dd>' +
+      '<dt>What I keep</dt><dd>A link to the moment each thing came up, and one line on it.</dd>' +
+      '<dt>What I don’t</dt><dd>I don’t keep the transcript, and nothing goes to the other person.</dd></dl>' +
+      '<p class="meta">You can change this in Settings › People.</p>' +
+      '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'yes_all', label: 'Yes, for my 1:1s' } },
+        row: [{ answer: { n: 2, dv: 'just_this', label: 'Just this one' } }, { answer: { n: 3, dv: 'not_now', label: 'Not now', also: 'S' } }] }) + '</div>';
+  }
+  /* The follow-up: each thing with Fuzz's answer filled in, a tap to change one, Looks right for all of them.
+     Your changes stay here until you answer (fuPicks, by card). */
+  var fuPicks = {};
+  var FU = { covered: '✓ Covered', done: '✓ Done', next: '↻ Next time', owe: '→ You owe ', wait: '⧗ Waiting on ', let_go: 'Let it go' };
+  var FU_OPTS = { discuss: ['covered', 'next', 'owe', 'wait', 'let_go'], owe: ['done', 'next', 'let_go'], wait: ['done', 'next', 'let_go'] };
+  function fuLabel(k, first) { return k === 'owe' || k === 'wait' ? FU[k] + first : FU[k]; }
+  function fuPick(it, r) { var m = fuPicks[it.cardId] || {}; return m[r.ref] !== undefined ? m[r.ref] : r.pick; }
+  function fuListHTML(it) {
+    var p = it.payload || {}, first = p.first || 'them', m = fuPicks[it.cardId] || {};
+    return '<div class="fu-list">' + (p.rows || []).map(function (r) {
+      var pick = fuPick(it, r), changed = m[r.ref] !== undefined && m[r.ref] !== r.pick;
+      var kind = r.kind === 'owe' ? 'You owe ' + first : r.kind === 'wait' ? 'Waiting on ' + first : '';
+      var heard = changed ? 'You changed this.' : r.line || '';
+      var at = r.at ? (r.link ? ' <a href="' + esc(r.link) + '" target="_blank" rel="noopener">▶ ' + esc(r.at) + '</a>' : ' <span class="fu-at">▶ ' + esc(r.at) + '</span>') : '';
+      return '<div class="fu" data-ref="' + esc(r.ref) + '"><span class="fu-t">' + (kind ? '<span class="fu-kind">' + esc(kind) + '</span>' : '') +
+        (r.urgent ? '<span class="pp-urg">Urgent</span> ' : '') + esc(r.title) + '</span>' +
+        '<button type="button" class="fu-pick ' + (pick ? 'is-' + pick : 'blank') + '" data-fupick="' + esc(r.ref) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(r.title) + ': ' + esc(pick ? fuLabel(pick, first).replace(/^[^A-Za-z]+/, '') : 'Choose') + '. Change it">' +
+        esc(pick ? fuLabel(pick, first) : 'Choose') + ' <span class="chev" aria-hidden="true">▾</span></button>' +
+        ((heard || at) ? '<span class="fu-heard' + (r.unsure && !changed ? ' unsure' : '') + '">' + esc(heard) + (changed ? '' : at) + '</span>' : '') +
+        '<div class="fu-menu" role="menu" hidden>' + FU_OPTS[r.kind].map(function (k) {
+          return '<button type="button" class="btn small' + (k === pick ? ' on' : '') + '" role="menuitemradio" aria-checked="' + (k === pick) + '" data-fuset="' + esc(r.ref) + '" data-pick="' + k + '">' + esc(fuLabel(k, first)) + '</button>';
+        }).join('') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function followupHTML(it) {
+    var p = it.payload || {}, links = p.links || {};
+    return fuListHTML(it) +
+      (p.blank ? '<p class="meta">Pick one for each, or Not now to keep them for ' + esc(p.next || 'next time') + '.</p>' : '') +
+      (links.transcript || links.recording ? '<p class="meta">' + [links.transcript ? '<a href="' + esc(links.transcript) + '" target="_blank" rel="noopener">The transcript ↗</a>' : '',
+        links.recording ? '<a href="' + esc(links.recording) + '" target="_blank" rel="noopener">The recording ↗</a>' : ''].filter(Boolean).join(' · ') + '</p>' : '') +
+      '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'looks_right', label: p.blank ? 'Save' : 'Looks right' } },
+        row: [{ answer: { n: 2, dv: 'not_now', label: 'Not now', also: 'S' } }] }) + '</div>';
+  }
+  /* A thing carried to the next 1:1 three times */
+  function staleHTML(it) {
+    var first = (it.payload || {}).first || 'them';
+    return '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'keep', label: 'Keep raising it', small: 'It stays on ' + first + '’s page, where it is.' } },
+      row: [{ answer: { n: 2, dv: 'let_go', label: 'Let it go', also: 'L' } }, { answer: { n: 3, dv: 'not_sure', label: 'Not sure yet' } }] }) + '</div>';
+  }
+  function thingsLine(t) {
+    var p = t.payload || {};
+    if (t.cardKind === 'one_on_one_ask') return ['caring', 'Your 1:1 with ' + (p.first || 'them') + ' ended. If I read the Meet transcript, I can fill in the rest.'];
+    if (t.cardKind === 'one_on_one_followup') return p.blank ? ['idle', (p.why || 'I only know what you ticked.') + ' How did the rest go?'] : ['proud', 'Here’s what I heard. If one’s wrong, tap it to change it.'];
+    if (t.cardKind === 'thing_stale') return ['puzzled', 'This has come up a few times. Still worth raising?'];
+    return null;
   }
   /* Focus time and Triage time: when you get things done, and the weekly plan for your calendar (core/fuzz/rhythm.py) */
   function rhythmHTML(it) {
@@ -1422,6 +1480,8 @@
         rushBurst(t);
       } else if (t.kickoffAsk) {
         Fuzz.setMood('caring'); Fuzz.say('Your call. I only read, and you can change it later.', { type: false });
+      } else if (t.oneOnOne && thingsLine(t)) {
+        var tl = thingsLine(t); Fuzz.setMood(tl[0]); Fuzz.say(tl[1], { type: false });
       } else if (t.kind === 'entity' || t.kind === 'dup') {
         puzzledFor(t);
       } else if (t.isNew) {
@@ -2222,6 +2282,9 @@
 
   /* The 1:1 card's answers: Looks good (Fuzz says nothing was sent), Open it for the meeting, Not now */
   function answerOneOnOne(it, opt) {
+    if (it.cardKind === 'one_on_one_ask') return answerTranscriptAsk(it, opt);
+    if (it.cardKind === 'one_on_one_followup') return answerFollowup(it, opt);
+    if (it.cardKind === 'thing_stale') return answerStale(it, opt);
     var p = it.payload || {}, first = p.first || 'them', pid = p.person_id, at = (it.ask || '').match(/is at ([\d:]+)/);
     var meet = '#/people/' + pid + '?meeting=1';
     if (opt === 'open_meeting') { Store.answerCard(it.id, opt); App.navigate(meet); return; }
@@ -2234,6 +2297,37 @@
     });
   }
 
+  function answerTranscriptAsk(it, opt) {
+    var first = (it.payload || {}).first || 'them';
+    var line = opt === 'not_now' ? 'Okay. Without the transcript I only know what you ticked.'
+      : 'Reading the transcript against what’s between you and ' + first + '. The follow-up comes up when it’s ready.';
+    moment(function () { return quickClear(opt === 'not_now' ? 'Not now:' : 'Reading the transcript:', line, function (i) { Store.answerCard(i.id, opt); }, line, opt === 'not_now' ? 'idle' : 'happy'); });
+  }
+  function answerFollowup(it, opt) {
+    var p = it.payload || {}, first = p.first || 'them', pid = p.person_id, page = '#/people/' + pid;
+    if (opt === 'not_now') {
+      moment(function () { return quickClear('Kept as it was:', 'Nothing changed. It’s all on ' + first + '’s page for ' + (p.next || 'next time') + '.', function (i) { Store.answerCard(i.id, opt); }, 'Okay. Nothing changed: it’s all there for ' + (p.next || 'next time') + '.'); });
+      return;
+    }
+    var mine = fuPicks[it.cardId] || {}, owe = 0, wait = 0;
+    (p.rows || []).forEach(function (r) { var k = fuPick(it, r); if (r.kind === 'discuss' && k === 'owe') owe++; if (r.kind === 'discuss' && k === 'wait') wait++; });
+    function n(x) { return x === 1 ? 'One' : String(x); }
+    var extra = owe && wait ? ' ' + n(owe) + ' new thing' + (owe > 1 ? 's' : '') + ' you owe ' + first + ', and ' + (wait === 1 ? 'one' : wait) + ' you’re waiting on.'
+      : owe ? ' ' + n(owe) + ' new thing' + (owe > 1 ? 's' : '') + ' you owe ' + first + '.' : wait ? ' ' + n(wait) + ' new thing' + (wait > 1 ? 's' : '') + ' you’re waiting on.' : '';
+    var line = 'Saved to ' + first + '’s page.' + extra;
+    moment(function () {
+      return quickClear('Saved:', line, function (i) {
+        Store.answerCard(i.id, opt, { picks: mine });
+        delete fuPicks[it.cardId];
+        setTimeout(function () { Say.tell(line, { link: { label: 'See ' + first + '’s page', href: page } }); }, 700);
+      }, line, 'happy');
+    });
+  }
+  function answerStale(it, opt) {
+    var first = (it.payload || {}).first || 'them';
+    var said = { keep: 'Kept. It stays on ' + first + '’s page, where it is.', let_go: 'Let go. It’s in the history on ' + first + '’s page.', not_sure: 'Okay. I’ll ask again later.' }[opt];
+    moment(function () { return quickClear(opt === 'let_go' ? 'Let go:' : opt === 'keep' ? 'Kept:' : 'Later:', said, function (i) { Store.answerCard(i.id, opt); }, said); });
+  }
   async function quickClear(label, message, change, line, mood) {
     var it = cur(); if (!it) return;
     streak = 0;
@@ -2389,6 +2483,27 @@
       }
       var sa = e.target.closest('[data-seranchor]');
       if (sa && card.contains(sa)) { sa.setAttribute('aria-pressed', String(sa.getAttribute('aria-pressed') !== 'true')); return; }
+      var fp = e.target.closest('[data-fupick]');
+      if (fp && card.contains(fp)) {   /* the follow-up: open one line's choices */
+        var fmenu = fp.parentNode.querySelector('.fu-menu'), opening = fmenu.hidden;
+        card.querySelectorAll('.fu-menu').forEach(function (x) { x.hidden = true; });
+        card.querySelectorAll('[data-fupick]').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); });
+        fmenu.hidden = !opening; fp.setAttribute('aria-expanded', String(opening));
+        if (opening) { var ft = fp.parentNode.querySelector('.fu-t').lastChild.textContent; Fuzz.say('What happened with ' + ft.charAt(0).toLowerCase() + ft.slice(1).replace(/[?.]$/, '') + '?', { type: false }); var f1 = fmenu.querySelector('.on') || fmenu.querySelector('button'); if (f1) f1.focus(); }
+        return;
+      }
+      var fs = e.target.closest('[data-fuset]');
+      if (fs && card.contains(fs)) {
+        var fi = cur(), fref = fs.dataset.fuset, fk = fs.dataset.pick, ffirst = (fi.payload || {}).first || 'them';
+        var frow = ((fi.payload || {}).rows || []).filter(function (r) { return r.ref === fref; })[0] || {};
+        (fuPicks[fi.cardId] = fuPicks[fi.cardId] || {})[fref] = fk;
+        card.querySelector('.fu-list').outerHTML = fuListHTML(fi);
+        var back = card.querySelector('[data-fupick="' + fref + '"]'); if (back) back.focus();
+        var ftt = frow.title ? (frow.title.charAt(0).toLowerCase() + frow.title.slice(1)).replace(/[?.!:]+$/, '') : 'it';
+        Fuzz.say({ covered: 'Got it: covered.', done: 'Got it: done.', next: 'Got it: it stays for next time.', let_go: 'Got it: let it go.',
+          owe: 'Got it: you owe ' + ffirst + ' ' + ftt + '. It goes in your queue.', wait: 'Got it: you’re waiting on ' + ffirst + ' for ' + ftt + '. I’ll check back.' }[fk], { type: false });
+        return;
+      }
       var oolg = e.target.closest('[data-oolg]');
       if (oolg && card.contains(oolg)) {   /* the 1:1 card: let one go */
         var oli = oolg.closest('li'); if (oli) oli.classList.add('oo-gone');

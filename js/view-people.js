@@ -160,7 +160,10 @@
     return '<section class="pp-hist"><h3>History</h3>' + gs.map(function (g, i) {
       return '<details' + (i === 0 ? ' open' : '') + '><summary>' + esc(g.label) + '</summary><ul>' + g.items.map(function (r) {
         var how = r.how === 'let_go' ? 'Let go' : r.how === 'tasked' ? (r.line || 'Became a task') : '✓';
-        return '<li><span class="pp-how">' + esc(how) + '</span> ' + esc(r.title) + (r.link && r.link.href ? ' <a href="' + esc(r.link.href) + '" target="_blank" rel="noopener">' + esc(r.link.title) + ' ↗</a>' : '') + '</li>';
+        /* what Fuzz heard in the 1:1, and the moment in the recording */
+        var heard = r.how === 'covered' && r.line && r.line !== 'You ticked it.' && r.line !== 'You let it go.' ? ': ' + r.line.replace(/^You ticked it\. I heard: /, '') : '';
+        return '<li><span class="pp-how">' + esc(how) + '</span> ' + esc(r.title) + esc(heard) +
+          (r.moment ? ' <a href="' + esc(r.moment) + '" target="_blank" rel="noopener">▶ In the recording</a>' : '') + (r.link && r.link.href ? ' <a href="' + esc(r.link.href) + '" target="_blank" rel="noopener">' + esc(r.link.title) + ' ↗</a>' : '') + '</li>';
       }).join('') + '</ul></details>';
     }).join('') + '</section>';
   }

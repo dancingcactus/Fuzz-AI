@@ -227,6 +227,35 @@ window.FuzzVocab = {
    "suggested": "looks_good",
    "safe": null
   },
+  "one_on_one_ask": {
+   "family": "people",
+   "options": [
+    "yes_all",
+    "just_this",
+    "not_now"
+   ],
+   "suggested": "yes_all",
+   "safe": null
+  },
+  "one_on_one_followup": {
+   "family": "people",
+   "options": [
+    "looks_right",
+    "not_now"
+   ],
+   "suggested": "looks_right",
+   "safe": null
+  },
+  "thing_stale": {
+   "family": "people",
+   "options": [
+    "keep",
+    "let_go",
+    "not_sure"
+   ],
+   "suggested": "keep",
+   "safe": "keep"
+  },
   "decision": {
    "family": "question",
    "options": [

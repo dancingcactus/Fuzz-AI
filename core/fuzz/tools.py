@@ -47,6 +47,7 @@ def whoami(core, role, prompt_version=None, client=None):
             **({"calendar": _calendar_ask(core)} if role == "executor" else {}),
             **({"deliverables_to_check": _to_check(core)} if role == "executor" else {}),
             **({"series_to_check": _series_to_check(core)} if role == "executor" else {}),
+            **({"one_on_one_transcripts": _transcripts(core)} if role == "executor" and _transcripts(core) else {}),
             **({"messages_to_fetch": _to_fetch(core)} if role == "executor" else {}),
             **({"lessons": _lessons(core, "extract")} if role == "extractor" else {}),
             **({"writing_samples_wanted": wanted} if wanted else {}),
@@ -74,6 +75,11 @@ def _to_check(core):
     return deliverables.to_check(core)
 
 
+def _transcripts(core):
+    from . import things
+    return things.to_read(core)
+
+
 def _calendar_ask(core):
     """Whether Fuzz wants the calendar read this run (report_calendar), and what to look for."""
     from . import booking
@@ -83,7 +89,7 @@ def _calendar_ask(core):
     return {"read_now": booking.stale(core), "slot_titles": (core.config.get("booking") or {}).get("slot_titles") or ["Focus time"],
             "days": 7, "your_holds": holds,
             # recurring meetings with exactly two attendees, you and one other person: report them as one_on_ones
-            "one_on_ones": "recurring meetings with exactly two attendees (you and one person): {person: {name, email}, next_start, every, title}"}
+            "one_on_ones": "recurring meetings with exactly two attendees (you and one person): {person: {name, email}, next_start, next_end, every, title}"}
 
 
 def _client(core):
@@ -626,7 +632,7 @@ def submit_split(core, dump_id, items, say=None):
 
 EXECUTOR = ("whoami", "claim_next_task", "get_task", "read_source", "add_source", "log_step", "save_notes", "save_draft",
             "hand_back", "create_task", "request_permission", "suggest_schedule", "update_brief", "finish_gathering",
-            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
+            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
             "voice_examples", "add_to_memory")
 
 
@@ -655,6 +661,14 @@ def list_deliverables(core, since=None):
         except ValueError:
             raise FuzzError("since is an ISO time, like 2026-10-26T00:00:00Z", "since")
     return {"deliverables": deliverables.list_for_report(core, since)}
+
+
+def report_one_on_one(core, person_id, start, found=None, transcript_link=None, recording_link=None, no_transcript=None):
+    """One of whoami's one_on_one_transcripts, read with your own connector: for each thing that came up, {ref,
+    outcome, line, at?, link?, unsure?}. Or no_transcript, why there's none. Fuzz puts up the follow-up card;
+    nothing is closed until the person says Looks right."""
+    from . import things
+    return things.report_transcript(core, person_id, start, found, transcript_link, recording_link, no_transcript)
 
 
 def report_deliverable_done(core, deliverable_id, evidence=None, cant_check=None):
@@ -711,7 +725,7 @@ def report_calendar(core, slots, holds=None, one_on_ones=None):
     out = booking.report(core, slots, holds)
     if one_on_ones is not None:   # recurring meetings with exactly two attendees, you and them (docs/one-on-ones.md)
         if not isinstance(one_on_ones, list):
-            raise FuzzError("one_on_ones is a list of {person: {name, email}, next_start, every?, title?}", "one_on_ones")
+            raise FuzzError("one_on_ones is a list of {person: {name, email}, next_start, next_end?, every?, title?}", "one_on_ones")
         from . import things
         out["one_on_ones"] = things.report_one_on_ones(core, one_on_ones)
     return out

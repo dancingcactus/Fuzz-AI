@@ -2,7 +2,7 @@
 
 Status: requirements drafted and decided (2026-12-15). Storyboard rounds 1 and 2 reviewed the same day; after
 round 2 the model moved from "a list per 1:1" to "things that belong to a person, which a 1:1 is one way to
-raise". Round 3 came back all Right (2026-12-16). Slices 1 and 2 are built (see [As built](#as-built)). Each decision is
+raise". Round 3 came back all Right (2026-12-16). Slices 1 to 3 are built (see [As built](#as-built)). Each decision is
 marked **Decided** where it was made.
 
 ## Goal
@@ -286,9 +286,34 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
   ticking covers one and keeps it struck through, with "Covered: …".
 - Tests: `BeforeTheOneOnOne` in `core/tests/test_things.py`; the third test in `tests/ui/people.test.mjs`.
 
+**Slice 3 (2026-12-16): after the 1:1 (6).** `things.raise_after_cards`, `answer_ask`, `report_transcript`,
+`answer_followup`, `answer_stale`.
+
+- A 1:1 that has started goes on `user_state.one_on_ones_held` (also when the calendar read moves on to next
+  week's before the tick sees it). The calendar read may now give `next_end`; without one a 1:1 is 30 minutes.
+- Once it ends: with a yes, Fuzz reads; without one, card `one_on_one_ask` ("Can I read the transcripts of your
+  1:1s?": **Yes, for my 1:1s** is a source grant `meet_transcripts:one_on_ones`, **Just this one**, **Not now**).
+  Not now puts up the follow-up from your ticks at once and Fuzz doesn't ask again for 30 days (a choice made
+  in the build: the frames didn't say how often to ask).
+- Reading is the executor's: `whoami`'s `one_on_one_transcripts` (the things to read against, with refs) and
+  the tool `report_one_on_one` (`found`: ref, outcome, one line, `at`, `link`, `unsure`; or `no_transcript`).
+  The core never reads a transcript and keeps only the line and the link. Not ready within a day: the
+  follow-up comes anyway, and says so.
+- Card `one_on_one_followup` ("How it went with Dana"): each line with Fuzz's pick on a button with ▾ (Covered
+  / Done, Next time, You owe, Waiting on, Let it go), what he heard and ▶ the moment. Unsure stays Next time.
+  Without the transcript only your ticks are filled in: **Save**, and a line left unpicked stays for next time.
+  **Looks right** applies them all in one Undo; **Not now** changes nothing. History shows the line and
+  ▶ In the recording.
+- A thing at Next time three times: card `thing_stale` ("This has come up a few times. Still worth raising?":
+  Keep raising it, Let it go, Not sure yet).
+- Settings › People: **Read 1:1 transcripts from Google Meet** (the same grant; off revokes it). The ask card
+  points there, not at Settings › Sources as frame r1-ask had it, since that's where the switch is (frame
+  x-settings).
+- Tests: `AfterTheOneOnOne` in `core/tests/test_things.py`; the fourth test in `tests/ui/people.test.mjs`.
+
 **Not built yet:** the suggestion as a card's lead (2), the due-before-the-1:1 card (4), Fuzz's Keep/Skip
-suggestions and reordering on the 1:1 card (5; reorder on her page), reading Meet transcripts and the follow-up (6), watching for done and the no-1:1 offer (7),
-the stale question, Dump mode sorting, and Settings › People.
+suggestions and reordering on the 1:1 card (5; reorder on her page), the recap draft and its setting (6),
+watching for done and the no-1:1 offer (7), the other Settings › People switches, and Dump mode sorting.
 
 ## Open questions
 

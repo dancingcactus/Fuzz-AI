@@ -6,8 +6,8 @@ Three kinds, all belonging to a person entity:
   Waiting on Dana  a Waiting on someone task with person_id
 
 A recurring 1:1 is one way Fuzz queues them up. It's reported with the calendar (booking.report's one_on_ones)
-and kept in user_state["one_on_ones"]: {person_id: {next_at, every, title}}. Without one, a thing waits for
-"next time you talk".
+and kept in user_state["one_on_ones"]: {person_id: {next_at, ends_at, every, title}}. Without one, a thing waits
+for "next time you talk". Once one has started it's kept in user_state["one_on_ones_held"] until its follow-up.
 
 Every change is an event, so Undo and replay work like everywhere else. Fuzz also writes each person's things
 to <output folder>/people/<Name>.md, one way: the file says so at the top.
@@ -23,6 +23,7 @@ from . import cards, events, states, tasks, timeres
 from .db import FuzzError, iso, parse_iso
 
 TITLE_MAX = 120
+DEFAULT_LENGTH = timedelta(minutes=30)   # a 1:1 the calendar read gave no end for
 NOTE_MAX = 500
 STEP = 1024.0                 # the gap between ranks when Fuzz places a thing at an end
 KINDS = ("discuss", "owe", "wait")
@@ -99,7 +100,7 @@ def one_on_one(core, pid):
 
 def report_one_on_ones(core, found, actor="fuzz:executor"):
     """From the calendar read: recurring meetings with exactly two attendees, you and them. Each is
-    {person: {name, email}, next_start, every?, title?}. Replaces what Fuzz knew. Returns how many."""
+    {person: {name, email}, next_start, next_end?, every?, title?}. Replaces what Fuzz knew. Returns how many."""
     me = core.config.get("me", {})
     from .matching import entities
     out = {}
@@ -110,11 +111,13 @@ def report_one_on_ones(core, found, actor="fuzz:executor"):
             raise FuzzError(f"one_on_ones[{i}] needs person {{name, email}} and next_start", f"one_on_ones[{i}]")
         if entities._is_me(who, me):
             continue
+        end = parse_iso((m or {}).get("next_end") or "")
         pid = resolve(core, who)
-        out[str(pid)] = {"next_at": iso(nxt),
+        out[str(pid)] = {"next_at": iso(nxt), "ends_at": iso(end if end and end > nxt else nxt + DEFAULT_LENGTH),
                          "every": ((m.get("every") or "").strip()[:60] or None), "title": ((m.get("title") or "").strip()[:120] or None)}
     with core.tx(actor):
         ch = events.Changes()
+        _note_held(core, ch, one_on_ones(core))   # one that started before this read still gets its follow-up
         ch.state("one_on_ones", json.dumps(out))
         events.emit(core, "people.one_on_ones", changes=ch, data={"n": len(out)})
     return len(out)
@@ -149,6 +152,8 @@ def talk(core, pid):
     o = one_on_one(core, pid)
     if not o or not o.get("next_at"):
         return "next time you talk"
+    if parse_iso(o["next_at"]) <= core.now():   # it's begun: the calendar read hasn't said when the next one is yet
+        return "your next 1:1"
     d = _day(core, o["next_at"])
     return "today’s 1:1" if d == "today" else "tomorrow’s 1:1" if d == "tomorrow" else f"{d}’s 1:1" if " " not in d \
         else f"your 1:1 on {d}"
@@ -252,7 +257,7 @@ def history(core, pid, limit=40):
     for it in core.all("SELECT * FROM agenda_items WHERE user_id=? AND person_id=? AND state IN ('covered','tasked','let_go') "
                        "ORDER BY closed_at DESC, id DESC LIMIT ?", (core.user_id, pid, limit)):
         rows.append({"at": it["closed_at"], "title": it["title"], "how": it["state"], "line": it.get("closed_note"),
-                     "link": _link(core, it) if it["state"] != "tasked" else None})
+                     "link": _link(core, it) if it["state"] != "tasked" else None, "moment": it.get("closed_link")})
     for t in tasks_for(core, pid, live=False):
         if t["state"] == "done":
             rows.append({"at": t["state_changed_at"], "title": t["title"], "how": "done", "line": None,
@@ -600,6 +605,421 @@ def answer_before(core, card, option):
             log = f"Ready for your 1:1 with {first}. Nothing was sent."
         events.emit(core, "card.answered", changes=ch, log=("status", log),
                     data={"kind": "one_on_one", "option": option, "person_id": pay.get("person_id")})
+    return {"person_id": pay.get("person_id")}
+
+
+# ---------------------------------------------------------------- after the 1:1 (docs/one-on-ones.md, 6)
+#
+# Once a 1:1 starts it's kept in user_state["one_on_ones_held"]: [{key, person_id, start, end, title, state}].
+#   pending  it hasn't ended yet
+#   asking   Fuzz asked whether he can read 1:1 transcripts (one_on_one_ask)
+#   reading  the executor reads the Meet transcript (whoami's one_on_one_transcripts, report_one_on_one)
+#   done     the follow-up card is up (one_on_one_followup), or there was nothing to follow up
+# The core never reads a transcript itself: the executor does, with its own connector, and hands in one line
+# and a link per thing, never the transcript.
+
+TRANSCRIPTS = "meet_transcripts:one_on_ones"   # the source grant: Yes, for my 1:1s
+READ_WITHIN = timedelta(days=1)                # a transcript not ready by then: the follow-up comes anyway
+ASK_AGAIN = timedelta(days=30)                 # after Not now, Fuzz asks about transcripts again this much later
+TICKED_WITHIN = timedelta(hours=3)             # a tick this long after the end still counts as in the meeting
+STALE_AFTER = 3                                # Next time this many times: "Still worth raising?"
+KEEP_HELD = timedelta(days=60)
+PICKS = {"discuss": ("covered", "next", "owe", "wait", "let_go"), "owe": ("done", "next", "let_go"),
+         "wait": ("done", "next", "let_go")}
+OUTCOMES = {"discuss": ("covered", "next", "owe", "wait"), "owe": ("done", "next"), "wait": ("done", "next")}
+
+
+def held(core):
+    v = (core.one("SELECT value FROM user_state WHERE user_id=? AND key='one_on_ones_held'", (core.user_id,)) or {}).get("value")
+    try:
+        return json.loads(v) if v else []
+    except (TypeError, ValueError):
+        return []
+
+
+def _put_held(core, ch, rows):
+    cut = iso(core.now() - KEEP_HELD)
+    ch.state("one_on_ones_held", json.dumps([h for h in rows if h["state"] != "done" or h["end"] >= cut]))
+
+
+def _note_held(core, ch, known):
+    """Each 1:1 that has started goes on the held list once, so it gets a follow-up after it ends."""
+    rows, now = held(core), core.now()
+    keys = {h["key"] for h in rows}
+    new = []
+    for key, o in (known or {}).items():
+        at = parse_iso(o.get("next_at") or "")
+        if not at or at > now or f"{key}@{o['next_at']}" in keys:
+            continue
+        end = o.get("ends_at") or iso(at + DEFAULT_LENGTH)
+        new.append({"key": f"{key}@{o['next_at']}", "person_id": int(key), "start": o["next_at"], "end": end,
+                    "title": o.get("title"), "state": "pending"})
+    if new:
+        _put_held(core, ch, rows + new)
+    return new
+
+
+def _granted(core):
+    return bool(core.one("SELECT 1 FROM grants WHERE user_id=? AND scope='source' AND resource=? AND kind='always'",
+                         (core.user_id, TRANSCRIPTS)))
+
+
+def settings(core):
+    return {"read_transcripts": _granted(core)}
+
+
+def set_transcripts(core, on):
+    """Settings › People: on is the same grant as Yes, for my 1:1s; off revokes it. One already being read is
+    still read; the next isn't."""
+    if on == _granted(core):
+        return settings(core)
+    with core.tx("human"):
+        ch = events.Changes()
+        if on:
+            ch.grant(core.new_id("grants"), scope="source", resource=TRANSCRIPTS, kind="always", task_id=None)
+        else:
+            for g in core.all("SELECT id FROM grants WHERE user_id=? AND scope='source' AND resource=? AND kind='always'",
+                              (core.user_id, TRANSCRIPTS)):
+                ch.grant(g["id"], kind="revoked")
+            ch.state("transcripts_asked_at", core.now_iso())   # you said no: Fuzz doesn't ask again for a while
+        events.emit(core, "permission.granted" if on else "permission.denied", changes=ch,
+                    data={"resource": TRANSCRIPTS, "on": on},
+                    log=("status", "I’ll read your 1:1 transcripts." if on else "I won’t read your 1:1 transcripts."))
+    return settings(core)
+
+
+def _state(core, key):
+    return (core.one("SELECT value FROM user_state WHERE user_id=? AND key=?", (core.user_id, key)) or {}).get("value")
+
+
+def _open_cards(core, kind):
+    return core.all("SELECT * FROM cards WHERE user_id=? AND kind=? AND status='open' ORDER BY id", (core.user_id, kind))
+
+
+def _span(core, h):
+    """"today 2–2:30", "Thursday 2–2:30" """
+    return f"{_day(core, h['start'])} {_clock(core, h['start'])}–{_clock(core, h['end'])}"
+
+
+def raise_after_cards(core):
+    """From the scheduler's tick. A 1:1 that ended: Fuzz reads its transcript if you said yes, asks once if
+    you haven't, and otherwise puts up the follow-up from what you ticked. One not read within a day gets its
+    follow-up anyway. Returns the new card ids."""
+    now, made = core.now(), []
+    with core.tx("system"):
+        ch = events.Changes()
+        if _note_held(core, ch, one_on_ones(core)):
+            events.emit(core, "people.one_on_one_held", changes=ch, data={})
+    rows = held(core)
+    asking = bool(_open_cards(core, "one_on_one_ask"))
+    asked = parse_iso(_state(core, "transcripts_asked_at") or "")
+    for h in rows:
+        if h["state"] not in ("pending", "reading") or parse_iso(h["end"]) > now:
+            continue
+        try:
+            p = person(core, h["person_id"])
+        except FuzzError:
+            h["state"] = "done"
+            continue
+        first = first_name(p["name"])
+        if h["state"] == "reading":
+            if parse_iso(h["end"]) + READ_WITHIN <= now:
+                with core.tx("system"):
+                    made.append(_followup(core, h, p, why="The transcript wasn’t ready within a day, so I only know what you ticked."))
+                    h["state"] = "done"
+                    ch = events.Changes()
+                    _put_held(core, ch, rows)
+                    events.emit(core, "people.one_on_one_followed", changes=ch, data={"person_id": p["id"], "read": False})
+            continue
+        if _granted(core):
+            h["state"] = "reading"
+            with core.tx("system"):
+                ch = events.Changes()
+                _put_held(core, ch, rows)
+                events.emit(core, "people.one_on_one_reading", changes=ch, data={"person_id": p["id"]})
+            continue
+        if asking:
+            continue   # the answer to the open one decides this one too
+        with core.tx("system"):
+            if asked and asked + ASK_AGAIN > now:   # you said Not now lately: from your ticks only
+                made.append(_followup(core, h, p, why="Without the transcript I only know what you ticked."))
+                h["state"] = "done"
+            else:
+                made.append(cards.create(core, "one_on_one_ask", None, prompt="Can I read the transcripts of your 1:1s?",
+                                         reason=f"1:1 · {p['name']} · ended {_clock(core, h['end'])}",
+                                         payload={"key": h["key"], "person_id": p["id"], "first": first}, where="front"))
+                h["state"] = "asking"
+                asking = True
+            ch = events.Changes()
+            _put_held(core, ch, rows)
+            events.emit(core, "people.one_on_one_followed", changes=ch, data={"person_id": p["id"], "asked": h["state"] == "asking"})
+    return made
+
+
+def answer_ask(core, card, option):
+    """Yes, for my 1:1s (a grant, from now on), Just this one, or Not now: the follow-up comes from your ticks,
+    and Fuzz asks again in a month."""
+    pay = card.get("payload") or {}
+    rows = held(core)
+    mine = [h for h in rows if h["state"] == "asking"]
+    first = pay.get("first") or "them"
+    with core.tx("human"):
+        ch = events.Changes()
+        cards.mark_answered(core, ch, card, option)
+        if option == "yes_all":
+            ch.grant(core.new_id("grants"), scope="source", resource=TRANSCRIPTS, kind="always", task_id=None)
+        if option == "not_now":
+            ch.state("transcripts_asked_at", core.now_iso())
+        new = []
+        for h in mine:
+            if option == "not_now":
+                try:
+                    p = person(core, h["person_id"])
+                except FuzzError:
+                    h["state"] = "done"
+                    continue
+                new.append(_followup(core, h, p, why="Without the transcript I only know what you ticked."))
+                h["state"] = "done"
+            elif option == "yes_all" or h["key"] == pay.get("key"):
+                h["state"] = "reading"
+            else:
+                h["state"] = "pending"   # Just this one: the next one that ended is asked about on its own
+        _put_held(core, ch, rows)
+        log = {"yes_all": f"Reading the transcript against what’s between you and {first}. The follow-up comes up when it’s ready.",
+               "just_this": f"Reading this one’s transcript against what’s between you and {first}. The follow-up comes up when it’s ready.",
+               "not_now": "Okay. Without the transcript I only know what you ticked."}[option]
+        events.emit(core, "card.answered", changes=ch, log=("status", log),
+                    data={"kind": "one_on_one_ask", "option": option, "person_id": pay.get("person_id")})
+    return {"person_id": pay.get("person_id"), "followups": new, "said": log}
+
+
+def to_read(core):
+    """whoami's one_on_one_transcripts: the 1:1s whose Meet transcript Fuzz wants read, each with what's
+    between you to read it against."""
+    out = []
+    for h in held(core):
+        if h["state"] != "reading":
+            continue
+        try:
+            p = person(core, h["person_id"])
+        except FuzzError:
+            continue
+        rows = _rows(core, h, p)
+        out.append({"person_id": p["id"], "person": {"name": p["name"], "email": p.get("email")}, "start": h["start"],
+                    "end": h["end"], "title": h.get("title"),
+                    "things": [{"ref": r["ref"], "kind": r["kind"], "title": r["title"], "ticked": r["ticked"]} for r in rows]})
+    return out
+
+
+def report_transcript(core, person_id, start, found=None, transcript_link=None, recording_link=None, no_transcript=None,
+                      actor="fuzz:executor"):
+    """The executor read a 1:1's transcript (or found none). found: [{ref, outcome, line, at?, link?, unsure?}]
+    for the things that came up; a thing left out didn't. Puts up the follow-up card."""
+    rows = held(core)
+    try:
+        pid = int(person_id)
+    except (TypeError, ValueError):
+        raise FuzzError("person_id is one of whoami's one_on_one_transcripts", "person_id")
+    want = parse_iso(start or "")
+    h = next((x for x in rows if x["state"] == "reading" and x["person_id"] == pid
+              and (want is None or abs((parse_iso(x["start"]) - want).total_seconds()) < 120)), None)
+    if h is None:
+        raise FuzzError("That 1:1 isn't waiting for its transcript: check whoami's one_on_one_transcripts", "start", 409)
+    if found is not None and not isinstance(found, list):
+        raise FuzzError("found is a list of {ref, outcome, line, at?, link?, unsure?}", "found")
+    p = person(core, pid)
+    heard = {}
+    for i, f in enumerate(found or []):
+        if not isinstance(f, dict) or not f.get("ref"):
+            raise FuzzError(f"found[{i}] needs a ref from the things you were given", f"found[{i}]")
+        heard[str(f["ref"])] = f
+    with core.tx(actor):
+        why = None
+        if no_transcript or found is None:
+            why = ((no_transcript or "There’s no transcript for this one").strip().rstrip(".")[:160]
+                   + ", so I only know what you ticked.")
+        cid = _followup(core, h, p, heard=None if why else heard, why=why,
+                        links={"transcript": transcript_link, "recording": recording_link})
+        h["state"] = "done"
+        ch = events.Changes()
+        _put_held(core, ch, rows)
+        events.emit(core, "people.one_on_one_followed", changes=ch, data={"person_id": pid, "read": not why})
+    return {"card_id": cid}
+
+
+def _rows(core, h, p, heard=None, blank=False):
+    """The follow-up's lines: what's between you, and what you ticked in the meeting, each with Fuzz's pick."""
+    start, end = h["start"], iso(parse_iso(h["end"]) + TICKED_WITHIN)
+    out = []
+    covered = core.all("SELECT * FROM agenda_items WHERE user_id=? AND person_id=? AND state='covered' AND closed_at>=? "
+                       "AND closed_at<=? AND closed_note='You ticked it.' ORDER BY rank, id", (core.user_id, p["id"], start, end))
+    for it in covered + ordered(core, p["id"]):
+        out.append({"ref": f"a{it['id']}", "kind": "discuss", "title": it["title"], "urgent": bool(it.get("is_urgent")),
+                    "ticked": it["state"] == "covered"})
+    for t in core.all("SELECT * FROM tasks WHERE user_id=? AND person_id=? AND state!='merged' ORDER BY order_key, id",
+                      (core.user_id, p["id"])):
+        kind = "wait" if t["state"] == "waiting" else "owe"
+        ticked = t["state"] == "done" and start <= (t.get("state_changed_at") or "") <= end
+        if t["state"] in states.LIVE or ticked:
+            out.append({"ref": f"t{t['id']}", "kind": kind, "title": t["title"], "urgent": False, "ticked": ticked,
+                        "due": t.get("due")})
+    for r in out:
+        f = (heard or {}).get(r["ref"])
+        r.update(pick=None, line="", at=None, link=None, unsure=False)
+        if r["ticked"]:
+            r["pick"] = "covered" if r["kind"] == "discuss" else "done"
+            r["line"] = "You ticked it." + (f" I heard: {_line(f)}" if f and _line(f) else "")
+        elif f:
+            out_ = f.get("outcome")
+            r["unsure"] = bool(f.get("unsure"))
+            r["pick"] = out_ if out_ in OUTCOMES[r["kind"]] and not r["unsure"] else "next"
+            r["line"] = _line(f) or ("I think this came up, but nothing was settled." if r["pick"] == "next" else "")
+        elif heard is not None:
+            r["pick"] = "next"
+            r["line"] = "It didn’t come up." if r["kind"] == "discuss" else \
+                "Not mentioned." + (f" Still due {_day(core, r['due'])}." if r.get("due") else "")
+        elif not blank:
+            r["pick"] = "next"
+        if f:
+            r["at"] = (str(f.get("at") or "").strip()[:12]) or None
+            r["link"] = f.get("link") if str(f.get("link") or "").startswith(("http://", "https://")) else None
+        r.pop("due", None)
+    return out
+
+
+def _line(f):
+    return " ".join(str((f or {}).get("line") or "").split())[:200]
+
+
+def _followup(core, h, p, heard=None, why=None, links=None):
+    """The follow-up card, inside the caller's transaction. Without a transcript (why says so) only what you
+    ticked is filled in, and you pick the rest."""
+    rows = _rows(core, h, p, heard=heard, blank=bool(why))
+    first = first_name(p["name"])
+    links = {k: v for k, v in (links or {}).items() if str(v or "").startswith(("http://", "https://"))}
+    if not rows:
+        return None
+    return cards.create(core, "one_on_one_followup", None, prompt=f"How it went with {first}",
+                        reason=f"1:1 · {p['name']} · {_span(core, h)}" + ("" if why else " · from the Meet transcript and your ticks"),
+                        payload={"key": h["key"], "person_id": p["id"], "first": first, "start": h["start"], "end": h["end"],
+                                 "rows": rows, "blank": bool(why), "why": why, "links": links,
+                                 "next": talk(core, p["id"])}, where="front")
+
+
+def answer_followup(core, card, option, value=None):
+    """Looks right (or Save): each line as picked. Covered closes it with Fuzz's line and link; Next time leaves
+    it where it is; You owe / Waiting on make it a task; Let it go. Not now: nothing changes. One Undo."""
+    pay = card.get("payload") or {}
+    pid, first = pay.get("person_id"), pay.get("first") or "them"
+    picks = {r["ref"]: r.get("pick") for r in pay.get("rows") or []}
+    changed = (value or {}).get("picks") if isinstance(value, dict) else None
+    for ref, pick in (changed or {}).items():
+        row = next((r for r in pay.get("rows") or [] if r["ref"] == ref), None)
+        if row is None or pick not in PICKS[row["kind"]]:
+            raise FuzzError(f"{ref} can't be {pick}", "picks")
+        picks[ref] = pick
+    counts = {"owe": 0, "wait": 0, "covered": 0, "next": 0, "let_go": 0}
+    stale = []
+    with core.tx("human"):
+        ch = events.Changes()
+        cards.mark_answered(core, ch, card, option, {"picks": picks} if option == "looks_right" else None)
+        if option == "not_now":
+            events.emit(core, "card.answered", changes=ch, log=("status", f"Kept as it was, for {talk(core, pid)}."),
+                        data={"kind": "one_on_one_followup", "option": option, "person_id": pid})
+            return {"person_id": pid, "counts": counts}
+        events.emit(core, "card.answered", changes=ch, log=("status", f"Saved to {first}’s page."),
+                    data={"kind": "one_on_one_followup", "option": option, "person_id": pid})
+        for r in pay.get("rows") or []:
+            pick = picks.get(r["ref"]) or "next"
+            if r["kind"] == "discuss":
+                it = core.one("SELECT * FROM agenda_items WHERE id=? AND user_id=?", (int(r["ref"][1:]), core.user_id))
+                if not it:
+                    continue
+                if it["state"] == "covered" and r["ticked"]:
+                    if pick == "covered":   # your tick, now with what Fuzz heard
+                        c = events.Changes()
+                        c.agenda(it["id"], closed_note=r.get("line") or it.get("closed_note"), closed_link=r.get("link"))
+                        events.emit(core, "agenda.edited", changes=c, data={"item_id": it["id"], "person_id": pid})
+                        counts["covered"] += 1
+                        continue
+                    c = events.Changes()   # you ticked it, then said it wasn't covered: open again
+                    c.agenda(it["id"], state="open", closed_at=None, closed_note=None)
+                    events.emit(core, "agenda.carried", changes=c, data={"item_id": it["id"], "person_id": pid, "reopened": True})
+                    it = dict(it, state="open")
+                if it["state"] != "open":
+                    continue
+                c = events.Changes()
+                if pick == "covered":
+                    c.agenda(it["id"], state="covered", closed_at=core.now_iso(), closed_link=r.get("link"),
+                             closed_note=r.get("line") or f"Covered in your 1:1.")
+                    events.emit(core, "agenda.covered", changes=c, data={"item_id": it["id"], "person_id": pid},
+                                log=("status", f"Covered: {it['title']}"))
+                elif pick == "let_go":
+                    c.agenda(it["id"], state="let_go", closed_at=core.now_iso(), closed_note="You let it go.")
+                    events.emit(core, "agenda.let_go", changes=c, data={"item_id": it["id"], "person_id": pid},
+                                log=("status", f"Let go: {it['title']}"))
+                elif pick in ("owe", "wait"):
+                    to_task(core, it["id"], pick)
+                else:
+                    n = (it.get("carried") or 0) + 1
+                    f = {"carried": n}
+                    if r.get("line") and r["line"] != "It didn’t come up.":
+                        f["why"] = r["line"][:120]
+                    c.agenda(it["id"], **f)
+                    events.emit(core, "agenda.carried", changes=c, data={"item_id": it["id"], "person_id": pid, "times": n})
+                    if n >= STALE_AFTER:
+                        stale.append(it)
+                counts[pick if pick in counts else "next"] += 1
+            else:
+                t = tasks.get(core, int(r["ref"][1:]))
+                if not t or t["state"] not in states.LIVE:
+                    continue
+                if pick == "done":
+                    tasks.done(core, t["id"])
+                elif pick == "let_go":
+                    tasks.let_go(core, t["id"])
+                counts["covered" if pick == "done" else pick] += 1
+        for it in stale:
+            _raise_stale(core, it, first)
+    write_file(core, pid)
+    return {"person_id": pid, "counts": counts}
+
+
+# ---------------------------------------------------------------- "Still worth raising?"
+
+def _raise_stale(core, it, first):
+    if any((c.get("payload") or {}).get("item_id") == it["id"] for c in _open_cards(core, "thing_stale")):
+        return None
+    since = _local(core, it["created_at"]) if it.get("created_at") else None
+    return cards.create(core, "thing_stale", None, prompt=it["title"],
+                        reason=f"For {first} · to discuss since {since.day} {since.strftime('%B')}" if since else f"For {first}",
+                        payload={"item_id": it["id"], "person_id": it["person_id"], "first": first})
+
+
+def answer_stale(core, card, option):
+    """Keep raising it (it stays where it is, and Fuzz counts afresh), Let it go, or Not sure yet (asked again
+    later)."""
+    pay = card.get("payload") or {}
+    it = core.one("SELECT * FROM agenda_items WHERE id=? AND user_id=?", (pay.get("item_id"), core.user_id))
+    first = pay.get("first") or "them"
+    with core.tx("human"):
+        ch = events.Changes()
+        if option == "not_sure":
+            ch.card(card["id"], order_key=cards.next_order(core, "back"), postponed=(card.get("postponed") or 0) + 1)
+            events.emit(core, "card.answered", changes=ch, log=("status", "I’ll ask again later."),
+                        data={"kind": "thing_stale", "option": option})
+            return {"person_id": pay.get("person_id")}
+        cards.mark_answered(core, ch, card, option)
+        if it and it["state"] == "open":
+            if option == "let_go":
+                ch.agenda(it["id"], state="let_go", closed_at=core.now_iso(), closed_note="You let it go.")
+            else:
+                ch.agenda(it["id"], carried=0)
+        log = f"Let go: {it['title']}" if option == "let_go" and it else f"It stays on {first}’s page, where it is."
+        events.emit(core, "agenda.let_go" if option == "let_go" else "card.answered", changes=ch, log=("status", log),
+                    data={"kind": "thing_stale", "option": option, "item_id": pay.get("item_id"), "person_id": pay.get("person_id")})
+    if it:
+        write_file(core, it["person_id"])
     return {"person_id": pay.get("person_id")}
 
 

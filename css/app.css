@@ -1665,3 +1665,26 @@ html.calm .empty .ac-next li { animation: none; }
 .person-one.meeting .pp-tick { width: 32px; height: 32px; }
 .person-one.meeting .pp-item { grid-template-columns: 36px 26px 1fr auto; }
 .person-one.meeting .pp-list:not(.ranked) .pp-item { grid-template-columns: 36px 1fr auto; }
+
+/* After a 1:1 (js/view-triage.js, docs/one-on-ones.md 6): may Fuzz read transcripts, and the follow-up */
+.perm { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 6px; padding: 12px 14px; border-left: 3px solid var(--line); font-size: 14px; }
+.perm dt { font-family: var(--font-display); font-weight: 800; }
+.perm dd { margin: 0; }
+.fu-list { margin: 8px 0 10px; }
+.fu { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 11px 4px; border-top: var(--bw) solid var(--line); align-items: start; }
+.fu:first-child { border-top: 0; }
+.fu-t { font-weight: 600; }
+.fu-kind { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.fu-heard { grid-column: 1; font-size: 13px; color: var(--muted); }
+.fu-heard.unsure { font-style: italic; }
+.fu-heard a, .fu-at { white-space: nowrap; }
+.fu-pick { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: var(--bw2) solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.fu-pick.is-covered, .fu-pick.is-done { border-color: var(--done); color: var(--done); }
+.fu-pick.is-owe { border-color: var(--accent); color: var(--accent); }
+.fu-pick.is-wait { border-color: var(--wait); color: var(--wait); }
+.fu-pick.is-let_go { color: var(--muted); }
+.fu-pick.blank { border-style: dashed; color: var(--muted); }
+.fu-pick .chev { font-size: 11px; opacity: .8; }
+.fu-menu { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; background: var(--field); border-radius: 12px; padding: 8px; }
+.fu-menu[hidden] { display: none; }
+.fu-menu .on { border-color: var(--ink); }
