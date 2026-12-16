@@ -1023,6 +1023,228 @@ def answer_stale(core, card, option):
     return {"person_id": pay.get("person_id")}
 
 
+# ---------------------------------------------------------------- watching for done (docs/one-on-ones.md, 7)
+#
+# The executor watches the sources you've allowed for a thing for someone being done: whoami's things_to_watch,
+# each person at most once a day, and report_things_done. Fuzz never closes one on his own: one card per person,
+# "Looks done with Dana", each line with where he saw it. Not now (or Not yet on a line) and he won't bring the
+# same evidence back for two weeks.
+
+WATCH_EVERY = timedelta(days=1)
+DECLINED_FOR = timedelta(days=14)
+WHERE = {"slack": "Slack", "email": "email", "meeting": "a meeting", "doc": "a doc"}
+DONE_PICKS = ("done", "not_yet", "let_go")
+OFFER_PILE = 3                        # this many to discuss, with no 1:1: Fuzz offers once to draft a message
+OFFER_WAITED = timedelta(days=21)     # or one has waited this long
+
+
+def _json_state(core, key, default):
+    try:
+        v = json.loads(_state(core, key) or "null")
+    except (TypeError, ValueError):
+        v = None
+    return default if v is None else v
+
+
+def _open_things(core, pid):
+    out = [{"ref": f"a{it['id']}", "kind": "discuss", "title": it["title"], "since": it.get("created_at")}
+           for it in ordered(core, pid)]
+    for t in tasks_for(core, pid):
+        out.append({"ref": f"t{t['id']}", "kind": "wait" if t["state"] == "waiting" else "owe", "title": t["title"],
+                    "since": t.get("created_at")})
+    return out
+
+
+def to_watch(core):
+    """whoami's things_to_watch: each person with something open, unless Fuzz looked in the last day, a
+    "Looks done" card for them is waiting, or a 1:1 of theirs is being followed up."""
+    checked = _json_state(core, "things_watch_checked", {})
+    now = core.now()
+    busy = {(c.get("payload") or {}).get("person_id") for c in _open_cards(core, "things_done")}
+    busy |= {h["person_id"] for h in held(core) if h["state"] in ("pending", "asking", "reading")}
+    out = []
+    for r in people_with_things(core):
+        pid = r["person"]["id"]
+        last = parse_iso(checked.get(str(pid)) or "")
+        if pid in busy or (last and last + WATCH_EVERY > now):
+            continue
+        things = _open_things(core, pid)
+        if things:
+            p = person(core, pid)
+            out.append({"person_id": pid, "person": {"name": p["name"], "email": p.get("email")}, "things": things})
+    return out
+
+
+def report_done(core, person_id, found=None, actor="fuzz:executor"):
+    """The executor looked for one of things_to_watch's people. found: [{ref, seen, where?, link?, link_title?}]
+    for each thing it saw done; empty when none. Puts up "Looks done with Dana" for you to check."""
+    try:
+        p = person(core, int(person_id))
+    except (TypeError, ValueError):
+        raise FuzzError("person_id is one of whoami's things_to_watch", "person_id")
+    if found is not None and not isinstance(found, list):
+        raise FuzzError("found is a list of {ref, seen, where?, link?, link_title?}", "found")
+    open_ = {x["ref"]: x for x in _open_things(core, p["id"])}
+    declined = _json_state(core, "things_watch_declined", {})
+    cut = iso(core.now() - DECLINED_FOR)
+    rows = []
+    for i, f in enumerate(found or []):
+        if not isinstance(f, dict) or not f.get("ref"):
+            raise FuzzError(f"found[{i}] needs a ref from the things you were given", f"found[{i}]")
+        x = open_.get(str(f["ref"]))
+        if x is None or not str(f.get("seen") or "").strip():
+            continue
+        link = f.get("link") if str(f.get("link") or "").startswith(("http://", "https://")) else None
+        d = declined.get(x["ref"])
+        if d and d.get("at", "") >= cut and d.get("link") == link:
+            continue   # you said not yet to this, lately
+        rows.append({"ref": x["ref"], "kind": x["kind"], "title": x["title"], "pick": "done",
+                     "seen": " ".join(str(f["seen"]).split())[:200], "where": f.get("where") if f.get("where") in WHERE else None,
+                     "link": link, "link_title": (str(f.get("link_title") or "").strip()[:40] or ("Link" if link else None))})
+    checked = _json_state(core, "things_watch_checked", {})
+    checked[str(p["id"])] = core.now_iso()
+    first = first_name(p["name"])
+    with core.tx(actor):
+        ch = events.Changes()
+        ch.state("things_watch_checked", json.dumps(checked))
+        cid = None
+        if rows:
+            wheres = []
+            for r in rows:
+                if r["where"] and WHERE[r["where"]] not in wheres:
+                    wheres.append(WHERE[r["where"]])
+            seen_in = " and ".join([", ".join(wheres[:-1]), wheres[-1]] if len(wheres) > 1 else wheres)
+            cid = cards.create(core, "things_done", None, prompt=f"Looks done with {first}",
+                               reason=f"For {first}" + (f" · seen in {seen_in}" if seen_in else ""),
+                               payload={"person_id": p["id"], "first": first, "rows": rows})
+        events.emit(core, "people.watched", changes=ch, data={"person_id": p["id"], "found": len(rows)})
+    return {"card_id": cid, "found": len(rows)}
+
+
+def answer_done(core, card, option, value=None):
+    """Looks right: each line as picked (Done closes it, with where Fuzz saw it; Not yet leaves it; Let it go).
+    Not now: they all stay open. One Undo."""
+    pay = card.get("payload") or {}
+    pid, first = pay.get("person_id"), pay.get("first") or "them"
+    rows = pay.get("rows") or []
+    picks = {r["ref"]: r.get("pick") or "done" for r in rows}
+    for ref, pick in (((value or {}).get("picks") if isinstance(value, dict) else None) or {}).items():
+        if ref not in picks or pick not in DONE_PICKS:
+            raise FuzzError(f"{ref} can't be {pick}", "picks")
+        picks[ref] = pick
+    if option == "not_now":
+        picks = {k: "not_yet" for k in picks}
+    declined = _json_state(core, "things_watch_declined", {})
+    closed = 0
+    with core.tx("human"):
+        ch = events.Changes()
+        cards.mark_answered(core, ch, card, option, {"picks": picks} if option == "looks_right" else None)
+        for r in rows:
+            pick = picks[r["ref"]]
+            if pick == "not_yet":
+                declined[r["ref"]] = {"at": core.now_iso(), "link": r.get("link")}
+                continue
+            if r["kind"] == "discuss":
+                it = core.one("SELECT * FROM agenda_items WHERE id=? AND user_id=?", (int(r["ref"][1:]), core.user_id))
+                if not it or it["state"] != "open":
+                    continue
+                c = events.Changes()
+                if pick == "done":
+                    c.agenda(it["id"], state="covered", closed_at=core.now_iso(), closed_note=r["seen"], closed_link=r.get("link"))
+                    events.emit(core, "agenda.covered", changes=c, data={"item_id": it["id"], "person_id": pid, "seen": True},
+                                log=("status", f"Covered: {it['title']}"))
+                else:
+                    c.agenda(it["id"], state="let_go", closed_at=core.now_iso(), closed_note="You let it go.")
+                    events.emit(core, "agenda.let_go", changes=c, data={"item_id": it["id"], "person_id": pid},
+                                log=("status", f"Let go: {it['title']}"))
+            else:
+                t = tasks.get(core, int(r["ref"][1:]))
+                if not t or t["state"] not in states.LIVE:
+                    continue
+                if pick == "done":
+                    tasks.done(core, t["id"])
+                else:
+                    tasks.let_go(core, t["id"])
+            closed += 1
+        ch.state("things_watch_declined", json.dumps({k: v for k, v in declined.items()
+                                                       if v.get("at", "") >= iso(core.now() - DECLINED_FOR)}))
+        log = ("Nothing closed. They stay open." if not closed else "Closed it, with a link to where I saw it." if closed == 1
+               else "Closed both, with links to where I saw them." if closed == 2 else f"Closed all {closed}, with links to where I saw them.")
+        events.emit(core, "card.answered", changes=ch, log=("status", log),
+                    data={"kind": "things_done", "option": option, "person_id": pid, "closed": closed})
+    write_file(core, pid)
+    return {"person_id": pid, "closed": closed, "said": log}
+
+
+# ---------------------------------------------------------------- no 1:1: offer once to send them
+
+def _since(core, s):
+    d = _local(core, s) if s else None
+    return f"{d.day} {d.strftime('%B')}" if d else None
+
+
+def raise_send_offers(core):
+    """From the tick. Someone you have no 1:1 with: once a few things to discuss have piled up, or one has waited
+    a few weeks, Fuzz offers once to draft a message to them with them in it. Returns the new card ids."""
+    offered = _json_state(core, "things_offered", [])
+    made, cut = [], iso(core.now() - OFFER_WAITED)
+    for pid in {r["person_id"] for r in core.all("SELECT DISTINCT person_id FROM agenda_items WHERE user_id=? AND state='open'",
+                                                 (core.user_id,))}:
+        if pid in offered or one_on_one(core, pid):
+            continue
+        rows = ordered(core, pid)
+        if len(rows) < OFFER_PILE and not any((r.get("created_at") or "9") <= cut for r in rows):
+            continue
+        try:
+            p = person(core, pid)
+        except FuzzError:
+            continue
+        first = first_name(p["name"])
+        n = len(rows)
+        said = (f"You have {NUMBERS.get(n, n)} things for {first}, and no 1:1 to raise them in." if n > 1
+                else f"This has waited a few weeks for {first}, and there’s no 1:1 to raise it in.")
+        offered.append(pid)
+        with core.tx("system"):
+            ch = events.Changes()
+            ch.state("things_offered", json.dumps(offered))
+            events.emit(core, "people.offered", changes=ch, data={"person_id": pid})
+            made.append(cards.create(core, "things_send", None, prompt=f"Send {first} what’s been waiting?",
+                                     reason=f"For {p['name']} · no 1:1 on your calendar",
+                                     payload={"person_id": pid, "first": first, "said": said,
+                                              "items": [{"id": r["id"], "title": r["title"],
+                                                         "sub": f"You said it on {_since(core, r.get('created_at'))}" if r.get("created_at") else None}
+                                                        for r in rows[:8]]}))
+    return made
+
+
+NUMBERS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+
+
+def answer_send(core, card, option):
+    """Draft a message: a task for Fuzz to draft it, which waits for your OK like any draft. Not now: they stay
+    on the page, and Fuzz doesn't ask again."""
+    pay = card.get("payload") or {}
+    pid, first = pay.get("person_id"), pay.get("first") or "them"
+    tid = None
+    with core.tx("human"):
+        ch = events.Changes()
+        cards.mark_answered(core, ch, card, option)
+        if option == "draft":
+            p = person(core, pid)
+            rows = ordered(core, pid)
+            lines = "\n".join(f"- {it['title']}" + (f" ({it['note']})" if it.get("note") else "") for it in rows)
+            tid = tasks.capture(core, f"Send {p['name']} what’s been waiting")
+            tasks.assign(core, tid, instructions=f"Draft a short message to {p['name']}"
+                         + (f" ({p['email']})" if p.get("email") else "")
+                         + f" with these things I’ve been saving for them, in my voice. It waits for my OK.\n{lines}")
+            log = f"I’ll draft it. It waits for your OK, like any draft. The things stay on {first}’s page until you send it."
+        else:
+            log = f"Okay. They stay on {first}’s page, for next time you talk."
+        events.emit(core, "card.answered", changes=ch, log=("status", log),
+                    data={"kind": "things_send", "option": option, "person_id": pid, "task_id": tid})
+    return {"person_id": pid, "task_id": tid, "said": log}
+
+
 # ---------------------------------------------------------------- New task: "for Dana: …"
 
 def parse(text):

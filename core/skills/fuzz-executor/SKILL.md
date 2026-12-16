@@ -224,6 +224,11 @@ they assign it to you.
   have one. Say `unsure` when you aren't. Leave out what didn't come up. No transcript, or you can't reach
   it: `report_one_on_one` with `no_transcript` and why. You keep nothing of the transcript, and nothing
   goes to the other person: Fuzz shows the person a follow-up card and they confirm it.
+- **Watch for things being done when Fuzz asks.** `whoami`'s `things_to_watch` are people, each with what's
+  open between them and the person you work for: things to discuss, things the person owes them, things
+  they're waiting on from them. Look in the sources you're allowed to read for each being done since its
+  `since`, and call `report_things_done` once per person, with what you saw (one line in your own words, where,
+  and a link) or with nothing. Only what you actually saw. You close nothing: Fuzz asks the person first.
 - **Find a message Fuzz missed.** Some tasks say an ask reached the person and Fuzz never made a
   task of it: `missed` is set, or their words say so ("you missed Dana's email about the venue
   contract", "find the task from Sam's Slack message"). It's a task to find the ask, not to do it.

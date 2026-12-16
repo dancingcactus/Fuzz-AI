@@ -2,7 +2,7 @@
 
 Status: requirements drafted and decided (2026-12-15). Storyboard rounds 1 and 2 reviewed the same day; after
 round 2 the model moved from "a list per 1:1" to "things that belong to a person, which a 1:1 is one way to
-raise". Round 3 came back all Right (2026-12-16). Slices 1 to 3 are built (see [As built](#as-built)). Each decision is
+raise". Round 3 came back all Right (2026-12-16). Slices 1 to 4 are built (see [As built](#as-built)). Each decision is
 marked **Decided** where it was made.
 
 ## Goal
@@ -311,9 +311,26 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
   x-settings).
 - Tests: `AfterTheOneOnOne` in `core/tests/test_things.py`; the fourth test in `tests/ui/people.test.mjs`.
 
+**Slice 4 (2026-12-16): watching for done (7).** `things.to_watch`, `report_done`, `answer_done`,
+`raise_send_offers`, `answer_send`.
+
+- The executor watches: `whoami`'s `things_to_watch` lists each person with something open (to discuss, you
+  owe, waiting on), at most once a day per person, and not while a "Looks done" card for them waits or a 1:1 of
+  theirs is being followed up. It answers with `report_things_done` (per thing: one line on what it saw,
+  where, a link), once per person even when it saw nothing.
+- Card `things_done`, "Looks done with Dana" ("For Dana · seen in Slack and email"): each line with where Fuzz
+  saw it and the link, and **✓ Done ▾** (Done, Not yet, Let it go). **Looks right** closes them in one Undo (a
+  thing to discuss is covered with that line and link); **Not now** leaves them all open. Not yet or Not now:
+  the same evidence isn't brought back for two weeks.
+- No 1:1: card `things_send`, "Send Jo what’s been waiting?", once per person, when three things to discuss
+  have piled up or one has waited three weeks. **Draft a message to Jo** makes a task for Fuzz to draft it,
+  which waits for your OK like any draft; **Not now** leaves them on the page.
+- Fuzz doesn't start a run just to watch: it looks when the executor runs for other work.
+- Tests: `WatchingForDone` in `core/tests/test_things.py`; the fifth test in `tests/ui/people.test.mjs`.
+
 **Not built yet:** the suggestion as a card's lead (2), the due-before-the-1:1 card (4), Fuzz's Keep/Skip
-suggestions and reordering on the 1:1 card (5; reorder on her page), the recap draft and its setting (6),
-watching for done and the no-1:1 offer (7), the other Settings › People switches, and Dump mode sorting.
+suggestions and reordering on the 1:1 card (5; reorder on her page), the recap draft and its setting (6), the
+Watch for things being done switch in Settings › People, and Dump mode sorting.
 
 ## Open questions
 

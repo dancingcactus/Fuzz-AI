@@ -215,3 +215,50 @@ print(json.dumps(r["person_id"]))`));
   assert.deepEqual(page.errors, []);
   await page.close();
 });
+
+test('live: watching for done: Looks done with Sky, then Looks right closes them; no 1:1, Fuzz offers once to send', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  await api('POST', '/things', { text: 'I owe Sky Moreno: the launch checklist' });
+  await api('POST', '/things', { text: 'waiting on Sky Moreno: Sign-off on the budget' });
+  /* the executor looked, and saw both done */
+  const pid = JSON.parse(py(`import json
+w = next(x for x in tools.whoami(c, "executor")["things_to_watch"] if x["person"]["name"] == "Sky Moreno")
+refs = {t["title"]: t["ref"] for t in w["things"]}
+tools.report_things_done(c, w["person_id"], [
+  {"ref": refs["the launch checklist"], "seen": "You sent it in Slack on Monday at 4:10.", "where": "slack", "link": "https://slack.example/m/1", "link_title": "Slack message"},
+  {"ref": refs["Sign-off on the budget"], "seen": "Sky replied by email this morning: signed off.", "where": "email", "link": "https://mail.example/2", "link_title": "Email from Sky"}])
+print(json.dumps(w["person_id"]))`));
+  /* and Ana has three things to discuss, with no 1:1 */
+  for (const t of ['for Ana Ruiz: Is a staff role worth it?', 'for Ana Ruiz: Her take on the reorg', 'for Ana Ruiz: The promo doc'])
+    await api('POST', '/things', { text: t });
+  await api('POST', '/tick', {});
+  let page = await newPage('#/triage');
+  const pick = async kind => {
+    await page.waitForFunction(k => Store.queue().some(i => i.cardKind === k), kind, { timeout: 60000 });
+    await page.evaluate(k => { const it = Store.queue().filter(i => i.cardKind === k)[0]; Store.pick(it.id); App.refresh(); }, kind);
+  };
+  await pick('things_done');
+  await page.locator('.fu-list').waitFor({ timeout: 15000 });
+  assert.match(await page.textContent('#card'), /Looks done with Sky/);
+  assert.match(await page.textContent('#card'), /For Sky · seen in Slack and email/);
+  assert.match(await page.textContent('.fu-list'), /You sent it in Slack on Monday at 4:10\.\s*Slack message ↗/);
+  await page.click('[data-dv="looks_right"]');
+  await page.waitForFunction(() => /Closed both, with links to where I saw them\./.test(document.body.textContent), null, { timeout: 15000 });
+  let pg;
+  for (let i = 0; i < 50; i++) { pg = await api('GET', `/people/${pid}/things`); if (!pg.owe.length && !pg.waiting.length) break; await new Promise(r => setTimeout(r, 200)); }
+  assert.deepEqual([pg.owe.length, pg.waiting.length], [0, 0]);
+
+  /* a fresh page: after an answer, Triage may stop for its own check-in first */
+  await page.close();
+  page = await newPage('#/triage');
+  await page.waitForFunction(() => Store.queue().some(i => i.cardKind === 'things_send' && /Ana/.test(i.ask)), null, { timeout: 60000 });
+  await page.evaluate(() => { const it = Store.queue().filter(i => i.cardKind === 'things_send' && /Ana/.test(i.ask))[0]; Store.pick(it.id); App.refresh(); });
+  await page.waitForFunction(() => /Send Ana what’s been waiting\?/.test(document.querySelector('#card').textContent), null, { timeout: 15000 });
+  assert.match(await page.textContent('#card'), /I’ll only ask this once\. They stay on Ana’s page either way\./);
+  await page.click('[data-dv="draft"]');
+  await page.waitForFunction(() => /I’ll draft it\. It waits for your OK, like any draft\./.test(document.body.textContent), null, { timeout: 15000 });
+  let t;
+  for (let i = 0; i < 50; i++) { t = (await api('GET', '/tasks')).tasks.find(x => x.title === 'Send Ana Ruiz what’s been waiting'); if (t) break; await new Promise(r => setTimeout(r, 200)); }
+  assert.ok(t, 'a task for Fuzz to draft it');
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

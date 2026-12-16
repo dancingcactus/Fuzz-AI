@@ -76,6 +76,9 @@ CARD_KINDS = {
     "one_on_one_followup": CardKind("people", "How it went", ("looks_right", "not_now"), suggested="looks_right"),
     "thing_stale": CardKind("people", "This has come up a few times. Still worth raising?", ("keep", "let_go", "not_sure"),
                             suggested="keep", safe="keep"),
+    # watching for done: Fuzz saw these done and asks before closing; no 1:1, so offer once to send them
+    "things_done": CardKind("people", "Looks done", ("looks_right", "not_now"), suggested="looks_right"),
+    "things_send": CardKind("people", "Send them what’s been waiting?", ("draft", "not_now"), suggested="draft"),
     # Was this a decision? (memory/mcards.py)
     "decision": CardKind("question", "Was this a decision?", ("record", "not_decision", "not_sure"),
                          suggested="record", safe="not_decision"),

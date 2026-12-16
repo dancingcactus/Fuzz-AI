@@ -256,6 +256,24 @@ window.FuzzVocab = {
    "suggested": "keep",
    "safe": "keep"
   },
+  "things_done": {
+   "family": "people",
+   "options": [
+    "looks_right",
+    "not_now"
+   ],
+   "suggested": "looks_right",
+   "safe": null
+  },
+  "things_send": {
+   "family": "people",
+   "options": [
+    "draft",
+    "not_now"
+   ],
+   "suggested": "draft",
+   "safe": null
+  },
   "decision": {
    "family": "question",
    "options": [

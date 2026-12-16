@@ -48,6 +48,7 @@ def whoami(core, role, prompt_version=None, client=None):
             **({"deliverables_to_check": _to_check(core)} if role == "executor" else {}),
             **({"series_to_check": _series_to_check(core)} if role == "executor" else {}),
             **({"one_on_one_transcripts": _transcripts(core)} if role == "executor" and _transcripts(core) else {}),
+            **({"things_to_watch": _watch(core)} if role == "executor" and _watch(core) else {}),
             **({"messages_to_fetch": _to_fetch(core)} if role == "executor" else {}),
             **({"lessons": _lessons(core, "extract")} if role == "extractor" else {}),
             **({"writing_samples_wanted": wanted} if wanted else {}),
@@ -78,6 +79,11 @@ def _to_check(core):
 def _transcripts(core):
     from . import things
     return things.to_read(core)
+
+
+def _watch(core):
+    from . import things
+    return things.to_watch(core)
 
 
 def _calendar_ask(core):
@@ -632,7 +638,7 @@ def submit_split(core, dump_id, items, say=None):
 
 EXECUTOR = ("whoami", "claim_next_task", "get_task", "read_source", "add_source", "log_step", "save_notes", "save_draft",
             "hand_back", "create_task", "request_permission", "suggest_schedule", "update_brief", "finish_gathering",
-            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
+            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "report_things_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
             "voice_examples", "add_to_memory")
 
 
@@ -669,6 +675,13 @@ def report_one_on_one(core, person_id, start, found=None, transcript_link=None, 
     nothing is closed until the person says Looks right."""
     from . import things
     return things.report_transcript(core, person_id, start, found, transcript_link, recording_link, no_transcript)
+
+
+def report_things_done(core, person_id, found=None):
+    """One of whoami's things_to_watch, looked for: [{ref, seen, where?, link?, link_title?}] for each thing you
+    saw done, or none. Call it even with none, so Fuzz doesn't ask for this person again today."""
+    from . import things
+    return things.report_done(core, person_id, found)
 
 
 def report_deliverable_done(core, deliverable_id, evidence=None, cant_check=None):

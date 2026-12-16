@@ -274,6 +274,19 @@ def build(core, role, task_id=None):
             return _call(tools.report_one_on_one, core, person_id, start, found, transcript_link, recording_link, no_transcript)
 
         @srv.tool()
+        def report_things_done(person_id: int, found: list[dict[str, Any]] | None = None) -> dict:
+            """For each of whoami's things_to_watch (a person, and what's open between them and the person you
+            work for): look in the sources you're allowed to read (Slack, email, meeting transcripts) for each
+            thing being done since its `since`. To discuss: it was raised and answered, in a meeting or a thread
+            with that person. You owe: the person sent or delivered it. Waiting on: the other person replied or
+            delivered. One entry in found for each you saw: {ref (from things), seen, where, link?, link_title?}.
+            seen: one sentence on what you saw and when, in your own words ("You sent it in Slack on Monday at
+            4:10."), never a quote. where: slack, email, meeting or doc. link_title: a few words ("Slack
+            message"). Only what you actually saw; nothing closes until they confirm. Call it once per person,
+            with found empty when you saw nothing."""
+            return _call(tools.report_things_done, core, person_id, found)
+
+        @srv.tool()
         def report_deliverable_done(deliverable_id: int, evidence: str | None = None,
                                     cant_check: str | None = None) -> dict:
             """For each of whoami's deliverables_to_check, look for its done-when's evidence with your lookup

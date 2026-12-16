@@ -431,3 +431,116 @@ class AfterTheOneOnOne(CoreCase):
         self.assertEqual(things.settings(self.core), {"read_transcripts": False})
         actions.undo(self.core)
         self.assertEqual(things.settings(self.core), {"read_transcripts": True})
+
+
+class WatchingForDone(CoreCase):
+    """Fuzz watches for a thing for someone being done, and asks before closing it; with no 1:1, he offers once
+    to send them what's been waiting (docs/one-on-ones.md, 7)."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = things.resolve(self.core, DANA)
+        self.recap = things.capture(self.core, "I owe Dana: Send Dana the Northwind recap")["task_id"]
+        self.reorg = things.capture(self.core, "waiting on Dana: Reorg timeline")["task_id"]
+        self.budget, _ = things.add(self.core, self.dana, "Conference budget")
+
+    def watch(self):
+        return {w["person"]["name"]: w for w in tools.whoami(self.core, "executor").get("things_to_watch", [])}
+
+    def item(self, aid):
+        return self.core.one("SELECT * FROM agenda_items WHERE id=?", (aid,))
+
+    def kinds(self, kind):
+        return [c for c, _ in cards.queue(self.core) if c["kind"] == kind]
+
+    def report(self, refs_seen):
+        refs = {t["title"]: t["ref"] for t in self.watch()["Dana Lee"]["things"]}
+        return tools.report_things_done(self.core, self.dana, [dict(ref=refs[t], **f) for t, f in refs_seen.items()])
+
+    def test_fuzz_asks_the_executor_to_look_once_a_day(self):
+        w = self.watch()["Dana Lee"]
+        self.assertEqual({t["kind"] for t in w["things"]}, {"discuss", "owe", "wait"})
+        tools.report_things_done(self.core, self.dana, [])
+        self.assertNotIn("Dana Lee", self.watch(), "looked today")
+        self.clock.advance(days=1, minutes=1)
+        self.assertIn("Dana Lee", self.watch())
+
+    def test_looks_done_closes_nothing_until_you_say(self):
+        out = self.report({"Send Dana the Northwind recap": {"seen": "You sent it in Slack on Monday at 4:10.", "where": "slack",
+                                                             "link": "https://slack.example/m/1", "link_title": "Slack message"},
+                           "Reorg timeline": {"seen": "Dana replied by email this morning: teams hear on 11 January.", "where": "email",
+                                              "link": "https://mail.example/2", "link_title": "Email from Dana"}})
+        c = cards.get(self.core, out["card_id"])
+        self.assertEqual((c["prompt"], c["reason"]), ("Looks done with Dana", "For Dana · seen in Slack and email"))
+        self.assertEqual(tasks.get(self.core, self.recap)["state"] in ("done",), False, "nothing closed yet")
+        self.assertNotIn("Dana Lee", self.watch(), "one card at a time")
+        actions.answer_card(self.core, c["id"], "looks_right")
+        self.assertEqual(tasks.get(self.core, self.recap)["state"], "done")
+        self.assertEqual(tasks.get(self.core, self.reorg)["state"], "done")
+        actions.undo(self.core)
+        self.assertNotEqual(tasks.get(self.core, self.recap)["state"], "done")
+        self.assertEqual(cards.get(self.core, c["id"])["status"], "open")
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_a_thing_to_discuss_closes_with_where_it_was_seen(self):
+        out = self.report({"Conference budget": {"seen": "Dana said it’s in budget in #team on Tuesday.", "where": "slack",
+                                                 "link": "https://slack.example/m/9"}})
+        actions.answer_card(self.core, out["card_id"], "looks_right")
+        it = self.item(self.budget)
+        self.assertEqual((it["state"], it["closed_note"], it["closed_link"]),
+                         ("covered", "Dana said it’s in budget in #team on Tuesday.", "https://slack.example/m/9"))
+
+    def test_not_yet_on_a_line_and_it_isnt_brought_back_for_two_weeks(self):
+        f = {"Send Dana the Northwind recap": {"seen": "You sent a draft.", "link": "https://slack.example/m/1"},
+             "Reorg timeline": {"seen": "Dana replied.", "link": "https://mail.example/2"}}
+        out = self.report(f)
+        c = cards.get(self.core, out["card_id"])
+        ref = next(r["ref"] for r in c["payload"]["rows"] if r["title"] == "Send Dana the Northwind recap")
+        actions.answer_card(self.core, c["id"], "looks_right", {"picks": {ref: "not_yet"}})
+        self.assertNotEqual(tasks.get(self.core, self.recap)["state"], "done")
+        self.assertEqual(tasks.get(self.core, self.reorg)["state"], "done")
+        self.clock.advance(days=2)
+        again = self.report({"Send Dana the Northwind recap": f["Send Dana the Northwind recap"]})
+        self.assertIsNone(again["card_id"], "the same evidence, declined lately")
+
+    def test_not_now_leaves_them_all_open(self):
+        out = self.report({"Reorg timeline": {"seen": "Dana replied."}})
+        actions.answer_card(self.core, out["card_id"], "not_now")
+        self.assertEqual(tasks.get(self.core, self.reorg)["state"], "waiting")
+
+    def test_with_a_1on1_being_followed_up_fuzz_doesnt_watch_them(self):
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-20T08:30:00Z"}])
+        actions.tick(self.core)
+        self.assertNotIn("Dana Lee", self.watch())
+
+    # ---- no 1:1
+    def test_no_1on1_and_three_to_discuss_offers_once_to_send_them(self):
+        jo = things.resolve(self.core, {"name": "Jo Park", "email": "jo@acme.example"})
+        for t in ("Is a staff role worth it next year?", "Her take on the reorg"):
+            things.add(self.core, jo, t)
+        self.assertEqual(things.raise_send_offers(self.core), [], "two isn't a pile")
+        things.add(self.core, jo, "The promo doc")
+        [cid] = things.raise_send_offers(self.core)
+        c = cards.get(self.core, cid)
+        self.assertEqual((c["prompt"], c["reason"]), ("Send Jo what’s been waiting?", "For Jo Park · no 1:1 on your calendar"))
+        self.assertEqual(c["payload"]["said"], "You have three things for Jo, and no 1:1 to raise them in.")
+        self.assertEqual(things.raise_send_offers(self.core), [], "only once")
+        actions.answer_card(self.core, cid, "draft")
+        [t] = [t for t in self.core.all("SELECT * FROM tasks") if t["title"] == "Send Jo Park what’s been waiting"]
+        self.assertEqual(t["state"], "queued", "Fuzz drafts it; the draft waits for your OK")
+        self.assertIn("- The promo doc", t["notes"])
+
+    def test_one_that_waited_three_weeks_is_enough(self):
+        jo = things.resolve(self.core, "Jo Park")
+        things.add(self.core, jo, "Is a staff role worth it next year?")
+        self.clock.advance(days=22)
+        made = [cards.get(self.core, c) for c in things.raise_send_offers(self.core)]
+        self.assertEqual(sorted(c["prompt"] for c in made), ["Send Dana what’s been waiting?", "Send Jo what’s been waiting?"])
+        self.assertEqual(next(c for c in made if "Jo" in c["prompt"])["payload"]["said"],
+                         "This has waited a few weeks for Jo, and there’s no 1:1 to raise it in.")
+
+    def test_someone_with_a_1on1_gets_no_offer(self):
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-22T14:00:00Z"}])
+        for t in ("A", "B", "C"):
+            things.add(self.core, self.dana, t)
+        self.assertEqual(things.raise_send_offers(self.core), [])
