@@ -1,0 +1,742 @@
+{
+  "format": 1,
+  "about": "The global update routing set: a message with no new ask, outside any thread Fuzz knows, and whether the matcher sends it to the judge with the task it's about, drops it, and what it does once placed. Invented copies of patterns from real triage: a doc sent in a DM before the meeting summary that asked for it, status notes in a team channel, praise and thanks. Scored by `fuzz eval updates` with no model: the extractor's label is given, and the judge places each message where `place` says. Names and addresses are on the example domains.",
+  "cases": [
+    {
+      "name": "doc-sent-before-its-ask",
+      "kind": "route",
+      "why": "A bare doc link in a DM, eleven minutes before the meeting summary that asked for it: once the task exists, the DM goes to the judge with it and joins its sources",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T14:49:00Z",
+            "quote": "(doc link)",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Field tags spec doc for webhook tools"
+            },
+            "early": true,
+            "links": [
+              "https://wiki.acme.example/docs/field-tags-spec"
+            ]
+          }
+        ],
+        "place": {
+          "link": "spec"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "link",
+              "spec"
+            ]
+          },
+          {
+            "source_on": [
+              "link",
+              "spec"
+            ]
+          },
+          {
+            "state": [
+              "spec",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "doc-sent-while-you-wait",
+      "kind": "route",
+      "why": "The doc arrives in a DM while the task waits on its sender: it comes back to you",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ],
+            "wait_on": "Mina Okafor"
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:30:00Z",
+            "quote": "Here's the spec",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Field tags spec doc for webhook tools"
+            }
+          }
+        ],
+        "place": {
+          "link": "spec"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "link",
+              "spec"
+            ]
+          },
+          {
+            "state": [
+              "spec",
+              "triage"
+            ]
+          },
+          {
+            "tag": [
+              "spec",
+              "returning"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "progress-in-another-channel-keeps-it-waiting",
+      "kind": "route",
+      "why": "Three status notes in a leads channel on the list you're waiting for, and a thank-you: the notes join the task and it keeps waiting (even with the wait's name misspelled); the thanks is dropped",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "bullets",
+            "ask": "Send the VP category-level hardening bullets with Rui Duarte and Tomas Berg",
+            "people": [
+              {
+                "name": "Rui Duarte",
+                "email": "rui@acme.example",
+                "slack_id": "URUI001"
+              },
+              {
+                "name": "Tomas Berg",
+                "email": "tomas@acme.example",
+                "slack_id": "UTOMB01"
+              }
+            ],
+            "wait_on": "Ruy Duarte"
+          }
+        ],
+        "messages": [
+          {
+            "id": "sizing",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Scheduled a meeting for tomorrow at 1:00 to do sizing",
+            "regarding": {
+              "kind": "progress",
+              "about": "Sizing the hardening list"
+            }
+          },
+          {
+            "id": "maybe",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T15:20:00Z",
+            "quote": "We can maybe pull these out of the public beta: PLAT-1103, AUTH-2059",
+            "regarding": {
+              "kind": "progress",
+              "about": "Hardening list for the VP"
+            }
+          },
+          {
+            "id": "estimates",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T16:00:00Z",
+            "quote": "We met to do some estimation, I'm now working to see what fits in Q3",
+            "regarding": {
+              "kind": "progress",
+              "about": "Hardening work estimates for Q3"
+            }
+          },
+          {
+            "id": "thanks",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T16:05:00Z",
+            "quote": "Thanks!",
+            "regarding": {
+              "kind": "chatter"
+            }
+          }
+        ],
+        "place": {
+          "sizing": "bullets",
+          "maybe": "bullets",
+          "estimates": "bullets"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "sizing",
+              "bullets"
+            ]
+          },
+          {
+            "judged_with": [
+              "estimates",
+              "bullets"
+            ]
+          },
+          {
+            "source_on": [
+              "maybe",
+              "bullets"
+            ]
+          },
+          {
+            "dropped": "thanks"
+          },
+          {
+            "state": [
+              "bullets",
+              "waiting"
+            ]
+          },
+          {
+            "no_tag": [
+              "bullets",
+              "returning"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "praise-is-dropped",
+      "kind": "route",
+      "why": "Praise from someone on the task, in the task's own channel: chatter never reaches the judge",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "bullets",
+            "ask": "Send the VP category-level hardening bullets with Rui Duarte and Tomas Berg",
+            "people": [
+              {
+                "name": "Rui Duarte",
+                "email": "rui@acme.example",
+                "slack_id": "URUI001"
+              },
+              {
+                "name": "Tomas Berg",
+                "email": "tomas@acme.example",
+                "slack_id": "UTOMB01"
+              }
+            ],
+            "wait_on": "Ruy Duarte"
+          }
+        ],
+        "messages": [
+          {
+            "id": "goat",
+            "from": {
+              "name": "Tomas Berg",
+              "email": "tomas@acme.example",
+              "slack_id": "UTOMB01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Rui is the GOAT.",
+            "regarding": {
+              "kind": "chatter"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "goat"
+          },
+          {
+            "state": [
+              "bullets",
+              "waiting"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlabelled-message-is-dropped",
+      "kind": "route",
+      "why": "A message from an extractor before regarding existed: dropped, as before",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "(doc link)"
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "link"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stranger-delivers-nothing",
+      "kind": "route",
+      "why": "Someone on none of the open tasks sends a doc: nothing to judge it against",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "doc",
+            "from": {
+              "name": "Lee Park",
+              "email": "lee@acme.example",
+              "slack_id": "ULEEP01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Spec attached",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Field tags spec doc"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "doc"
+          },
+          {
+            "state": [
+              "spec",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bot-confirmation-is-not-matched",
+      "kind": "route",
+      "why": "An access bot thanks you for acknowledging an agreement: a bot is on no task, so it's dropped. By design for now: the task stays open until you close it",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "agree",
+            "ask": "Acknowledge the data access agreement",
+            "people": [
+              {
+                "name": "Lee Park",
+                "email": "lee@acme.example",
+                "slack_id": "ULEEP01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "bot",
+            "from": {
+              "name": "AccessBot",
+              "slack_id": "UBOT001"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Thanks for acknowledging the agreement!",
+            "regarding": {
+              "kind": "done",
+              "about": "Data access agreement acknowledged"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "bot"
+          },
+          {
+            "state": [
+              "agree",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "same-sender-two-tasks-placed-by-the-work",
+      "kind": "route",
+      "why": "Mina is on two open tasks; her doc goes to the judge with the spec task, and only that one gets it",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          },
+          {
+            "id": "offsite",
+            "ask": "Plan the partner offsite agenda with Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "(doc link)",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Field tags spec doc for webhook tools"
+            }
+          }
+        ],
+        "place": {
+          "link": "spec"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "link",
+              "spec"
+            ]
+          },
+          {
+            "source_on": [
+              "link",
+              "spec"
+            ]
+          },
+          {
+            "state": [
+              "offsite",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "done-asks-before-closing",
+      "kind": "route",
+      "why": "\"Story created\" for the story you were waiting on, as done: it comes back asking whether to close it",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "story",
+            "ask": "Get a story filed for the JSON content-type fix",
+            "people": [
+              {
+                "name": "Rui Duarte",
+                "email": "rui@acme.example",
+                "slack_id": "URUI001"
+              }
+            ],
+            "wait_on": "Rui Duarte"
+          }
+        ],
+        "messages": [
+          {
+            "id": "filed",
+            "from": {
+              "name": "Rui Duarte",
+              "email": "rui@acme.example",
+              "slack_id": "URUI001"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Story created here: PLAT-2291 Accept JSON writes without an exact Content-Type",
+            "regarding": {
+              "kind": "done",
+              "about": "Story for the JSON content-type fix"
+            }
+          }
+        ],
+        "place": {
+          "filed": "story"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "judged_with": [
+              "filed",
+              "story"
+            ]
+          },
+          {
+            "state": [
+              "story",
+              "triage"
+            ]
+          },
+          {
+            "tag": [
+              "story",
+              "looks_done"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "look-back-stops-at-six-hours",
+      "kind": "route",
+      "why": "A doc sent seven hours before the ask that names its sender: too far back to look",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "link",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T08:00:00Z",
+            "quote": "(doc link)",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Field tags spec doc"
+            },
+            "early": true
+          }
+        ],
+        "place": {
+          "link": "spec"
+        }
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "link"
+          },
+          {
+            "state": [
+              "spec",
+              "triage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "own-message-elsewhere",
+      "kind": "route",
+      "why": "Your own status note in a team channel is not news about your own task",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "mine",
+            "from": {
+              "name": "Alex Chen",
+              "email": "alex@acme.example",
+              "slack_id": "UALEX01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Pinged Mina for the spec",
+            "regarding": {
+              "kind": "progress",
+              "about": "Field tags spec doc"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "dropped": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "name": "judge-says-not-this-one",
+      "kind": "route",
+      "why": "A doc from someone on the task, but about something else: the judge sees it and says new, so the task gets nothing",
+      "input": {
+        "now": "2026-10-20T15:00:00Z",
+        "tasks": [
+          {
+            "id": "spec",
+            "ask": "Get the field tags spec doc from Mina Okafor",
+            "people": [
+              {
+                "name": "Mina Okafor",
+                "email": "mina@acme.example",
+                "slack_id": "UMINA01"
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "id": "menu",
+            "from": {
+              "name": "Mina Okafor",
+              "email": "mina@acme.example",
+              "slack_id": "UMINA01"
+            },
+            "ts": "2026-10-20T15:10:00Z",
+            "quote": "Lunch menu for Thursday",
+            "regarding": {
+              "kind": "delivered",
+              "about": "Thursday lunch menu"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "not_source_on": [
+              "menu",
+              "spec"
+            ]
+          },
+          {
+            "state": [
+              "spec",
+              "triage"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

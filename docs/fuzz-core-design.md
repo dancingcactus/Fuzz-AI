@@ -1208,6 +1208,28 @@ at them, even when the message came from the one you were waiting on. A Done or 
 would reopen goes straight to Waiting instead of Triage. It never takes a task from Fuzz or a session, or
 one whose draft waits for your OK, and a `waiting_on` naming you is ignored.
 
+**A message about work, outside the work's thread.** People often answer somewhere other than where they were
+asked: the doc lands in a DM, the status in a team channel. The table above only covers messages in a thread a
+task already holds. Any other message with no new ask carries the extractor's `regarding`: `delivered` (the
+thing or the answer), `progress` (a status on it), `done` (it's finished) or `chatter` (anything else). Chatter
+is dropped, as every such message was before. The rest go to the judge (`matcher.cross_channel`) with up to three
+open tasks that the sender is on: named on one of their sources, or the person a task waits on. These are matched
+by email or Slack ID, never by a name alone, and never for your own messages. The three are the tasks it reads
+most like. The judge says `same` with the task it's about, or `new`, and it's dropped. Once placed:
+
+| Kind | Waiting | Scheduled or Parked | Triage |
+| --- | --- | --- | --- |
+| delivered | Back to Triage as "Reply came in" | Back to Triage | History only |
+| progress | Stays waiting; the check-back moves later, never sooner | History only | History only |
+| done | Back to Triage: "Looks finished. Close it?" | Same | Its card is replaced by that one |
+
+Fuzz never closes a task on a message from outside its thread; `done` only asks. A message can come before its
+task: the doc sent minutes before the meeting summary that asked for it. So when an ask makes a new task, Fuzz
+looks back six hours before the ask (the extractor's own overlap) for such a message from someone on the task
+that found nothing then, and sends it to the judge with the new task. A bot is on no task, so a bot's
+"Thanks for acknowledging" doesn't match anything: by design for now. Scored with no model by `fuzz eval
+updates`; the labels themselves by the extraction eval's `regarding` cases.
+
 **An ask that is over makes no task.** A candidate with `until` ("Can you join the TPR meeting?" until the
 meeting ends) that has passed by the time it's matched is recorded as `lapsed`, with no task and no card. In
 a thread that already has a live task, it's kept there as history. A task made from one carries `expires_at`.

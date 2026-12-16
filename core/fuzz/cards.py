@@ -110,7 +110,9 @@ PUT_OFF_PROMPT = "This keeps coming back. Is something in the way?"
 # Variant tags that only make sense while the task sits in triage.
 TRIAGE_TAGS = {"handed_back", "result", "returning", "reopened", "stale", "review", "check_back", "put_off",
                "found_out", "block", "after_others", "ask_book", "in_the_way", "first_step",
-               "block_end", "missed_block"}
+               "block_end", "missed_block", "looks_done"}
+# someone said, outside the task's thread, that the work is finished (matching's cross_channel): Fuzz asks first
+LOOKS_DONE_PROMPT = "Looks finished. Close it?"
 
 
 def open_cards(core, task_id):
@@ -220,6 +222,9 @@ def sync(core, task_id, where="back"):
         if "missed_block" in tags:
             return create(core, "task", task_id, reason=t.get("reason"), prompt="The block for this went by. Find another time?",
                           suggested="book", where=where)
+        if "looks_done" in tags:
+            return create(core, "task", task_id, reason=t.get("reason"), prompt=LOOKS_DONE_PROMPT, suggested="done",
+                          where=where)
         if "block" in tags:   # booked time has started and you're in Triage: the link on your calendar starts Focus time, and so does this card
             return create(core, "task", task_id, reason=t.get("reason"), suggested="assign",
                           prompt="Your booked time is starting.", where="front" if where == "back" else where)

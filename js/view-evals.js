@@ -1,5 +1,5 @@
 /* Evals: a debugging view of every eval run (docs/evals.md). Runs start from Run now (on the model picked here)
-   or the terminal (fuzz eval run | dupes | senders | drafts | executor | send | recall | dump | series | priority).
+   or the terminal (fuzz eval run | dupes | senders | drafts | executor | send | recall | dump | series | priority | updates).
    #/evals lists the newest run of each surface and every run; #/evals/<id> opens one: what changed against the
    run it was gated on, every case, and why a case failed. Only what's in this store is shown. */
 (function () {
@@ -8,12 +8,12 @@
   var root = null, list = null, detail = null, failed = null, surface = 'all', onlyFailing = true, runId = null, vs = null;
 
   var SURFACES = [['all', 'All'], ['extract', 'Extraction'], ['dupes', 'Duplicates'], ['senders', 'Senders'], ['draft', 'Drafts'], ['executor', 'Executor'],
-    ['send', 'Sender'], ['recall', 'Recall'], ['dump', 'Dump'], ['series_suggest', 'Series'], ['priority', 'Priority']];
+    ['send', 'Sender'], ['recall', 'Recall'], ['dump', 'Dump'], ['series_suggest', 'Series'], ['priority', 'Priority'], ['updates', 'Updates']];
   var NAME = { extract: 'Extraction', dupes: 'Duplicates', senders: 'Senders', draft: 'Drafts', executor: 'Executor',
-    send: 'Sender', recall: 'Recall', dump: 'Dump', series_suggest: 'Series', priority: 'Priority' };
+    send: 'Sender', recall: 'Recall', dump: 'Dump', series_suggest: 'Series', priority: 'Priority', updates: 'Updates' };
   var CMD = { extract: 'fuzz eval run', dupes: 'fuzz eval dupes', senders: 'fuzz eval senders', draft: 'fuzz eval drafts', executor: 'fuzz eval executor',
-    send: 'fuzz eval send', recall: 'fuzz eval recall', dump: 'fuzz eval dump', series_suggest: 'fuzz eval series', priority: 'fuzz eval priority' };
-  var LATEST = ['extract', 'dupes', 'senders', 'draft', 'executor', 'send', 'recall', 'dump', 'series_suggest', 'priority'];
+    send: 'fuzz eval send', recall: 'fuzz eval recall', dump: 'fuzz eval dump', series_suggest: 'fuzz eval series', priority: 'fuzz eval priority', updates: 'fuzz eval updates' };
+  var LATEST = ['extract', 'dupes', 'senders', 'draft', 'executor', 'send', 'recall', 'dump', 'series_suggest', 'priority', 'updates'];
   var NO_MODEL = { dupes: 1, senders: 1, series_suggest: 1, priority: 1 };
   /* The model a run is on: none pinned is the client's default, which can change under it */
   function modelSaid(r) { return r.model || (r.client === 'stub' ? 'stub' : NO_MODEL[r.surface] ? '' : (r.client ? r.client + ' default (not pinned)' : '')); }

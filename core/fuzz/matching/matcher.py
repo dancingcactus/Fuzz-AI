@@ -53,6 +53,15 @@ RESOLVED_CLOSES = ANSWERED_CLOSES + ("waiting",)
 MERGE_CONF = 0.85
 DUP_CONF = 0.60
 
+# A message with no new ask outside any known thread (cross_channel): the extractor's regarding says what it does
+# for work someone owes you. Only tasks its sender is on are looked at, and only the closest few go to the judge.
+UPDATE_SEM_FLOOR = {"hash": 0.05, "ollama": 0.40}
+# A new task looks back this far before its ask for a message from someone on it that found no task then (the
+# extractor's own overlap: each run re-reads six hours)
+LOOKBACK_HOURS = 6
+# done: when a message says the work's finished, the task comes back to ask before Fuzz closes anything
+LOOKS_DONE = ("triage", "scheduled", "parked", "waiting", "deepwork")
+
 UNCHANGING = ("email",)   # sources whose messages are never edited: one signal each, whatever the version
 SOURCE_LABEL = {"email": "Email", "slack": "Slack", "meeting": "Meeting", "calendar": "Calendar", "fuzz": "Fuzz"}
 BRIEF_KEYS = ("context_md", "question", "effort_mins", "energy", "steps")
@@ -136,6 +145,8 @@ def ingest(ctx, signals):
             entities.resolve_candidate(core, cid, s, c, ctx.cfg.get("me", {}), key)
             if kind == "ask":
                 new_ids.append((cid, ask))
+            elif _regarding(s).get("about"):   # what the message is about, to compare with the tasks' asks
+                new_ids.append((cid, _regarding(s)["about"]))
             counts["candidates"] += 1
         who.record(core, s, key, ctx.cfg.get("me", {}))
         from ..memory import extract as mem_extract
@@ -327,7 +338,7 @@ def _decide(ctx, cand, eligible, hits, fam):
         if hits:
             tid = sorted(hits)[0]
             return record(ctx, cand, "anchor", "update", tid, reason="Reply in a thread already linked to this task")
-        return record(ctx, cand, "rule", "discarded", reason="No new ask and no known thread")
+        return cross_channel(ctx, cand, eligible, fam)
 
     until = _until(cand)
     if until and until <= ctx.core.now():
@@ -405,6 +416,116 @@ def _judgment_item(ctx, cand, keep, hits, escore, shared, sem):
     }
 
 
+# ---------------------------------------------------------------- a message about work, outside its thread
+
+def _regarding(s):
+    return s.get("regarding") or {}
+
+
+def cross_channel(ctx, cand, eligible, fam):
+    """A message with no new ask and no known thread. It may still be about work someone owes you, said somewhere
+    else: the doc sent in a DM, a status in another channel, "it's done". The extractor's regarding says which;
+    chatter (thanks, jokes, accepts) is dropped as before. The rest goes to the judge with the few open tasks its
+    sender is on that it reads most like, and the judge says which one it's about, if any."""
+    s = candidate_signal(ctx, cand)
+    kind = _regarding(s).get("kind")
+    if not kind:
+        return record(ctx, cand, "rule", "discarded", reason="No new ask and no known thread")
+    if kind == "chatter":
+        return record(ctx, cand, "rule", "discarded", reason="Chatter: no new ask and no known thread")
+    who_ = (s.get("from") or {}).get("name") or "the sender"
+    pool = expecting(ctx, s, eligible) - _sibling_tasks(ctx, cand)
+    if not pool:
+        return record(ctx, cand, "rule", "discarded", reason=f"No known thread, and no open task involves {who_}")
+    keep, sem = _closest(ctx, cand, pool, fam)
+    if not keep:
+        return record(ctx, cand, "rule", "discarded", reason=f"Nothing open with {who_} reads like this")
+    return _pend_update(ctx, cand, keep, sem)
+
+
+def expecting(ctx, s, eligible):
+    """The open tasks a message's sender is on: named on one of their sources (as sender or one of the people),
+    or the one a task waits on. Matched by who they are (email, Slack ID), so "Westin" on a wait still finds Weston
+    through the sources. Never you: your own messages elsewhere aren't read as news about your own work."""
+    frm = s.get("from") or {}
+    if not frm or entities.sent_by_me(frm, ctx.cfg.get("me", {})):
+        return set()
+    live = {tid for tid, t in eligible.items() if t["state"] in states.LIVE}
+    out = set()
+    eid = entities.lookup_person(ctx.core, frm)
+    if eid:
+        out |= {r["task_id"] for r in ctx.conn.execute(
+            "SELECT DISTINCT so.task_id FROM sources so JOIN mentions m ON m.candidate_id=so.candidate_id "
+            "WHERE so.user_id=? AND so.withdrawn=0 AND so.role!='ignored' AND m.entity_id=?", (_uid(ctx), eid))}
+    out |= {tid for tid in live if eligible[tid]["waiting_on"]
+            and entities.same_person({"name": eligible[tid]["waiting_on"]}, frm)}
+    return out & live
+
+
+def _closest(ctx, cand, pool, fam):
+    """The SHORTLIST_SIZE tasks in pool the message reads most like, over the floor. With no meaning to go on
+    (no embedder, or no vector for it), the ones that changed last: the judge still decides."""
+    sem = stage3_semantic(ctx, cand, pool) or {}
+    if sem:
+        ranked = sorted((t for t in pool if sem.get(t, -1) >= UPDATE_SEM_FLOOR[fam]), key=lambda t: -sem[t])
+        return ranked[:SHORTLIST_SIZE], sem
+    recent = sorted(pool, key=lambda t: tasks.live(ctx.core, t)["updated_at"] or "", reverse=True)
+    return recent[:SHORTLIST_SIZE], {}
+
+
+def _pend_update(ctx, cand, keep, sem):
+    s = candidate_signal(ctx, cand)
+    item = _judgment_item(ctx, cand, keep, {}, {}, {}, sem)
+    reg = _regarding(s)
+    item.update(update={"kind": reg["kind"], "about": reg.get("about")}, deliverables=[], needs_new_ask_test=False)
+    ctx.core.q("UPDATE candidates SET status='pending', pending_item=? WHERE id=?", (json.dumps(item), cand["id"]))
+    return {"outcome": "pending"}
+
+
+def _apply_update_verdict(ctx, cand, v):
+    """same: the message is about that task (one on its shortlist). Anything else: it's dropped, as it would have
+    been without the shortlist."""
+    item = json.loads(cand["pending_item"]) if cand["pending_item"] else {}
+    allowed = {x["task_id"] for x in item.get("shortlist") or []}
+    conf = float(v.get("confidence", 0))
+    target = tasks.live(ctx.core, v["task_id"]) if v.get("task_id") is not None else None
+    if (v.get("verdict") == "same" and target and conf >= DUP_CONF and target["state"] in states.LIVE
+            and (v["task_id"] in allowed or target["id"] in allowed)):
+        return record(ctx, cand, "judge", "update", target["id"], verdict="same", confidence=conf,
+                      reason=v.get("reason"), scores={"judge": conf}, cross=(item.get("update") or {}).get("kind"))
+    return record(ctx, cand, "judge", "discarded", verdict=v.get("verdict"), confidence=conf,
+                  reason=v.get("reason") or "Not about any task on its shortlist", scores={"judge": conf})
+
+
+def replay_cross_channel(ctx, task_id, cand):
+    """A message about work that came before the task for it did: the doc sent in a DM minutes before the meeting
+    summary that asked for it. Once the ask has a task, each message from someone on it, sent from LOOKBACK_HOURS
+    before the ask on, that found no task then and isn't chatter, goes to the judge with this task."""
+    core = ctx.core
+    s = _signal(ctx, cand)
+    start = parse_iso(s["ts"]) if s.get("ts") else core.now()
+    since = iso(start - timedelta(hours=LOOKBACK_HOURS))
+    people = {r["entity_id"] for r in ctx.conn.execute(
+        "SELECT DISTINCT m.entity_id FROM sources so JOIN mentions m ON m.candidate_id=so.candidate_id "
+        "JOIN entities e ON e.id=m.entity_id WHERE so.task_id=? AND so.withdrawn=0 AND e.type='person'", (task_id,))}
+    if not people:
+        return
+    rows = core.q(
+        "SELECT c.*, g.payload sig FROM candidates c JOIN signals g ON g.user_id=c.user_id AND g.key=c.signal_key "
+        "WHERE c.user_id=? AND c.kind='update' AND c.status='decided' AND g.ts>=? "
+        "AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.candidate_id=c.id AND d.outcome!='discarded') "
+        "ORDER BY g.ts, c.id", (_uid(ctx), since)).fetchall()
+    for r in rows:
+        g = json.loads(r["sig"])
+        if _regarding(g).get("kind") in (None, "chatter"):
+            continue
+        frm = g.get("from") or {}
+        if entities.sent_by_me(frm, ctx.cfg.get("me", {})) or entities.lookup_person(core, frm) not in people:
+            continue
+        sem = stage3_semantic(ctx, r, [task_id]) or {}
+        _pend_update(ctx, r, [task_id], sem)
+
+
 def pending_judgments(core, page=1, page_size=10):
     rows = core.q("SELECT pending_item FROM candidates WHERE user_id=? AND status='pending' ORDER BY id",
                   (core.user_id,)).fetchall()
@@ -425,8 +546,9 @@ def _signal(ctx, cand):
 
 
 def record(ctx, cand, stage, outcome, task_id=None, other_task_id=None, verdict=None, confidence=None,
-           reason=None, scores=None, new_title=None):
-    """Log a decision for one candidate and apply its effect. Returns {"outcome": ...}."""
+           reason=None, scores=None, new_title=None, cross=None):
+    """Log a decision for one candidate and apply its effect. Returns {"outcome": ...}. cross: a message the
+    judge placed on a task from outside its thread, by its regarding kind (delivered, progress or done)."""
     core = ctx.core
     if outcome == "merged" and _is_other(cand):
         outcome = "context"
@@ -453,7 +575,7 @@ def record(ctx, cand, stage, outcome, task_id=None, other_task_id=None, verdict=
                     dupes.card_for(core, tid, task_id, reason)
             cards.sync(core, tid)
         elif outcome in ("merged", "update"):
-            attach(ctx, task_id, cand, "update", did, new_title=new_title)
+            attach(ctx, task_id, cand, "update", did, new_title=new_title, cross=cross)
         elif outcome in ("context", "ignored"):
             attach(ctx, task_id, cand, outcome, did)
         elif outcome in ("reopened", "resurfaced"):
@@ -463,6 +585,8 @@ def record(ctx, cand, stage, outcome, task_id=None, other_task_id=None, verdict=
         d = core.one("SELECT task_id FROM decisions WHERE id=?", (did,))
         if d and d["task_id"] is not None:
             replay_early_replies(ctx, d["task_id"], cand)
+            if outcome in ("new", "possible_duplicate", "related"):   # a task born just now
+                replay_cross_channel(ctx, d["task_id"], cand)
     return {"outcome": outcome, "decision_id": did}
 
 
@@ -567,8 +691,9 @@ def _add_anchors(ctx, tid, cand):
         ctx.core.q("INSERT OR IGNORE INTO task_anchors VALUES (?,?)", (a, tid))
 
 
-def attach(ctx, task_id, cand, role, decision_id, new_title=None, reopen=False):
-    """A new signal on an existing task. The state rules from the design's "When a new signal brings a task back"."""
+def attach(ctx, task_id, cand, role, decision_id, new_title=None, reopen=False, cross=None):
+    """A new signal on an existing task. The state rules from the design's "When a new signal brings a task back".
+    cross: the message came from outside the task's thread (cross_channel), and its kind decides what it does."""
     core = ctx.core
     t = tasks.live(core, task_id)
     tid = t["id"]
@@ -584,6 +709,7 @@ def attach(ctx, task_id, cand, role, decision_id, new_title=None, reopen=False):
     ch = events.Changes()
     new_ask = cand["kind"] == "ask"
     back = None   # (type, reason, tag) when the task returns to triage
+    after = ""    # said after the message in the task's log
     answered = (role == "update" and not new_ask and s.get("answers") and t["state"] in ANSWERED_CLOSES
                 and entities.sent_by_me(s.get("from") or {}, ctx.cfg.get("me", {})))
     resolved = (not answered and role == "update" and not new_ask and s.get("resolved")
@@ -595,7 +721,9 @@ def attach(ctx, task_id, cand, role, decision_id, new_title=None, reopen=False):
         if due and (not t["due"] or due < t["due"]):
             ch.task(tid, due=due)
             cards.refresh_schedule_options(core, ch, tid)
-        if reopen:
+        if cross:
+            back, after = _cross_effect(core, ch, t, cross, who)
+        elif reopen:
             theirs = "theirs" in (t.get("variant_tags") or [])
             why = (f"{who} asked something new after you marked this done" if t["state"] == "done"
                    else f"This was someone else's, but now {who} needs you" if theirs
@@ -655,10 +783,33 @@ def attach(ctx, task_id, cand, role, decision_id, new_title=None, reopen=False):
                     data={"candidate_id": cand["id"], "role": role, "decision_id": decision_id, "by": "resolved"})
         cards.sync(core, tid)
     else:
-        events.emit(core, "task.reply_in", task_id=tid, changes=ch, log=("status", text),
-                    data={"candidate_id": cand["id"], "role": role, "decision_id": decision_id})
+        events.emit(core, "task.reply_in", task_id=tid, changes=ch, log=("status", text + after),
+                    data={"candidate_id": cand["id"], "role": role, "decision_id": decision_id,
+                          **({"cross": cross} if cross else {})})
     if role == "update":
         _moments(core, tid, cand)
+
+
+def _cross_effect(core, ch, t, kind, who):
+    """What a message from outside the thread does, once the judge has placed it: (back, after) for attach.
+
+    delivered: what you were waiting on (or put off until) arrived, so the task comes back to you.
+    progress: a status, not the thing. It stays where it is; a wait checks back later, not sooner.
+    done: someone says the work's finished. The task comes back to ask before Fuzz closes anything."""
+    tid = t["id"]
+    if kind == "delivered" and t["state"] in ("waiting", "scheduled", "parked"):
+        return ("task.reply_in", f"{who} sent what this was waiting for", "returning"), ""
+    if kind == "progress" and t["state"] == "waiting":
+        check = tasks.default_check_back(core)
+        if (t.get("schedule_fire_at") or "") < check:
+            ch.task(tid, schedule_fire_at=check)
+        return None, (f". Still waiting on {t.get('waiting_on') or who}; Fuzz checks back "
+                      f"{tasks._when(core, max(check, t.get('schedule_fire_at') or ''))}.")
+    if kind == "done" and t["state"] in LOOKS_DONE:
+        if t["state"] == "triage":   # its card asked something else: this one asks whether it's finished
+            cards.withdraw(core, ch, tid)
+        return ("task.came_back", f"{who} says it's finished. Close it?", "looks_done"), ""
+    return None, ""
 
 
 def _from_asker(ctx, task_id, s):
@@ -706,6 +857,10 @@ def apply_verdicts(ctx, verdicts):
         cand = core.q("SELECT * FROM candidates WHERE id=? AND user_id=?", (v["candidate_id"], _uid(ctx))).fetchone()
         if cand is None or cand["status"] != "pending":
             stats["skipped"] = stats.get("skipped", 0) + 1
+            continue
+        if cand["kind"] == "update":   # a message outside its thread: about one of these tasks, or nothing
+            res = _apply_update_verdict(ctx, cand, v)
+            stats[res["outcome"]] = stats.get(res["outcome"], 0) + 1
             continue
         verdict = v.get("verdict", "new")
         conf = float(v.get("confidence", 0))
