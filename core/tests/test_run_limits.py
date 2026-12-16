@@ -6,10 +6,11 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 from helpers import CoreCase
 
-from fuzz import actions, config, followups, runner, runs
+from fuzz import actions, config, followups, runner, runs, scheduler, tasks
 
 
 class Watch(unittest.TestCase):
@@ -64,9 +65,9 @@ class Limits(CoreCase):
     def test_an_executor_counts_as_running_until_its_limit(self):
         runs.start(self.core, "executor", "scripted")
         self.clock.advance(minutes=config.run_minutes(self.core.config, "executor") - 1)
-        self.assertTrue(followups.executor_running(self.core))
+        self.assertTrue(followups.executor_runs(self.core))
         self.clock.advance(minutes=2)
-        self.assertFalse(followups.executor_running(self.core))
+        self.assertFalse(followups.executor_runs(self.core))
 
 
 class Reap(CoreCase):
@@ -151,3 +152,59 @@ class Prune(CoreCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FillSlots(CoreCase):
+    """A run works its tasks one after another, so slots fill only when runs overlap: tasks waiting start
+    another run while a slot is free (budget.max_working), and none past it."""
+
+    def setUp(self):
+        super().setUp()
+        self.core.update_config(lambda c: c["engine"].update(client="claude-code"))
+
+    def _queued(self, n, gather=False):
+        out = []
+        for i in range(n):
+            tid = tasks.capture(self.core, f"Task {i}", gather=gather)
+            if not gather:
+                tasks.assign(self.core, tid)
+            out.append(tid)
+        return out
+
+    def test_one_run_going_and_tasks_waiting_wants_a_second(self):
+        self._queued(3)
+        runs.start(self.core, "executor", "scripted")
+        self.assertEqual(followups.runs_wanted(self.core), 1, "two slots: the running one, and one more")
+
+    def test_a_run_holding_a_task_leaves_a_slot_for_each_waiting_one(self):
+        self._queued(3)
+        scheduler.claim_next(self.core)   # held by this process, as a run's claim would be
+        self.assertEqual(followups.runs_wanted(self.core), 1)
+        self.core.update_config(lambda c: c["budget"].update(max_working=4))
+        self.assertEqual(followups.runs_wanted(self.core), 2, "only two tasks still wait")
+
+    def test_full_slots_want_none(self):
+        self._queued(3)
+        runs.start(self.core, "executor", "scripted")
+        runs.start(self.core, "executor", "scripted")
+        self.assertEqual(followups.runs_wanted(self.core), 0)
+        self.core.update_config(lambda c: c["budget"].update(max_working=1))
+        self.assertEqual(followups.runs_wanted(self.core), 0)
+
+    def test_a_run_going_for_the_only_task_wants_none(self):
+        self._queued(1)
+        runs.start(self.core, "executor", "scripted")
+        self.assertEqual(followups.runs_wanted(self.core), 0, "the run going claims it")
+
+    def test_captures_start_a_run_per_free_slot(self):
+        self._queued(4, gather=True)
+        with mock.patch("fuzz.engine.run_now") as run:
+            self.assertTrue(followups.kick_executor(self.core, {}))
+        self.assertEqual(run.call_count, 2)
+
+    def test_a_capture_while_a_run_goes_starts_a_second(self):
+        self._queued(3, gather=True)
+        runs.start(self.core, "executor", "scripted")
+        with mock.patch("fuzz.engine.run_now") as run:
+            self.assertTrue(followups.kick_executor(self.core, {}))
+        self.assertEqual(run.call_count, 1)
