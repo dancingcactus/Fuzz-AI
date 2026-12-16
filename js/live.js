@@ -943,6 +943,8 @@
     saveSlots: function (n) { return api('PUT', '/slots', { slots: n }).then(function (r) { Store.setSlots(r.slots); return r; }); },
     engine: function () { return api('GET', '/engine?start=0'); },
     checkEngine: function () { return api('POST', '/engine/check', {}); },
+    models: function () { return api('GET', '/engine/models'); },
+    saveModel: function (role, model) { return api('PUT', '/engine/models', { role: role, model: model || null }); },
     chooseEngine: function (client) { return api('PUT', '/engine', { client: client }); },
     clientAction: function (client, what) { return api('POST', '/engine/clients/' + client + '/' + what, {}); },
     firstRead: function () { return api('POST', '/engine/run', { role: 'extractor' }); },

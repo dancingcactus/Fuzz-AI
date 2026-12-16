@@ -70,6 +70,32 @@ test('Settings → Focus time says what is tracked, and saves when you get thing
   await page.evaluate(() => App.navigate('#/'));
 });
 
+test('Settings → App picks a model for each role, kept for that app', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  const cfgPath = join(home, 'config.json'), was = readFileSync(cfgPath, 'utf8');
+  writeFileSync(cfgPath, JSON.stringify({ ...JSON.parse(was), engine: { client: 'claude-code', model: null } }));
+  try {
+    await page.evaluate(() => App.navigate('#/settings'));
+    await page.locator('#model-extractor').waitFor({ timeout: 15000 });
+    assert.match(await page.locator('#sec-models').textContent(), /Reading your sources for new asks/);
+    assert.equal(await page.locator('#model-executor option[value="opus"]').textContent(), 'Opus (recommended)');
+    assert.equal(await page.locator('#model-split option[value=""]').textContent(), 'Default (Haiku)');
+    await page.selectOption('#model-extractor', 'sonnet');
+    await page.selectOption('#model-split', '__other');
+    await page.fill('#model-other-split', 'claude-haiku-5-5');
+    await page.locator('#sec-models button[type=submit]').click();
+    await page.waitForFunction(() => /Saved/.test(document.querySelector('#said-models').textContent), null, { timeout: 10000 });
+    const r = await api('GET', '/engine/models');
+    assert.deepEqual(r.roles.map(x => [x.role, x.model]), [['executor', ''], ['extractor', 'sonnet'], ['sender', ''], ['ask', ''], ['split', 'claude-haiku-5-5']]);
+    assert.equal(JSON.parse(readFileSync(cfgPath, 'utf8')).roles.extractor.models['claude-code'], 'sonnet');
+    assert.equal(await page.locator('#model-split').inputValue(), '__other');   /* a name not on the list stays under Other */
+    assert.equal(await page.locator('#model-other-split').inputValue(), 'claude-haiku-5-5');
+    assert.deepEqual(page.errors, []);
+  } finally {
+    writeFileSync(cfgPath, was);
+    await page.evaluate(() => App.navigate('#/'));
+  }
+});
+
 test('a tired check-in holds the rest in the core, and a few more brings a stretch back', { skip: !HAVE_UV && 'needs uv' }, async () => {
   await page.evaluate(() => Store.checkin('tired'));
   await page.waitForFunction(() => Store.queue().length === 0, null, { timeout: 10000 });
