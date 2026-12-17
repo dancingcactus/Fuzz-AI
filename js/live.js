@@ -947,6 +947,9 @@
     saveModel: function (role, model) { return api('PUT', '/engine/models', { role: role, model: model || null }); },
     chooseEngine: function (client) { return api('PUT', '/engine', { client: client }); },
     clientAction: function (client, what) { return api('POST', '/engine/clients/' + client + '/' + what, {}); },
+    /* Settings → Updates: this build, main's latest and what changed (core/fuzz/updates.py); moving to it restarts the server */
+    updates: function (refresh) { return api('GET', '/updates' + (refresh ? '?refresh=1' : '')); },
+    applyUpdate: function (target, build) { return api('POST', '/updates/apply', { target: target, build: build }); },
     firstRead: function () { return api('POST', '/engine/run', { role: 'extractor' }); },
     /* Fuzz's own task to find your asks; assigning it starts the listing and the permission cards */
     kickoff: function () { return api('POST', '/onboarding/kickoff', {}); },
