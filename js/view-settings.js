@@ -67,7 +67,7 @@
     var y = window.scrollY;
     root.innerHTML = '<section class="settings" aria-labelledby="set-h">' + backHTML() + '<h1 id="set-h">Settings</h1>' +
       '<p class="meta">What I know about you, what I may do, and how I look. Each part saves on its own.</p>' +
-      meHTML() + vipsHTML() + appHTML() + usageHTML() + updatesHTML() + hoursHTML() + rhythmHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
+      meHTML() + vipsHTML() + appHTML() + updatesHTML() + hoursHTML() + rhythmHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
     window.scrollTo(0, y);
   }
   /* Redraw one section, so what you're typing in another stays put; focus comes back to the same control */
@@ -129,14 +129,9 @@
         ' ' + UI.pill(tag[0], tag[1]) + (c.first_fix && c.installed && c.summary !== 'ready' && !b ? '<small>' + esc(c.first_fix) + '</small>' : '') + '</div><div class="segrow">' + acts + '</div></li>';
     }).join('');
     return section('app', 'App', 'The app I do my work inside, with what you’ve connected there.', '<ul class="set-apps">' + rows + '</ul>' +
-      '<div class="set-actions"><button type="button" class="btn small" data-app="check"' + (busy.check ? ' disabled' : '') + '>' + (busy.check ? 'Checking…' : 'Check again') + '</button><span class="meta set-said" id="said-app" role="status"></span></div>' +
+      '<div class="set-actions"><button type="button" class="btn small" data-app="check"' + (busy.check ? ' disabled' : '') + '>' + (busy.check ? 'Checking…' : 'Check again') + '</button>' +
+      '<a class="btn small linklike" href="#/usage">See usage</a><span class="meta set-said" id="said-app" role="status"></span></div>' +
       modelsHTML() + slotsHTML());
-  }
-  /* Usage: its own page (view-usage.js); here, just the way in */
-  function usageHTML() {
-    if (!Live.on()) return '';
-    return section('usage', 'Usage', 'What my runs have used, day by day: Copilot’s AI credits and Claude Code’s dollars, by role and by model.',
-      '<div class="set-actions"><a class="btn small linklike" href="#/usage">See usage</a></div>');
   }
   /* Installing reloads launchd's jobs, `fuzz serve` among them: wait for a new server, or a quiet few seconds */
   function restarted(before) {
