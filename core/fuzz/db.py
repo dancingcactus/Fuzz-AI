@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   deliverable_id INTEGER,          -- the deliverable it serves (deliverables.py)
   maybe_deliverable_id INTEGER,    -- a deliverable it might serve, waiting on a part_of card
   series_id INTEGER,               -- its primary series (series/): sticky, event-sourced; also touches is worked out when read
+  person_id INTEGER,               -- the person it's for (things.py): You owe them, or Waiting on them; on their page
   title_history TEXT,              -- json list
   created_at TEXT,
   state_changed_at TEXT,
@@ -155,6 +156,28 @@ CREATE TABLE IF NOT EXISTS series_anchors (   -- how Fuzz spots a series beyond 
   label TEXT,
   how TEXT NOT NULL,               -- seed (the cluster it formed from) | added (you) | removed (you; never suggested again)
   removed INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS agenda_items (   -- things to discuss with a person (things.py, docs/one-on-ones.md)
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  person_id INTEGER NOT NULL,      -- a person entity
+  title TEXT NOT NULL,             -- a few words; you can edit it
+  note TEXT,                       -- the line you'd say out loud, folded away
+  rank REAL NOT NULL,              -- the order is the priority: lower is higher up
+  urgent INTEGER,                  -- the Urgent label: 1 on, 0 you took it off, NULL Fuzz decides from the due date
+  why TEXT,                        -- Fuzz's few words on where he put it ("Moved up: due before your next one")
+  state TEXT NOT NULL,             -- open | covered | tasked | let_go | undone
+  task_id INTEGER,                 -- the task it came from (Save for Dana) or turned into
+  series_id INTEGER,
+  source_ref TEXT,                 -- where it came from: a signal key or a URL; a link back, never a copy
+  link TEXT,
+  link_title TEXT,
+  due TEXT,                        -- its own date, when it has one
+  closed_at TEXT,
+  closed_note TEXT,                -- one line on how it closed ("Covered", "You let it go")
+  closed_link TEXT,                -- the moment in the 1:1's recording it was settled, when Fuzz found one
+  carried INTEGER,                 -- how many 1:1 follow-ups said Next time: three asks "Still worth raising?"
+  created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS groups (
   id INTEGER PRIMARY KEY,
@@ -680,7 +703,8 @@ MIGRATIONS = {"runs": [("usage", "TEXT")],
                         ("pushes", "INTEGER"), ("missed_blocks", "INTEGER"),
                         ("deliverable_id", "INTEGER"), ("maybe_deliverable_id", "INTEGER"),
                         ("next_step", "TEXT"), ("session_id", "TEXT"), ("session_launch", "TEXT"), ("session_at", "TEXT"),
-                        ("expires_at", "TEXT"), ("series_id", "INTEGER")],
+                        ("expires_at", "TEXT"), ("series_id", "INTEGER"), ("person_id", "INTEGER")],
+              "agenda_items": [("closed_link", "TEXT"), ("carried", "INTEGER")],
               # the first eval tables went out without these (2026-11-11)
               "eval_cases": [("signal_key", "TEXT"), ("offers", "INTEGER NOT NULL DEFAULT 0"), ("offered_at", "TEXT"),
                              ("quote", "TEXT"), ("withdrawn", "INTEGER NOT NULL DEFAULT 0"),

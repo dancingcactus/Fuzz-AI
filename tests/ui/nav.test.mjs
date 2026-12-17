@@ -221,12 +221,12 @@ test('starting a new task from a search makes it a task and starts the session o
   assert.equal(await page.evaluate(() => Store.inState('deepwork').some(i => i.title === 'Plan the garden party')), true);
 });
 
-test('the menu with Fuzz’s head: Lineup, Series, Artifacts, Settings, Keys and help; Esc and outside clicks close it', async () => {
+test('the menu with Fuzz’s head: Lineup, Series, Your 1:1s, Artifacts, Settings, Keys and help; Esc and outside clicks close it', async () => {
   await open('#/guide');
   await page.click('#menubtn');
   assert.equal(await page.getAttribute('#menubtn', 'aria-expanded'), 'true');
   const items = await page.$$eval('#navmenu [role="menuitem"] b', els => els.map(e => e.textContent));
-  assert.deepEqual(items, ['Lineup', 'Series', 'Artifacts', 'Settings', 'Keys and help']);
+  assert.deepEqual(items, ['Lineup', 'Series', 'Your 1:1s', 'Artifacts', 'Settings', 'Keys and help']);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.menu), 'tasks');
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.menu), 'series');

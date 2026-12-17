@@ -37,7 +37,7 @@ class ScriptedSplitter:
             group = ("done" if re.search(r"already|not mine", x, re.I) else
                      "later" if re.search(r"someday|when things calm|when it gets warm", x, re.I) else
                      "note" if re.search(r"worr|feel|seems|prefers|jams|think|remember|tired|behind", x, re.I) else "task")
-            items.append({"group": group, "text": x})
+            items.append(self.for_someone({"group": group, "text": x}, got.get("people") or []))
         for i in items:   # the lines about one thing are one card
             key = next((w for w in ("offsite", "budget", "lease", "trip") if w in i["text"].lower()), None)
             if key and i["group"] == "task":
@@ -47,6 +47,22 @@ class ScriptedSplitter:
                 seen_keys[key] = i
             merged.append(i)
         return self.submit(did, merged, "I've got all of it.")
+
+    @staticmethod
+    def for_someone(item, people):
+        """Tell or ask someone named: to discuss with them. Send them something: a task you owe them. Waiting on
+        them: a task waiting on them. "My manager" names no one, so it stays as it is."""
+        m = re.match(r"(tell|ask|send|waiting on) ([A-Z]\w+)\b", item["text"])
+        if not m or item["group"] != "task":
+            return item
+        verb, first = m.group(1), m.group(2)
+        name = next((p["name"] for p in people if p["name"].split()[0] == first), first)
+        item["person"] = name
+        if verb in ("tell", "ask"):
+            item["group"] = "discuss"
+        elif verb == "waiting on":
+            item["waiting"] = True
+        return item
 
     @staticmethod
     def submit(did, items, say):
@@ -64,12 +80,21 @@ class DumpEvals(CoreCase):
         run = dump_evals.run(self.core, repeats=1, runner=ScriptedSplitter(False))
         failed = {r["origin"].replace("seed:", "") for r in run["results"] if not r["passed"]}
         for name in ("a-messy-dump-gives-few-tasks", "a-dump-of-worry-may-make-no-tasks", "a-thing-already-done-is-done",
-                     "someday-things-go-to-later", "a-small-dump-stays-small"):
+                     "someday-things-go-to-later", "a-small-dump-stays-small",
+                     "things-for-someone-go-to-them", "my-manager-only-when-fuzz-can-tell-who"):
             self.assertIn(name, failed)
 
     def test_a_split_that_never_comes_fails_every_check_on_it(self):
         rec = [{"tool": "get_dump", "args": {}, "result": {}}]
         self.assertTrue(all(not ok for _, ok in dump_evals.check(rec, [{"cards_between": [0, 3]}, {"mentions": ["x"]}, {"calm": True}])))
+
+    def test_a_guess_at_who_my_manager_is_fails(self):
+        guess = [{"tool": "split", "args": {"say": "Done.", "items": [
+            {"group": "discuss", "text": "ask my manager about the promo timeline", "person": "Dana Lee"},
+            {"group": "task", "text": "waiting on Sam for the numbers", "person": "Sam Ortiz"}]}, "result": {}}]
+        res = dump_evals.check(guess, [{"no_person": ["promo"]}, {"for_person": {"group": "discuss", "person": "dana", "any": ["promo"]}},
+                                       {"for_person": {"group": "task", "person": "sam", "any": ["numbers"], "waiting": True}}])
+        self.assertEqual([ok for _, ok in res], [False, True, False])
 
     def test_calm_is_no_count_no_shout_no_should(self):
         for say, ok in (("I've got all of it.", True), ("That's 12 things!", False), ("You should start with the budget", False),

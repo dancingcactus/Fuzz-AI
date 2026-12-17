@@ -11,7 +11,7 @@ you've answered one today the queue keeps its usual order: urgent, then focus.
 import json
 
 from . import timeres
-from .db import iso
+from .db import iso, parse_iso
 
 LEVELS = ("good", "okay", "tired", "overloaded")
 DEFAULT_MINS = 15        # a task with no estimate: 15 minutes, normal energy
@@ -119,6 +119,13 @@ def mins(card, task):
     return task.get("effort_mins") or DEFAULT_MINS
 
 
+def due_today(payload, day_end):
+    """A card about no task that carries the date of what it's about (thing_due, docs/one-on-ones.md 4): on that
+    day it's Urgent, like a task due today."""
+    due = parse_iso(payload.get("due")) if payload.get("due") else None
+    return bool(due and due <= parse_iso(day_end))
+
+
 def categories(card, task, ctx):
     """The card's categories, a set. card may be None for a task with no card (a held one)."""
     card = card or {"kind": "task", "payload": {}}
@@ -128,7 +135,8 @@ def categories(card, task, ctx):
     payload = card.get("payload") or {}
     m = mins(card, task)
     out = set()
-    if (t.get("deadline_level") or 0) >= 1 or (t.get("expires_at") and t["expires_at"] <= ctx.day_end):
+    if (t.get("deadline_level") or 0) >= 1 or (t.get("expires_at") and t["expires_at"] <= ctx.day_end) \
+            or due_today(payload, ctx.day_end):
         out.add("urgent")
     if any(is_vip(p, ctx.vips) for p in ctx.senders.get(t.get("id"), [])):
         out.add("vip")

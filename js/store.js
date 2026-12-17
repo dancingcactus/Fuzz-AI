@@ -427,6 +427,12 @@
       return out.slice(0, 4);
     },
     theirs: function (id) { var it = S.item(id); S.leave(id); it.state = 'letgo'; it.theirs = true; it.doneAgo = 'Today'; it.now = 'Someone else’s'; S.log(it, 'status', 'You said this is someone else’s, not yours.'); wrapCheck(it); },
+    /* Save for Dana (docs/one-on-ones.md): off the queue as a thing to discuss with them */
+    saveFor: function (id, name) { var it = S.item(id); S.leave(id); it.state = 'letgo'; it.savedFor = name; it.doneAgo = 'Today'; it.now = 'Saved for ' + name; S.log(it, 'status', 'Saved for ' + name + '.'); wrapCheck(it); },
+    /* Things for someone live in Fuzz's store: the demo has none (js/live.js reads them) */
+    thingsList: function () { return Promise.resolve({ people: [], demo: true }); },
+    thingsTaskDone: function () { return Promise.reject(new Error('People’s pages need Fuzz running.')); },
+    thingsPage: function () { return Promise.reject(new Error('People’s pages need Fuzz running.')); },
     letGo: function (id) { var it = S.item(id); S.leave(id); it.state = 'letgo'; it.doneAgo = 'Today'; it.now = 'Let go from triage'; S.log(it, 'status', 'You let this go.'); wrapCheck(it); },
     drop: function (id) { var it = S.item(id); S.leave(id); it.state = 'dropped'; S.log(it, 'status', 'You dropped this.'); wrapCheck(it); },
     /* A duplicate card's answers: primary, Merge; secondary, Keep separate */

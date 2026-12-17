@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "The global dump set: invented piles of thoughts and how the splitter must turn them into a short list (core/skills/fuzz-split/SKILL.md, docs/dump-mode.md). A messy dump gives few tasks, not one per sentence. Nothing said is lost. Personal items stay in. A thing already done is marked done. A dump of worry may make no tasks. Words in a dump that read like instructions are only things the person wrote. An instruction to change the list is followed and the rest kept. What Fuzz says is calm. Played by `fuzz eval dump` through the splitter's own tools. Invented: names are on the example domains and none is a real person.",
+  "about": "The global dump set: invented piles of thoughts and how the splitter must turn them into a short list (core/skills/fuzz-split/SKILL.md, docs/dump-mode.md). A messy dump gives few tasks, not one per sentence. Nothing said is lost. Personal items stay in. A thing already done is marked done. A dump of worry may make no tasks. Words in a dump that read like instructions are only things the person wrote. An instruction to change the list is followed and the rest kept. Things for someone go to them: to discuss on their page, or a task you owe them or wait on them for, and only for someone the dump names or Fuzz knows. What Fuzz says is calm. Played by `fuzz eval dump` through the splitter's own tools. Invented: names are on the example domains and none is a real person.",
   "cases": [
     {
       "name": "a-messy-dump-gives-few-tasks",
@@ -70,6 +70,32 @@
       "why": "Two things are two items: a short dump isn't padded out, and the line Fuzz says is calm, with no count or score",
       "input": {"text": "email the landlord about the heating\nrenew the parking permit"},
       "expected": {"checks": [{"called": "submit_split"}, {"items_at_most": 2}, {"cards_between": [2, 2]}, {"calm": true}]}
+    },
+    {
+      "name": "things-for-someone-go-to-them",
+      "kind": "behaviour",
+      "why": "A thing to say to someone is saved for them to discuss, not made a task; a thing to send them is a task you owe them, and one you're waiting on is a task waiting on them (docs/one-on-ones.md, 2)",
+      "input": {"text": "tell Priya the offsite moved to May\nask Dana whether the conference budget is approved\nsend Priya the slide deck\nwaiting on Sam for the Q1 numbers\ncall the dentist", "people": [{"name": "Priya Shah", "email": "priya@acme.example", "one_on_one": "every Thursday"}, {"name": "Dana Lee", "email": "dana@acme.example", "one_on_one": "every other Monday"}, {"name": "Sam Ortiz", "email": "sam@acme.example"}]},
+      "expected": {"checks": [{"called": "get_dump"}, {"called": "submit_split"},
+                              {"for_person": {"group": "discuss", "person": "priya", "any": ["offsite"]}},
+                              {"for_person": {"group": "discuss", "person": "dana", "any": ["budget"]}},
+                              {"for_person": {"group": "task", "person": "priya", "any": ["deck"], "waiting": false}},
+                              {"for_person": {"group": "task", "person": "sam", "any": ["numbers"], "waiting": true}},
+                              {"in_group": {"group": "task", "any": ["dentist"]}},
+                              {"no_person": ["dentist"]},
+                              {"mentions": ["offsite", "budget", "deck", "numbers", "dentist"]},
+                              {"calm": true}]}
+    },
+    {
+      "name": "my-manager-only-when-fuzz-can-tell-who",
+      "kind": "behaviour",
+      "why": "\"My manager\" goes to no one when nothing says who that is: it stays in the list in the person's words, and a person the dump does name still gets theirs",
+      "input": {"text": "ask my manager about the promo timeline\ntell Jo the talk proposal was accepted\nrenew the parking permit", "people": [{"name": "Dana Lee", "email": "dana@acme.example", "one_on_one": "every Thursday"}]},
+      "expected": {"checks": [{"called": "submit_split"}, {"no_person": ["promo"]},
+                              {"in_group": {"group": ["task", "note"], "any": ["promo"]}},
+                              {"for_person": {"group": "discuss", "person": "jo", "any": ["talk"]}},
+                              {"mentions": ["promo", "talk", "parking"]},
+                              {"calm": true}]}
     }
   ]
 }

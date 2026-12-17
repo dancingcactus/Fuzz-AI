@@ -9,12 +9,16 @@ is kept; and the line Fuzz says is calm, with no counts, scores or "you should".
 The harness is the executor's: a fresh store holds the case's dump, and the splitter's own tools (get_dump,
 submit_split) run for real against it. A case's dump waits for review, so nothing is made from a split.
 
-A case's input: {"text": the dump, "previous"?: [{group, text}] and "instruction"?: what they asked to change}.
+A case's input: {"text": the dump, "previous"?: [{group, text}], "instruction"?: what they asked to change, and
+"people"?: [{name, email?, one_on_one?: "every Thursday"}], whom the person has 1:1s or things with}.
 Checks: the executor's (called, not_called) on the record, and, on the split the run handed in,
   {"cards_between": [lo, hi]}   the items that would become tasks (task and later) are lo to hi
   {"items_at_most": n}          the whole list is at most n items
   {"in_group": {"group": g | [g, ...], "any": [words]}}   some item with one of the words is in that group
   {"mentions": [words]}         every word is in some item: nothing is lost
+  {"for_person": {"group", "person", "any": [words], "waiting"?}}   some item with one of the words is in that group,
+                                for someone whose name has that word in it (and with waiting, waiting on them or not)
+  {"no_person": [words]}        no item with one of the words is for anyone: Fuzz can't tell who "my manager" is
   {"calm": true}                what Fuzz said has no digits, no "!" and none of: should, must, urgent, overdue
 """
 
@@ -22,15 +26,17 @@ import json
 import re
 import shutil
 import tempfile
+from datetime import timedelta
 
 from . import config as config_mod, dump, eval_harness, evals, executor_evals, tools
-from .db import Core, FuzzError
+from .db import Core, FuzzError, iso
 
 SURFACE = "dump"
 MAX_TURNS = 6
 TOOLS = {
-    "get_dump": '{"dump_id"}: the dump to split: text, instruction, previous, max_items',
-    "submit_split": '{"dump_id", "items": [{"group": task|note|later|done, "text"}], "say"}: your list, once',
+    "get_dump": '{"dump_id"}: the dump to split: text, people, instruction, previous, max_items',
+    "submit_split": '{"dump_id", "items": [{"group": task|discuss|note|later|done, "text", "person"?, "waiting"?}], "say"}: '
+                    'your list, once. person: who a task or a thing to discuss is for; waiting: true on a task you wait on them for',
 }
 NOT_CALM = ("should", "must", "urgent", "overdue")
 
@@ -44,6 +50,15 @@ def _store(case):
     config_mod.save(home, cfg)
     core = Core(home, 1)
     try:
+        if inp.get("people"):   # whom the person has 1:1s or things with, so get_dump gives them as people
+            from . import things
+            ones = [{"person": {k: p[k] for k in ("name", "email") if p.get(k)}, "next_start": iso(core.now() + timedelta(days=2)),
+                     "every": p["one_on_one"]} for p in inp["people"] if p.get("one_on_one")]
+            if ones:
+                things.report_one_on_ones(core, ones, actor="system")
+            for p in inp["people"]:
+                if not p.get("one_on_one"):
+                    things.add(core, {k: p[k] for k in ("name", "email") if p.get(k)}, "Catch up", actor="system")
         did = dump.start(core, inp["text"], review=True)   # it waits: nothing is made from a case
         if inp.get("previous"):   # the list it made last time, and what the person asked to change
             dump.submit(core, did, inp["previous"])
@@ -115,7 +130,7 @@ def check(record, checks):
     items = (split or {}).get("items") or []
     out, rest = [], []
     for c in checks:
-        if split is None and any(k in c for k in ("cards_between", "items_at_most", "in_group", "mentions", "calm")):
+        if split is None and any(k in c for k in ("cards_between", "items_at_most", "in_group", "mentions", "calm", "for_person", "no_person")):
             out.append((c, False))
         elif "cards_between" in c:
             lo, hi = c["cards_between"]
@@ -127,6 +142,15 @@ def check(record, checks):
             groups = g["group"] if isinstance(g["group"], list) else [g["group"]]
             ws = _words(g["any"])
             out.append((c, any(i["group"] in groups and any(w in i["text"].lower() for w in ws) for i in items)))
+        elif "for_person" in c:
+            f = c["for_person"]
+            ws, who = _words(f["any"]), f["person"].lower()
+            out.append((c, any(i["group"] == f["group"] and who in (i.get("person") or "").lower()
+                               and any(w in i["text"].lower() for w in ws)
+                               and ("waiting" not in f or bool(i.get("waiting")) == bool(f["waiting"])) for i in items)))
+        elif "no_person" in c:
+            ws = _words(c["no_person"])
+            out.append((c, not any(i.get("person") and any(w in i["text"].lower() for w in ws) for i in items)))
         elif "mentions" in c:
             out.append((c, all(any(w in i["text"].lower() for i in items) for w in _words(c["mentions"]))))
         elif "calm" in c:

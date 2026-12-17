@@ -1188,6 +1188,8 @@ body.onb-bare .onb { padding-top: 10vh; }
 .dump-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dump-item { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .dump-text { min-width: 0; }
+.dump-what { display: grid; min-width: 0; gap: 2px; }
+.dump-for { color: var(--muted); font-size: 13px; font-weight: 600; }
 .dump-kind { max-width: 11em; }
 @media (max-width: 560px) { .dump-item { grid-template-columns: auto 1fr; } .dump-kind { grid-column: 2; max-width: none; } }
 /* The Guide tour: one part at a time, a bubble beside it (or at the bottom when the part is off screen) */
@@ -1605,3 +1607,98 @@ html.calm .empty .ac-next li { animation: none; }
 .debug-clock select { font: inherit; color: var(--ink); background: var(--bg); border: 0; border-radius: 999px; padding: 2px 8px; max-width: 170px; }
 .debug-clock.busy { opacity: .6; pointer-events: none; }
 
+
+/* ---------- Things for someone (js/view-people.js, docs/one-on-ones.md): Your 1:1s and a person's page ---------- */
+.view--people { max-width: 760px; }
+.people-page { display: flex; flex-direction: column; gap: 18px; }
+.pp-week { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.pp-card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; background: var(--surface); border: var(--bw) solid var(--line); border-radius: 18px; }
+.pp-card h2 { margin: 0; font-family: var(--font-display); font-size: 18px; }
+.pp-card h2 a { color: var(--ink); text-decoration: none; }
+.pp-card h2 a:hover, .pp-card h2 a:focus-visible { text-decoration: underline; text-decoration-color: var(--accent); }
+.pp-card .meta { margin: 0; }
+.pp-top { margin: 4px 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.pp-cardfoot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+.pp-head { display: flex; gap: 14px; align-items: center; }
+.pp-head h1 { margin: 0; font-family: var(--font-display); font-size: 24px; }
+.pp-head .meta { margin: 2px 0 0; }
+.pp-av { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--chip, var(--field)); display: grid; place-items: center; font-family: var(--font-display); font-size: 20px; font-weight: 800; }
+.pp-things { margin: 4px 0 0; font-family: var(--font-display); font-size: 19px; }
+.pp-add { display: flex; gap: 8px; }
+.pp-add input { flex: 1; min-height: 44px; border-radius: 12px; border: var(--bw2, 2px) solid var(--line); background: var(--field); padding: 8px 12px; font: inherit; color: var(--ink); }
+.pp-sec h3, .pp-hist h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 16px; }
+.pp-sec > .meta { margin: 0; }
+.pp-list { list-style: none; margin: 0; padding: 0; }
+.pp-item { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 8px; align-items: center; padding: 9px 4px; border-top: var(--bw) solid var(--line); border-radius: 10px; }
+.pp-list.ranked .pp-item { grid-template-columns: 28px 22px 1fr auto auto; cursor: grab; }
+.pp-item:first-child { border-top: 0; }
+.pp-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pp-item.pp-over { box-shadow: inset 0 3px 0 var(--accent); }
+.pp-item.done .pp-t { text-decoration: line-through; color: var(--muted); }
+.pp-num { font-family: var(--font-display); color: var(--muted); text-align: center; }
+.pp-t { font-weight: 600; min-width: 0; }
+.pp-t small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.pp-note { font-weight: 400; font-size: 13px; color: var(--muted); }
+.pp-note summary { cursor: pointer; width: fit-content; }
+.pp-go { font-size: 13px; white-space: nowrap; }
+.pp-tick { width: 26px; height: 26px; padding: 0; border: var(--bw2, 2px) solid var(--muted); border-radius: 7px; background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+.pp-tick:hover { border-color: var(--done); }
+.pp-tick.on { background: var(--done); border-color: var(--done); }
+.pp-tick.on::after { content: ""; width: 10px; height: 6px; border: 2.5px solid var(--surface); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+.pp-urg { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: var(--bw) solid var(--ink); margin-right: 6px; vertical-align: 1px; }
+.pp-more { position: relative; }
+.pp-more .menu { position: absolute; right: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; min-width: 180px; padding: 6px; background: var(--surface); border: var(--bw) solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.pp-more .menu[hidden] { display: none; }
+.pp-more .menu button { text-align: left; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--ink); cursor: pointer; }
+.pp-more .menu button:hover, .pp-more .menu button:focus-visible { background: var(--field); }
+.pp-edit { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.pp-edit input { min-height: 40px; border-radius: 10px; border: var(--bw2, 2px) solid var(--line); background: var(--field); padding: 6px 10px; font: inherit; color: var(--ink); }
+.pp-edit-acts { display: flex; gap: 8px; }
+.pp-hist details { border-top: var(--bw) solid var(--line); padding: 6px 0; }
+.pp-hist summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+.pp-hist ul { margin: 4px 0 8px; padding-left: 20px; }
+.pp-how { color: var(--done); font-weight: 700; }
+/* the morning of a 1:1, in Triage (js/view-triage.js oneOnOneHTML) */
+.oo h3 { margin: 14px 0 4px; font-family: var(--font-display); font-size: 16px; }
+.oo-list { list-style: none; margin: 0; padding: 0; }
+.oo-list li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 7px 2px; border-top: var(--bw) solid var(--line); }
+.oo-list li:first-child { border-top: 0; }
+.oo-list li.oo-gone { opacity: .45; text-decoration: line-through; }
+.oo-n { font-family: var(--font-display); color: var(--muted); text-align: center; }
+.oo-t { font-weight: 600; }
+.oo-t small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.oo-found { margin-top: 14px; padding-top: 6px; border-top: var(--bw) dashed var(--line); }
+.oo-found .meta { margin: 6px 0 2px; }
+.oo-fb { display: flex; gap: 6px; }
+.oo-list.ranked li[draggable] { cursor: grab; }
+.oo-add { display: flex; gap: 8px; margin: 8px 0 4px; }
+.oo-add input { flex: 1; min-height: 40px; border-radius: 10px; border: var(--bw2, 2px) solid var(--line); background: var(--field); padding: 6px 10px; font: inherit; color: var(--ink); }
+/* the meeting view: the same lines, large (js/view-people.js) */
+.person-one.meeting .pp-item { padding: 14px 4px; font-size: 20px; }
+.person-one.meeting .pp-t small { font-size: 15px; }
+.person-one.meeting .pp-tick { width: 32px; height: 32px; }
+.person-one.meeting .pp-item { grid-template-columns: 36px 26px 1fr auto; }
+.person-one.meeting .pp-list:not(.ranked) .pp-item { grid-template-columns: 36px 1fr auto; }
+
+/* After a 1:1 (js/view-triage.js, docs/one-on-ones.md 6): may Fuzz read transcripts, and the follow-up */
+.perm { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 6px; padding: 12px 14px; border-left: 3px solid var(--line); font-size: 14px; }
+.perm dt { font-family: var(--font-display); font-weight: 800; }
+.perm dd { margin: 0; }
+.fu-list { margin: 8px 0 10px; }
+.fu { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 11px 4px; border-top: var(--bw) solid var(--line); align-items: start; }
+.fu:first-child { border-top: 0; }
+.fu-t { font-weight: 600; }
+.fu-kind { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.fu-heard { grid-column: 1; font-size: 13px; color: var(--muted); }
+.fu-heard.unsure { font-style: italic; }
+.fu-heard a, .fu-at { white-space: nowrap; }
+.fu-pick { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: var(--bw2) solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.fu-pick.is-covered, .fu-pick.is-done { border-color: var(--done); color: var(--done); }
+.fu-pick.is-owe { border-color: var(--accent); color: var(--accent); }
+.fu-pick.is-wait { border-color: var(--wait); color: var(--wait); }
+.fu-pick.is-let_go { color: var(--muted); }
+.fu-pick.blank { border-style: dashed; color: var(--muted); }
+.fu-pick .chev { font-size: 11px; opacity: .8; }
+.fu-menu { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; background: var(--field); border-radius: 12px; padding: 8px; }
+.fu-menu[hidden] { display: none; }
+.fu-menu .on { border-color: var(--ink); }

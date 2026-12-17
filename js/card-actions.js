@@ -27,6 +27,7 @@
     cal: SV + '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
     back: SV + '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/></svg>',
     send: SV + '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+    talk: SV + '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
     leaf: SV + '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14"/><path d="M5 19l7-7"/></svg>'
   };
   var CHEVRON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -47,6 +48,7 @@
     park:         { label: 'Park it', key: 'P', theme: 'clear', what: 'Out of triage with no date. It waits in Parked until someone follows up, or you bring it back.' },
     waiting:      { label: 'Waiting on someone', key: 'W', theme: 'clear', what: 'You’re blocked until they get back to you. Fuzz checks back.' },
     theirs:       { label: 'Not mine', key: 'X', theme: 'clear', what: 'It’s someone else’s to do. Fuzz lets it go, and brings it back if a new ask needs you.' },
+    savefor:      { label: 'Save to discuss', key: 'O', theme: 'clear', icon: 'talk', what: 'Off the queue, on their page for the next time you talk.' },
     letgo:        { label: 'Let it go', key: 'L', theme: 'clear', icon: 'leaf', what: 'Off your list. You can bring it back from Let go.' },
     keepparked:   { label: 'Keep it parked', key: null, theme: 'when', what: 'Stays parked. Fuzz won’t ask again for a few weeks.' },
     clarify:      { label: 'Bring it back', key: null, theme: 'who', icon: 'back', what: 'It’s an ordinary card again, first in line.' },

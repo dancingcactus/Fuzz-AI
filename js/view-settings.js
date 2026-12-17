@@ -51,8 +51,9 @@
   function load() {
     return Promise.all([Live.me(), Live.engine(), Live.hours(), Live.setup(true), Live.slots().catch(function () { return null; }),
       Live.lessons().catch(function () { return null; }), Live.vips(), Live.voice(), Live.rhythm().catch(function () { return null; }),
+      (Live.peopleSettings ? Live.peopleSettings() : Promise.resolve(null)).catch(function () { return null; }),
       Live.models().catch(function () { return null; })]).then(function (r) {   /* a core from before lessons has no /lessons, nor VIPs, nor voice */
-      data = { me: r[0], engine: r[1], hours: r[2], setup: r[3], slots: r[4], lessons: r[5] ? r[5].lessons : null, vips: r[6], voice: r[7], rhythm: r[8], models: r[9] };
+      data = { me: r[0], engine: r[1], hours: r[2], setup: r[3], slots: r[4], lessons: r[5] ? r[5].lessons : null, vips: r[6], voice: r[7], rhythm: r[8], people: r[9], models: r[10] };
       return data;
     });
   }
@@ -67,13 +68,13 @@
     var y = window.scrollY;
     root.innerHTML = '<section class="settings" aria-labelledby="set-h">' + backHTML() + '<h1 id="set-h">Settings</h1>' +
       '<p class="meta">What I know about you, what I may do, and how I look. Each part saves on its own.</p>' +
-      meHTML() + vipsHTML() + appHTML() + updatesHTML() + hoursHTML() + rhythmHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
+      meHTML() + vipsHTML() + appHTML() + updatesHTML() + hoursHTML() + rhythmHTML() + peopleHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
     window.scrollTo(0, y);
   }
   /* Redraw one section, so what you're typing in another stays put; focus comes back to the same control */
   var FN = null;
   function repaint(id) {
-    FN = FN || { me: meHTML, vips: vipsHTML, app: appHTML, updates: updatesHTML, hours: hoursHTML, rhythm: rhythmHTML, slots: slotsHTML, models: modelsHTML, sources: sourcesHTML, folder: folderHTML, look: lookHTML, learned: learnedHTML, voice: voiceHTML };
+    FN = FN || { me: meHTML, vips: vipsHTML, app: appHTML, updates: updatesHTML, hours: hoursHTML, rhythm: rhythmHTML, people: peopleHTML, slots: slotsHTML, models: modelsHTML, sources: sourcesHTML, folder: folderHTML, look: lookHTML, learned: learnedHTML, voice: voiceHTML };
     var el = root && root.querySelector('#sec-' + id); if (!el) return;
     var a = document.activeElement, key = a && el.contains(a) ? ['id', 'data-src', 'data-tool', 'data-hmode', 'data-rbest', 'data-slots', 'data-app', 'data-list', 'data-choose', 'data-look-theme', 'data-look-mode', 'data-look-contrast'].map(function (k) { return a.getAttribute(k) ? '[' + k + '="' + a.getAttribute(k) + '"]' : ''; }).join('') : '';
     var grp = a && a.getAttribute && a.getAttribute('data-group');
@@ -275,6 +276,14 @@
       '<p class="meta">' + (r.triage ? 'Triage time is at ' + esc(r.triage.at) + ' on working days, and stays there. ' : '') + (up ? up + ' coming up on your calendar. ' : 'Nothing is on your calendar yet. ') +
         (aimed ? 'Lately I’ve been aiming at ' + esc(aimed.toLowerCase()) + ' instead, because that’s where the time has been used.' : '') + '</p>' +
       '<p class="meta"><b>What I keep track of:</b> whether you opened Focus time or Triage time when it started, and how many minutes you worked and whether you finished something. Nothing else, and nothing leaves this Mac. I only use it to choose when to put the next week. It never changes what is already on your calendar, and it isn’t a score: a block you skip is not a mark against you.</p>');
+  }
+  /* ---------- People: your 1:1s (docs/one-on-ones.md) ---------- */
+  function peopleHTML() {
+    var p = data.people; if (!p) return '';   /* a core from before 1:1s */
+    return section('people', 'People', 'Things for someone, and your 1:1s.',
+      '<label class="check"><input type="checkbox" id="set-transcripts"' + (p.read_transcripts ? ' checked' : '') + '> <span><b>Read 1:1 transcripts from Google Meet</b>' +
+      '<small>Fill in the follow-up from what was said. I keep a link and one line, never the transcript.</small></span></label>' +
+      '<span class="meta set-said" id="said-people" role="status"></span>');
   }
   function saveHours() {
     var e = hoursEdit;
@@ -603,6 +612,10 @@
     if (t.id === 'look-font') return App.setCodeFont(t.value);
     if (t.id === 'look-calm') return App.setCalm(t.checked);
     if (t.id === 'set-voice') return voiceAction('enabled', t.checked);
+    if (t.id === 'set-transcripts') {
+      return Live.peopleSet({ read_transcripts: t.checked }).then(function (r) { data.people = r; repaint('people'); said('people', r.read_transcripts ? 'On. I’ll read the next one after it ends.' : 'Off. I’ll follow up from what you ticked.'); },
+        function (err) { t.checked = !t.checked; said('people', 'That didn’t save: ' + err.message); });
+    }
     if (t.dataset.modelRole) { var o = root.querySelector('#model-other-' + t.dataset.modelRole); o.hidden = t.value !== OTHER; if (!o.hidden) o.focus(); return; }
     if (t.id === 'h-from') hoursEdit.from = parseFloat(t.value);
     else if (t.id === 'h-until') hoursEdit.until = parseFloat(t.value);

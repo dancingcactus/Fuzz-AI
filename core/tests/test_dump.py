@@ -177,6 +177,70 @@ class Dump(CoreCase):
         self.assertEqual(len(dump.view(self.core, did)["task_ids"]), 3)
 
 
+class DumpForSomeone(CoreCase):
+    """Dump mode sorts things for someone (docs/one-on-ones.md, 2): "tell Priya about…" to discuss with Priya, "send
+    Priya the deck" as a task you owe Priya, "waiting on Sam for…" as a task you're waiting on Sam for."""
+
+    PEOPLE = [{"group": "discuss", "text": "Tell Priya about the reorg timeline", "person": "Priya Shah"},
+              {"group": "task", "text": "Send Priya the deck", "person": "Priya Shah"},
+              {"group": "task", "text": "Get the Q1 numbers from Sam", "person": "Sam Ortiz", "waiting": True},
+              {"group": "task", "text": "Call the dentist"}]
+
+    def setUp(self):
+        super().setUp()
+        from fuzz import things
+        self.things = things
+        self.priya = things.resolve(self.core, {"name": "Priya Shah", "email": "priya@acme.example"})
+        things.report_one_on_ones(self.core, [{"person": {"name": "Priya Shah", "email": "priya@acme.example"},
+                                               "next_start": "2026-10-22T14:00:00Z", "every": "every Thursday"}])
+
+    def test_the_splitter_is_given_the_people_it_may_name(self):
+        did = dump.start(self.core, "tell priya about the reorg")
+        self.assertEqual(dump.get_for_splitter(self.core, did)["people"],
+                         [{"name": "Priya Shah", "email": "priya@acme.example", "one_on_one": "every Thursday"}])
+
+    def test_each_goes_where_it_belongs_and_one_undo_takes_it_all_back(self):
+        did = dump.start(self.core, "tell priya about the reorg; send her the deck; waiting on sam for numbers; dentist")
+        out = dump.submit(self.core, did, self.PEOPLE, "Got it.")
+        pg = self.things.page(self.core, self.priya)
+        self.assertEqual([d["title"] for d in pg["discuss"]], ["Tell Priya about the reorg timeline"])
+        self.assertEqual([t["title"] for t in pg["owe"]], ["Send Priya the deck"])
+        sam = self.things.resolve(self.core, "Sam Ortiz")
+        self.assertEqual([t["title"] for t in self.things.page(self.core, sam)["waiting"]], ["Get the Q1 numbers from Sam"])
+        self.assertEqual(len(out["task_ids"]), 3, "the thing to discuss isn't a task")
+        self.assertEqual(out["saved_for"], [self.priya])
+        self.assertEqual(dump.view(self.core, did)["saved_for"], [{"id": self.priya, "first": "Priya"}])
+        self.assertEqual(events.check_replay(self.core), [])
+        actions.undo(self.core)
+        pg = self.things.page(self.core, self.priya)
+        self.assertEqual((pg["discuss"], pg["owe"]), ([], []))
+        self.assertEqual(titles(self.core), [])
+
+    def test_the_review_shows_them_and_a_regroup_drops_the_person(self):
+        did = dump.start(self.core, "tell priya about the reorg", review=True)
+        dump.submit(self.core, did, self.PEOPLE[:2])
+        items = dump.view(self.core, did)["items"]
+        self.assertEqual([(i["group"], i.get("person")) for i in items], [("discuss", "Priya Shah"), ("task", "Priya Shah")])
+        dump.commit(self.core, did, changes=[{"id": 1, "group": "note"}])
+        self.assertEqual(self.things.page(self.core, self.priya)["discuss"], [])
+
+    def test_only_one_that_names_someone_can_be_to_discuss(self):
+        did = dump.start(self.core, "x", review=True)
+        dump.submit(self.core, did, [{"group": "task", "text": "Call the dentist"}])
+        with self.assertRaises(FuzzError):
+            dump.commit(self.core, did, changes=[{"id": 1, "group": "discuss"}])
+        with self.assertRaises(FuzzError):
+            dump.submit(self.core, dump.start(self.core, "y"), [{"group": "discuss", "text": "Tell someone"}])
+        with self.assertRaises(FuzzError):
+            dump.submit(self.core, dump.start(self.core, "z"), [{"group": "note", "text": "A note", "person": "Priya"}])
+
+    def test_a_name_thats_you_stays_a_task(self):
+        me = self.core.config["me"]["names"][0]
+        did = dump.start(self.core, "x")
+        out = dump.submit(self.core, did, [{"group": "discuss", "text": "Remind myself about the reorg", "person": me}])
+        self.assertEqual(len(out["task_ids"]), 1)
+
+
 class DumpHttp(Server):
     def test_start_review_commit_and_undo_over_http(self):
         core = self.srv.app.core(1)

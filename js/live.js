@@ -284,6 +284,8 @@
       cardId: c ? c.id : null, cardKind: c ? c.kind : null, cardOptions: c ? c.options : [],
       scheduleOptions: c && c.schedule_options && c.schedule_options.length ? c.schedule_options : null,
       /* a late ask from a thread whose reply is waiting for your OK: it can join that reply */
+      /* a thing to say to someone, not do: Fuzz suggests Save for Dana as the lead (docs/one-on-ones.md, 2) */
+      saveSuggest: c && c.payload && c.payload.save_for && state === 'triage' ? c.payload.save_for : null,
       joinReply: !!(c && (c.options || []).indexOf('add_to_reply') > -1), joinReason: c && c.options && c.options.indexOf('add_to_reply') > -1 ? c.reason : '',
       /* its size, "≈ 1½ h · 6 steps", and whether it's big (the core's call) */
       effortMins: t.effort_mins || null, stepCount: t.step_count || null, gaps: t.gaps || [],
@@ -481,14 +483,14 @@
        Fuzz's memory (same person?, what is this?, was this a decision?, which is right?) */
     cards.forEach(function (c) {
       var check = CHECK_KINDS.indexOf(c.kind) > -1, memory = check || MEMORY_KINDS.indexOf(c.kind) > -1;
-      var series = SERIES_KINDS.indexOf(c.kind) > -1, rhythm = RHYTHM_KINDS.indexOf(c.kind) > -1;
-      if (c.task || (['deliverable', 'week_plan', 'deliverable_new'].indexOf(c.kind) < 0 && !memory && !series && !rhythm)) return;
+      var series = SERIES_KINDS.indexOf(c.kind) > -1, rhythm = RHYTHM_KINDS.indexOf(c.kind) > -1, oneOnOne = ['one_on_one', 'one_on_one_ask', 'one_on_one_followup', 'thing_stale', 'things_done', 'things_send', 'thing_due'].indexOf(c.kind) > -1;
+      if (c.task || (['deliverable', 'week_plan', 'deliverable_new'].indexOf(c.kind) < 0 && !memory && !series && !rhythm && !oneOnOne)) return;
       var id = 'c' + c.id;
       /* "Same as an existing one" needs a picker this card doesn't have yet; Not sure yet is the way out */
       var opts = (c.options || []).filter(function (o) { return !(memory && o === 'same_as'); });
-      items.push({ id: id, kind: 'deliv', cardKind: c.kind, cardId: c.id, cardOptions: opts, state: 'triage', memory: memory, series: series, rhythm: rhythm,
+      items.push({ id: id, kind: 'deliv', cardKind: c.kind, cardId: c.id, cardOptions: opts, state: 'triage', memory: memory, series: series, rhythm: rhythm, oneOnOne: oneOnOne,
         title: c.prompt, ask: c.prompt, incoming: c.reason || '', payload: c.payload || {}, suggested: c.suggested,
-        source: check ? 'Fuzz’s spot check' : memory ? 'Fuzz’s memory' : series ? 'Your series' : rhythm ? 'Your Focus time' : 'Your deliverables', who: '', age: '', log: [], sources: [], people: [], context: [], conversation: [], code: [] });
+        source: check ? 'Fuzz’s spot check' : memory ? 'Fuzz’s memory' : series ? 'Your series' : rhythm ? 'Your Focus time' : oneOnOne ? (c.reason || 'Your 1:1') : 'Your deliverables', who: '', age: '', log: [], sources: [], people: [], context: [], conversation: [], code: [] });
       keep[id] = true;
     });
     var order = [], seen = {};
@@ -735,6 +737,40 @@
       gen++;
       return write(function () { return api('POST', '/deliverables/' + coreId + '/' + what, body || {}); }).then(syncThenRefresh);
     };
+    /* Things for someone (docs/one-on-ones.md): Your 1:1s, a person's page, and what you do there. Each write
+       returns the page as it is now, and offers Undo in the header for its change (undo_group). */
+    S.thingsList = function () { return api('GET', '/people/things'); };
+    S.thingsPage = function (pid) { return api('GET', '/people/' + pid + '/things'); };
+    function thingsWrite(path, body, undoLabel) {
+      gen++;
+      return write(function () { return api('POST', path, body || {}); }).then(function (r) { soon(0); return offerSeriesUndo(r, undoLabel); });
+    }
+    /* The 1:1 card: keep (saved to discuss) or skip one Fuzz found */
+    S.thingsFound = function (pid, key, keep, undoLabel) { return thingsWrite('/people/' + pid + '/found/' + encodeURIComponent(key) + '/' + (keep ? 'keep' : 'skip'), {}, undoLabel); };
+    S.thingsAdd = function (pid, body, undoLabel) { return thingsWrite('/people/' + pid + '/things', body, undoLabel); };
+    /* Ticking a task on a person's page: it's done, with Undo like any other */
+    S.thingsTaskDone = function (tid, title) {
+      gen++;
+      return write(function () { return api('POST', '/tasks/' + tid + '/done', {}); }, title).then(function (r) { syncThenRefresh(); return offerSeriesUndo({}, 'Done: ' + title); });
+    };
+    S.thingsAction = function (itemId, what, body, undoLabel) { return thingsWrite('/things/' + itemId + '/' + what, body, undoLabel); };
+    /* New task's "for Dana: …", "I owe Dana: …" and "waiting on Dana: …" */
+    S.thingsCapture = function (text) {
+      return thingsWrite('/things', { text: text }, null).then(function (r) { syncThenRefresh(); return r; });
+    };
+    S.isThing = function (text) { return /^\s*(for|i owe|owe|waiting on|wait on)\s+[^:\n]{1,60}:\s*\S/i.test(text || ''); };
+    /* Save for Dana, from a card's Done menu: the card leaves; Fuzz says where it went once the core has it */
+    var saveFor = S.saveFor;
+    S.saveFor = function (id, name) {
+      var it = S.item(id), tid = it && it.coreId;
+      saveFor.apply(S, arguments);
+      if (!tid) return Promise.resolve(null);
+      gen++;
+      return write(function () { return api('POST', '/tasks/' + tid + '/save_for', { person: name }); }, it.title).then(function (r) {
+        syncThenRefresh();
+        return api('GET', '/tasks/' + tid).then(function (t) { return t && t.for_person; }, function () { return null; });
+      });
+    };
     /* "Same as…": this task merges into the one you picked; Undo splits it back out */
     wrap('sameAs', function (id, otherCoreId) {
       var tid = (S.item(id) || {}).coreId;
@@ -896,6 +932,9 @@
     /* How a Focus time session went, so the block it was in can be judged productive (core/fuzz/rhythm.py) */
     rhythm: function () { return api('GET', '/rhythm'); },
     rhythmSet: function (best) { return api('PUT', '/rhythm', { best: best }); },
+    /* Settings › People: whether Fuzz reads 1:1 transcripts (core/fuzz/things.py) */
+    peopleSettings: function () { return api('GET', '/people/settings'); },
+    peopleSet: function (body) { return api('PUT', '/people/settings', body); },
     rhythmSeen: function () { return api('POST', '/rhythm/seen', {}).catch(function () {}); },
     rhythmOutcome: function (minutes, finished) { return api('POST', '/rhythm/outcome', { minutes: minutes, finished: !!finished }); },
     /* The Guide: what Fuzz did on its own while you were away (at least the last two hours) */

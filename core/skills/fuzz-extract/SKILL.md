@@ -1,7 +1,7 @@
 ---
 name: fuzz-extract
 description: Run Fuzz extraction. Reads the person's email, Slack and meeting summaries since the last run with your own connectors, turns each ask into a signal, and judges which existing Fuzz task each ask belongs to. Use when asked to "run Fuzz extraction", "pull my asks into Fuzz" or "update Fuzz from email and Slack".
-prompt_version: extract-0.22
+prompt_version: extract-0.23
 ---
 
 # Fuzz extraction
@@ -13,7 +13,7 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`extract-0.22`). It returns the person's
+1. **`whoami`**, passing this skill's `prompt_version` (`extract-0.23`). It returns the person's
    names, email addresses, Slack IDs and the folders to read. Use these; never guess who they are.
    When it gives `me_wanted` (`slack_id`, `email` or both), Fuzz doesn't know that account of theirs
    yet, and can't tell their own replies from anyone else's there. Read the profile each connector
@@ -81,6 +81,11 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
      calendar connector; with nothing to look up, the message's time plus an hour. Send it even when
      that time has passed: Fuzz makes no task for an ask that was over before it saw it, and lets go of
      one the person never got to. Not for a deadline that still matters after it passes (that's `due`).
+   - When the ask is a thing to say to one person rather than do (ask Dana about the budget, tell Priya
+     the talk was accepted, feedback for Jo on the kickoff), add `say_to`: `{"person": {"name", "email"?},
+     "kind": "question" | "tell" | "feedback"}`, the person it's to be said to, not the sender. Fuzz may
+     then suggest saving it for their next 1:1. Not for work that has to be done first (send Dana the
+     deck), and not for a reply the sender is waiting on.
    - No new ask (a thank-you, an FYI) means `"candidates": []`. Still send the signal.
    - Someone chasing an earlier ask ("any update on the vendor list?", "following up on this", "bump")
      gets `"nudge": true` on the signal. Fuzz brings a parked task back for it. If the nudge isn't in

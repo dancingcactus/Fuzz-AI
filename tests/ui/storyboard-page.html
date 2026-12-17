@@ -80,6 +80,15 @@ dialog{border:0;padding:0;background:transparent;max-width:min(96vw,1400px)}
 dialog::backdrop{background:rgb(0 0 0/.75)}
 dialog img{display:block;max-width:100%;max-height:90vh;border-radius:8px}
 dialog p{color:#fff;margin:8px 0 0;font-size:15px}
+/* The diagram follows the page's theme: mermaid's own colours are fixed at render, so these win */
+.diagram svg .transition{stroke:var(--muted)!important}
+.diagram svg marker path,.diagram svg [id$=barbEnd] path{fill:var(--muted)!important;stroke:var(--muted)!important}
+.diagram svg .node rect,.diagram svg rect.basic,.diagram svg .label-container{fill:var(--surface)!important;stroke:var(--line)!important}
+.diagram svg .nodeLabel,.diagram svg .edgeLabel,.diagram svg text{color:var(--ink)!important;fill:var(--ink)!important}
+.diagram svg .edgeLabel,.diagram svg .edgeLabel p,.diagram svg .labelBkg{background:var(--surface)!important}
+.diagram svg .edgeLabel rect{fill:var(--surface)!important;opacity:1!important}
+.diagram svg circle.state-start,.diagram svg .state-end{fill:var(--ink)!important;stroke:var(--ink)!important}
+.diagram svg .end-state-inner{fill:var(--surface)!important}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr);gap:16px}.rail{position:static}}
 </style>
 

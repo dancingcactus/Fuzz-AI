@@ -48,6 +48,9 @@ def whoami(core, role, prompt_version=None, client=None):
             **({"calendar": _calendar_ask(core)} if role == "executor" else {}),
             **({"deliverables_to_check": _to_check(core)} if role == "executor" else {}),
             **({"series_to_check": _series_to_check(core)} if role == "executor" else {}),
+            **({"one_on_one_transcripts": _transcripts(core)} if role == "executor" and _transcripts(core) else {}),
+            **({"things_to_watch": _watch(core)} if role == "executor" and _watch(core) else {}),
+            **({"one_on_one_prep": _prep(core)} if role == "executor" and _prep(core) else {}),
             **({"messages_to_fetch": _to_fetch(core)} if role == "executor" else {}),
             **({"lessons": _lessons(core, "extract")} if role == "extractor" else {}),
             **({"me_wanted": me_wanted} if role == "extractor" and me_wanted else {}),
@@ -81,6 +84,21 @@ def _to_check(core):
     return deliverables.to_check(core)
 
 
+def _transcripts(core):
+    from . import things
+    return things.to_read(core)
+
+
+def _watch(core):
+    from . import things
+    return things.to_watch(core)
+
+
+def _prep(core):
+    from . import things
+    return things.to_prep(core)
+
+
 def _calendar_ask(core):
     """Whether Fuzz wants the calendar read this run (report_calendar), and what to look for."""
     from . import booking
@@ -88,7 +106,9 @@ def _calendar_ask(core):
         "SELECT schedule_anchor FROM tasks WHERE user_id=? AND schedule_anchor IS NOT NULL AND state!='merged'", (core.user_id,))
         if (t.get("schedule_anchor") or {}).get("event_id")]
     return {"read_now": booking.stale(core), "slot_titles": (core.config.get("booking") or {}).get("slot_titles") or ["Focus time"],
-            "days": 7, "your_holds": holds}
+            "days": 7, "your_holds": holds,
+            # recurring meetings with exactly two attendees, you and one other person: report them as one_on_ones
+            "one_on_ones": "recurring meetings with exactly two attendees (you and one person): {person: {name, email}, next_start, next_end, every, title}"}
 
 
 def _client(core):
@@ -277,7 +297,7 @@ def suggest_schedule(core, task_id, anchor=None, reason=None, you_said=None, cal
         scheduler.require_lease(core, task_id)
         if not isinstance(calendar, dict):
             raise FuzzError("calendar is {slots: [{start, end, title?}], holds?: [...]}", "calendar")
-        out["calendar"] = report_calendar(core, calendar.get("slots") or [], calendar.get("holds"))
+        out["calendar"] = report_calendar(core, calendar.get("slots") or [], calendar.get("holds"), calendar.get("one_on_ones"))
         if anchor is None:
             return out
     if anchor is None:
@@ -631,7 +651,7 @@ def submit_split(core, dump_id, items, say=None):
 
 EXECUTOR = ("whoami", "claim_next_task", "get_task", "read_source", "add_source", "log_step", "save_notes", "save_draft",
             "hand_back", "create_task", "request_permission", "suggest_schedule", "update_brief", "finish_gathering",
-            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
+            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "report_one_on_one_prep", "report_things_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
             "voice_examples", "add_to_memory")
 
 
@@ -666,6 +686,28 @@ def list_deliverables(core, since=None):
         except ValueError:
             raise FuzzError("since is an ISO time, like 2026-10-26T00:00:00Z", "since")
     return {"deliverables": deliverables.list_for_report(core, since)}
+
+
+def report_one_on_one(core, person_id, start, found=None, transcript_link=None, recording_link=None, no_transcript=None):
+    """One of whoami's one_on_one_transcripts, read with your own connector: for each thing that came up, {ref,
+    outcome, line, at?, link?, unsure?}. Or no_transcript, why there's none. Fuzz puts up the follow-up card;
+    nothing is closed until the person says Looks right."""
+    from . import things
+    return things.report_transcript(core, person_id, start, found, transcript_link, recording_link, no_transcript)
+
+
+def report_things_done(core, person_id, found=None):
+    """One of whoami's things_to_watch, looked for: [{ref, seen, where?, link?, link_title?}] for each thing you
+    saw done, or none. Call it even with none, so Fuzz doesn't ask for this person again today."""
+    from . import things
+    return things.report_done(core, person_id, found)
+
+
+def report_one_on_one_prep(core, person_id, next_at, found=None):
+    """One of whoami's one_on_one_prep, looked for: up to three things worth raising that aren't saved yet
+    ({title, sub, link?, link_title?}), or none. Call it even with none, so Fuzz doesn't ask again for this 1:1."""
+    from . import things
+    return things.report_prep(core, person_id, next_at, found)
 
 
 def report_deliverable_done(core, deliverable_id, evidence=None, cant_check=None):
@@ -710,7 +752,7 @@ def submit_eval_text(core, case_id, text=None, cant_fetch=None):
     return evals.submit_text(core, case_id, text, cant_fetch)
 
 
-def report_calendar(core, slots, holds=None):
+def report_calendar(core, slots, holds=None, one_on_ones=None):
     """What the executor read from the calendar with its own connector (the core never reads it): free time and
     Focus time events ahead, and what became of Fuzz's holds. It reaches the executor as suggest_schedule's
     calendar argument, not a tool of its own."""
@@ -719,7 +761,13 @@ def report_calendar(core, slots, holds=None):
         raise FuzzError("slots is a list of {start, end, title?}: your free time and Focus time events", "slots")
     if holds is not None and not isinstance(holds, list):
         raise FuzzError("holds is a list of {event_id, start?, end?, cancelled?}", "holds")
-    return booking.report(core, slots, holds)
+    out = booking.report(core, slots, holds)
+    if one_on_ones is not None:   # recurring meetings with exactly two attendees, you and them (docs/one-on-ones.md)
+        if not isinstance(one_on_ones, list):
+            raise FuzzError("one_on_ones is a list of {person: {name, email}, next_start, next_end?, every?, title?}", "one_on_ones")
+        from . import things
+        out["one_on_ones"] = things.report_one_on_ones(core, one_on_ones)
+    return out
 EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples")
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")

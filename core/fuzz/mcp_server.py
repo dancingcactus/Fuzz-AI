@@ -258,6 +258,46 @@ def build(core, role, task_id=None):
             return _call(tools.report_series_done, core, series_id, evidence, cant_check)
 
         @srv.tool()
+        def report_one_on_one(person_id: int, start: str, found: list[dict[str, Any]] | None = None,
+                              transcript_link: str | None = None, recording_link: str | None = None,
+                              no_transcript: str | None = None) -> dict:
+            """For each of whoami's one_on_one_transcripts (a 1:1 that ended, and the person said yes to reading its
+            transcript): find the transcript Google Meet saved for that meeting (on the calendar event, or in their
+            Drive) and read it against its `things`. For each thing that came up, one entry in found: {ref (from
+            things), outcome, line, at?, link?, unsure?}. outcome: covered (talked about and settled), next (came
+            up, not settled: line says what's still open), owe (the person said they'd do it), wait (the other
+            person said they would), done (a task they owed, said to be done); a task takes only done or next.
+            line: one short sentence on what was said, in your own words ("It's in budget."), never a quote of
+            the transcript. at: where in the recording ("14:20"); link: to that moment, when you have one.
+            unsure: true when you aren't sure it came up. Leave out what didn't come up. No transcript (none
+            saved, no access): pass no_transcript with why, and found empty. Nothing closes until they confirm."""
+            return _call(tools.report_one_on_one, core, person_id, start, found, transcript_link, recording_link, no_transcript)
+
+        @srv.tool()
+        def report_things_done(person_id: int, found: list[dict[str, Any]] | None = None) -> dict:
+            """For each of whoami's things_to_watch (a person, and what's open between them and the person you
+            work for): look in the sources you're allowed to read (Slack, email, meeting transcripts) for each
+            thing being done since its `since`. To discuss: it was raised and answered, in a meeting or a thread
+            with that person. You owe: the person sent or delivered it. Waiting on: the other person replied or
+            delivered. One entry in found for each you saw: {ref (from things), seen, where, link?, link_title?}.
+            seen: one sentence on what you saw and when, in your own words ("You sent it in Slack on Monday at
+            4:10."), never a quote. where: slack, email, meeting or doc. link_title: a few words ("Slack
+            message"). Only what you actually saw; nothing closes until they confirm. Call it once per person,
+            with found empty when you saw nothing."""
+            return _call(tools.report_things_done, core, person_id, found)
+
+        @srv.tool()
+        def report_one_on_one_prep(person_id: int, next_at: str, found: list[dict[str, Any]] | None = None) -> dict:
+            """For each of whoami's one_on_one_prep (a 1:1 coming up, and what's already saved for it): look in the
+            sources you're allowed to read for up to three things worth raising there that aren't saved yet: a
+            question that person asked the one you work for and that has no answer, or something that moved in
+            work they share. One entry each: {title, sub, link?, link_title?}. title: a few words, in your own
+            words ("Dana asked about the offsite date, and it has no answer yet"), never a quote. sub: where and
+            when ("Slack, Monday"). Not something already in open. The person keeps or skips each one; nothing is
+            sent. Call it once per 1:1, with found empty when there's nothing."""
+            return _call(tools.report_one_on_one_prep, core, person_id, next_at, found)
+
+        @srv.tool()
         def report_deliverable_done(deliverable_id: int, evidence: str | None = None,
                                     cant_check: str | None = None) -> dict:
             """For each of whoami's deliverables_to_check, look for its done-when's evidence with your lookup
@@ -354,14 +394,19 @@ def build(core, role, task_id=None):
         @srv.tool()
         def get_dump(dump_id: int) -> dict:
             """The dump to split: text (the person's own words), instruction (what they asked you to change on the last
-            pass, or null) and previous (your last list, or null). max_items is the most you may return."""
+            pass, or null) and previous (your last list, or null). people: whom the person has 1:1s or things saved
+            with, by name. max_items is the most you may return."""
             return _call(tools.get_dump, core, dump_id)
 
         @srv.tool()
         def submit_split(dump_id: int, items: list[dict[str, Any]], say: str | None = None) -> dict:
-            """Your split, once. It becomes tasks at once (task and later; later is parked), so make it short. items: [{group, text}], group one of task (a real thing to do), note (something to keep, no
-            action), later (not now: it comes back when they look), done (already done, or not theirs). text: one short line
-            in the person's words. Few items, not one per sentence. say: one calm line to the person, no counts or scores."""
+            """Your split, once. It becomes tasks at once (task and later; later is parked), so make it short. items: [{group, text, person?, waiting?}], group one of task (a real thing to do), discuss (a thing
+            to say to one person, not do: it goes on their page for the next time they talk; needs person), note
+            (something to keep, no action), later (not now: it comes back when they look), done (already done, or not
+            theirs). text: one short line in the person's words. person: who it's for, as a name from get_dump's
+            people (or as the dump names them); on a task it means they owe that person it, and with waiting: true,
+            that they're waiting on that person for it. Few items, not one per sentence. say: one calm line to the
+            person, no counts or scores."""
             return _call(tools.submit_split, core, dump_id, items, say)
 
     if role == "extractor":

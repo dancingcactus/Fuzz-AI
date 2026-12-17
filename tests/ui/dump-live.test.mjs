@@ -81,9 +81,11 @@ test('a pasted list: the offer, then Sort it out adds the tasks with no review, 
 });
 
 test('the split run is on the record and counted in usage as the splitter', { skip: !HAVE_UV && 'needs uv' }, async () => {
-  const u = await api('GET', '/usage?days=1');
-  const roles = Object.values(u.days[0].clients).flatMap(c => Object.entries(c.roles));
-  const split = roles.find(([role]) => role === 'split');
+  /* the run's record and what it used are written as its process exits, a moment after the tasks it made appear */
+  const splitOf = x => Object.values(x.days[0].clients).flatMap(c => Object.entries(c.roles)).find(([role]) => role === 'split');
+  const u = await until(async () => { const x = await api('GET', '/usage?days=1'); const sp = splitOf(x); return sp && sp[1].measured >= 1 && x.runs.some(r => r.role === 'split' && r.outcome === 'ok') && x; }, 30000)
+    .catch(async () => api('GET', '/usage?days=1'));   /* timed out: the asserts below say what's missing */
+  const split = splitOf(u);
   assert.ok(split, 'a split run shows in usage');
   assert.ok(split[1].measured >= 1, 'with what the client reported it used');
   assert.ok(u.runs.some(r => r.role === 'split' && r.outcome === 'ok'));
@@ -97,4 +99,25 @@ test('in Focus time the same dump is made at once, no review, and one Undo takes
   assert.deepEqual(made, [['call the dentist', 'deepwork'], ['send the budget numbers to the finance lead', 'deepwork'], ['someday learn to bake bread', 'parked']]);
   await api('POST', '/undo', {});
   assert.deepEqual(live((await api('GET', '/tasks')).tasks), []);
+});
+
+test('things for someone: “tell Priya…” goes on Priya’s page to discuss, “send Priya…” is a task you owe Priya; one Undo', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  const saved = await api('POST', '/things', { text: 'for Priya Shah: promo packet' });   /* so Fuzz knows Priya */
+  const pid = saved.person.id;
+  await page.goto(`${base}/?token=${tok}#/capture`);
+  await page.waitForFunction(() => window.Live && Live.on(), null, { timeout: 60000 });
+  await page.locator('#cap-text').waitFor();
+  await page.evaluate((t) => { const ta = document.getElementById('cap-text'); ta.value = t; ta.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true })); },
+    'tell Priya about the reorg timeline\nsend Priya the deck\ncall the plumber');
+  await page.locator('#cap-split').waitFor();
+  await page.locator('#cap-split').click();
+  await page.waitForFunction(() => /Sorted\. What’s for Priya is on Priya’s page, and the rest is waiting in Triage\./.test(document.getElementById('bubble').textContent), null, { timeout: 90000 });
+  const pg = await api('GET', `/people/${pid}/things`);
+  assert.deepEqual(pg.discuss.map(d => d.title).sort(), ['Tell Priya about the reorg timeline', 'promo packet']);
+  assert.deepEqual(pg.owe.map(t => t.title), ['Send Priya the deck']);
+  assert.ok(!live((await api('GET', '/tasks')).tasks).some(t => /reorg timeline/.test(t.title)), 'not in the queue');
+  await api('POST', '/undo', {});
+  const back = await api('GET', `/people/${pid}/things`);
+  assert.deepEqual([back.discuss.map(d => d.title), back.owe], [['promo packet'], []]);
+  assert.deepEqual(page.errors, []);
 });

@@ -217,6 +217,73 @@ window.FuzzVocab = {
    "suggested": "season2",
    "safe": null
   },
+  "one_on_one": {
+   "family": "people",
+   "options": [
+    "looks_good",
+    "open_meeting",
+    "not_now"
+   ],
+   "suggested": "looks_good",
+   "safe": null
+  },
+  "one_on_one_ask": {
+   "family": "people",
+   "options": [
+    "yes_all",
+    "just_this",
+    "not_now"
+   ],
+   "suggested": "yes_all",
+   "safe": null
+  },
+  "one_on_one_followup": {
+   "family": "people",
+   "options": [
+    "looks_right",
+    "not_now"
+   ],
+   "suggested": "looks_right",
+   "safe": null
+  },
+  "thing_stale": {
+   "family": "people",
+   "options": [
+    "keep",
+    "let_go",
+    "not_sure"
+   ],
+   "suggested": "keep",
+   "safe": "keep"
+  },
+  "things_done": {
+   "family": "people",
+   "options": [
+    "looks_right",
+    "not_now"
+   ],
+   "suggested": "looks_right",
+   "safe": null
+  },
+  "things_send": {
+   "family": "people",
+   "options": [
+    "draft",
+    "not_now"
+   ],
+   "suggested": "draft",
+   "safe": null
+  },
+  "thing_due": {
+   "family": "people",
+   "options": [
+    "message",
+    "task",
+    "fine"
+   ],
+   "suggested": "message",
+   "safe": null
+  },
   "decision": {
    "family": "question",
    "options": [
@@ -371,7 +438,10 @@ window.FuzzVocab = {
   "schedule",
   "back",
   "reopen",
-  "note"
+  "note",
+  "save_for",
+  "for",
+  "not_for"
  ],
  "memoryKinds": [
   "entity_person",

@@ -15,7 +15,8 @@
   /* A link in Fuzz's line: opens in a new tab, styled as a button */
   function linkTo(l) {
     var a = document.createElement('a'); a.href = l.href; a.textContent = l.label; a.className = 'btn small';
-    a.target = '_blank'; a.rel = 'noopener'; return a;
+    if (String(l.href).charAt(0) !== '#') { a.target = '_blank'; a.rel = 'noopener'; }   /* a page in Fuzz opens here */
+    return a;
   }
   function short(t) { t = String(t).replace(/[.!]+$/, ''); return t.length > 100 ? t.slice(0, 97) + '…' : t; }
 

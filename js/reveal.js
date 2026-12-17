@@ -118,7 +118,8 @@
     schedule: 'Pick a time in plain words, like “when I’m back at my desk”.',
     handover: function () { return 'When you’d rather do this one together, press C to work on it in ' + (Store.workIn || 'Claude') + '.'; },
     keys: 'Press ? any time for all the keys.',
-    draft: 'Not quite right? Press R and tell me what to change. As often as you like.'
+    draft: 'Not quite right? Press R and tell me what to change. As often as you like.',
+    savefor: 'Things to say, not do, can wait till you talk. I’ll keep them on their page and bring them to your 1:1.'
   };
   /* Which later tip fits the card in front of you, or null. Triage says it, at its own moment (view-triage.js laterTip).
      opts: { cleared: cards cleared this visit, kept: you said this stale card still matters }. */

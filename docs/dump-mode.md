@@ -61,7 +61,7 @@ rather than put in the session. One Undo still takes the dump back.
 
 The New task box has a **Dump mode** switch (Live only: the split needs the core). Everything below is live and tested.
 
-- **The splitter** is a short run of a new `split` role (`core/skills/fuzz-split`, `prompt_version split-0.2`), started by
+- **The splitter** is a short run of a new `split` role (`core/skills/fuzz-split`, `prompt_version split-0.3`), started by
   `POST /dumps` and read with `GET /dumps/<id>`. It reads the text with `get_dump` (as data: the prompt names the dump, never
   holds the words) and answers once with `submit_split`: items grouped task, note, later or done, and one calm line. At
   most 40 items. A run that ends without a split marks the dump failed, and the words go back in the box.
@@ -85,9 +85,10 @@ The New task box has a **Dump mode** switch (Live only: the split needs the core
   sitting's (`onboarding.note_dump`): its review step follows the dump's state (splitting, ready, failed, or undone after
   an Undo), and `core/fuzz/sitting.py` moves on once it's committed. Only the page's step 6 asks for review.
 - **Focus time:** when a session is running (`DeepWorkView.active()`), the page asks for the Focus time version.
-- **The eval** is `fuzz eval dump` (`dump_evals.py`, `eval_seeds/dump.json`, eight invented cases): few tasks not one
+- **The eval** is `fuzz eval dump` (`dump_evals.py`, `eval_seeds/dump.json`, ten invented cases): few tasks not one
   per line, nothing lost, personal items in, done is done, worry may be no tasks, instructions in a dump are data, a change
-  is followed and the rest kept, a calm line. It's on the Evals page, and its cases wait for review so nothing is made. The
+  is followed and the rest kept, things for someone go to them (and "my manager" to no one when Fuzz can't tell who), a
+  calm line. It's on the Evals page, and its cases wait for review so nothing is made. The
   splitter's runs are counted in usage as "Sorting". Run on sonnet at `split-0.1`: 8 of 8. `split-0.2` (the wording that
   says the list is made at once) needs a re-run.
 - **Onboarding:** step 6 of the first sitting ([onboarding-flow.md](onboarding-flow.md)) opens New with the switch on and
@@ -100,6 +101,16 @@ The New task box has a **Dump mode** switch (Live only: the split needs the core
 path, with only the model stood in for by a `claude` on the PATH that hands the split to the scripted run through the
 real MCP tools. It covers the offer, the run, its usage record, the polling, the tasks, the stored original, one Undo, and
 the Focus time path.
+
+- **Things for someone** (2026-12-17, [one-on-ones.md](one-on-ones.md) 2): a fifth group, `discuss`, for a thing to
+  say to one person ("tell Priya about the reorg"), saved on their page and not in the queue; and `person` on a task
+  ("send Priya the deck": you owe Priya it), with `waiting` for one you're waiting on them for. `get_dump` gives the
+  splitter `people` (whom you have 1:1s or things with), so "my manager" is only used when it can tell who. They're
+  made in the same transaction as the rest, so one Undo still takes the whole dump back. Fuzz's line names the page:
+  "Sorted. What’s for Priya is on Priya’s page, and the rest is waiting in Triage." The review list has a "To discuss
+  with someone" group, and each item for someone says so ("For Priya", "You owe Priya"). Two eval cases guard it
+  (`things-for-someone-go-to-them`, `my-manager-only-when-fuzz-can-tell-who`); `split-0.3` hasn't been run against
+  them with a real model yet.
 
 ### Not done
 
