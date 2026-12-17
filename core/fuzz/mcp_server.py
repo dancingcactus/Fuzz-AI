@@ -287,6 +287,17 @@ def build(core, role, task_id=None):
             return _call(tools.report_things_done, core, person_id, found)
 
         @srv.tool()
+        def report_one_on_one_prep(person_id: int, next_at: str, found: list[dict[str, Any]] | None = None) -> dict:
+            """For each of whoami's one_on_one_prep (a 1:1 coming up, and what's already saved for it): look in the
+            sources you're allowed to read for up to three things worth raising there that aren't saved yet: a
+            question that person asked the one you work for and that has no answer, or something that moved in
+            work they share. One entry each: {title, sub, link?, link_title?}. title: a few words, in your own
+            words ("Dana asked about the offsite date, and it has no answer yet"), never a quote. sub: where and
+            when ("Slack, Monday"). Not something already in open. The person keeps or skips each one; nothing is
+            sent. Call it once per 1:1, with found empty when there's nothing."""
+            return _call(tools.report_one_on_one_prep, core, person_id, next_at, found)
+
+        @srv.tool()
         def report_deliverable_done(deliverable_id: int, evidence: str | None = None,
                                     cant_check: str | None = None) -> dict:
             """For each of whoami's deliverables_to_check, look for its done-when's evidence with your lookup

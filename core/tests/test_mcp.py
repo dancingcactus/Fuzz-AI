@@ -15,7 +15,7 @@ from fuzz.db import FuzzError
 
 EXECUTOR = {"whoami", "claim_next_task", "get_task", "read_source", "add_source", "log_step", "save_notes", "save_draft",
             "hand_back", "create_task", "request_permission", "suggest_schedule", "update_brief", "finish_gathering",
-            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "report_things_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why",
+            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "report_one_on_one_prep", "report_things_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why",
             "search_memory", "voice_examples", "add_to_memory"}
 EXTRACTOR = {"whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples"}

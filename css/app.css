@@ -1657,6 +1657,10 @@ html.calm .empty .ac-next li { animation: none; }
 .oo-n { font-family: var(--font-display); color: var(--muted); text-align: center; }
 .oo-t { font-weight: 600; }
 .oo-t small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.oo-found { margin-top: 14px; padding-top: 6px; border-top: var(--bw) dashed var(--line); }
+.oo-found .meta { margin: 6px 0 2px; }
+.oo-fb { display: flex; gap: 6px; }
+.oo-list.ranked li[draggable] { cursor: grab; }
 .oo-add { display: flex; gap: 8px; margin: 8px 0 4px; }
 .oo-add input { flex: 1; min-height: 40px; border-radius: 10px; border: var(--bw2, 2px) solid var(--line); background: var(--field); padding: 6px 10px; font: inherit; color: var(--ink); }
 /* the meeting view: the same lines, large (js/view-people.js) */

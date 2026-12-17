@@ -694,3 +694,75 @@ class FuzzSuggestsIt(CoreCase):
         with self.assertRaises(FuzzError):
             tools.submit_signals(self.core, [{"source": "email", "source_id": "bad", "anchor": "email:bad", "ts": "2026-10-19T16:00:00Z",
                                               "candidates": [{"ask": "Ask Dana", "say_to": {"person": {"name": "Dana"}, "kind": "chat"}}]}])
+
+
+class FoundForTheOneOnOne(CoreCase):
+    """Before a 1:1, Fuzz looks for things worth raising that aren't saved; the morning card shows them apart, each
+    with Keep or Skip (docs/one-on-ones.md, 5). The clock starts Tuesday 20 October, 9:00; Dana's 1:1 is at 2."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = things.resolve(self.core, DANA)
+        self.at = "2026-10-20T14:00:00Z"
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": self.at, "every": "every Tuesday"}])
+        things.add(self.core, self.dana, "Hiring plan")
+
+    def prep(self):
+        return {p["person"]["name"]: p for p in tools.whoami(self.core, "executor").get("one_on_one_prep", [])}
+
+    def report(self):
+        return tools.report_one_on_one_prep(self.core, self.dana, self.at, [
+            {"title": "Dana asked about the offsite date, and it has no answer yet", "sub": "Slack, Monday",
+             "link": "https://slack.example/m/7", "link_title": "Slack message"}])
+
+    def card(self):
+        [cid] = things.raise_before_cards(self.core)
+        c = cards.get(self.core, cid)
+        return cid, things.card_view(self.core, cards.view(self.core, c))["payload"]["things"]
+
+    def test_fuzz_asks_the_executor_once_per_1on1(self):
+        p = self.prep()["Dana Lee"]
+        self.assertEqual((p["next_at"], p["open"]), (self.at, ["Hiring plan"]))
+        from fuzz import scheduler
+        self.assertTrue(scheduler._prep_waiting(self.core), "worth a run")
+        tools.report_one_on_one_prep(self.core, self.dana, self.at, [])
+        self.assertNotIn("Dana Lee", self.prep())
+        self.assertFalse(scheduler._prep_waiting(self.core))
+
+    def test_not_too_early(self):
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-27T14:00:00Z", "every": "every Tuesday"}])
+        self.assertEqual(self.prep(), {})
+
+    def test_the_card_shows_them_apart_and_keep_saves_one(self):
+        self.report()
+        cid, th = self.card()
+        self.assertEqual([d["title"] for d in th["discuss"]], ["Hiring plan"])
+        [f] = th["found"]
+        self.assertEqual((f["title"], f["sub"]), ("Dana asked about the offsite date, and it has no answer yet", "Slack, Monday"))
+        things.answer_found(self.core, self.dana, f["key"], True)
+        v = things.card_view(self.core, cards.view(self.core, cards.get(self.core, cid)))["payload"]["things"]
+        self.assertEqual(v["found"], [])
+        it = next(d for d in v["discuss"] if d["title"].startswith("Dana asked"))
+        self.assertEqual(it["link"], {"title": "Slack message", "href": "https://slack.example/m/7"})
+        actions.undo(self.core)
+        v = things.card_view(self.core, cards.view(self.core, cards.get(self.core, cid)))["payload"]["things"]
+        self.assertEqual(([d["title"] for d in v["discuss"]], len(v["found"])), (["Hiring plan"], 1))
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_skip_and_it_goes(self):
+        self.report()
+        cid, th = self.card()
+        things.answer_found(self.core, self.dana, th["found"][0]["key"], False)
+        v = things.card_view(self.core, cards.view(self.core, cards.get(self.core, cid)))["payload"]["things"]
+        self.assertEqual((v["found"], len(v["discuss"])), ([], 1))
+        with self.assertRaises(FuzzError):
+            things.answer_found(self.core, self.dana, th["found"][0]["key"], True)
+
+    def test_found_alone_is_enough_for_a_card(self):
+        things.let_go(self.core, things.items(self.core, self.dana)[0]["id"])
+        self.report()
+        self.assertEqual(len(things.raise_before_cards(self.core)), 1)
+
+    def test_at_most_three(self):
+        with self.assertRaises(FuzzError):
+            tools.report_one_on_one_prep(self.core, self.dana, self.at, [{"title": f"Thing {i}"} for i in range(4)])

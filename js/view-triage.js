@@ -177,6 +177,7 @@
         var typing = document.activeElement && document.activeElement.id === 'oo-add-t', left = typing ? $('#oo-add-t').value : '';
         oo.replaceWith(tmp.querySelector('.oo'));
         if (typing) { var ni = $('#oo-add-t'); ni.value = left; ni.focus(); }
+        else if (ooFocus != null) { var fl = card.querySelector('[data-ooid="' + ooFocus + '"]'); if (fl) fl.focus(); ooFocus = null; }
       }
       if (card.style.display === 'none' && !ciOpen && !scOpen && !foOpen) renderEmpty();   /* the focus question hides the card, but the queue isn't empty */
     } else if (e.type === 'wrapped') {
@@ -855,8 +856,8 @@
     if (it.cardKind === 'thing_due') return dueHTML(it);
     var th = (it.payload || {}).things || {}, first = (it.payload || {}).first || 'them';
     function rows(list, ranked) {
-      return '<ol class="oo-list' + (ranked ? ' ranked' : '') + '">' + list.map(function (x, i) {
-        return '<li><span class="oo-n" aria-hidden="true">' + (ranked ? i + 1 : '·') + '</span><span class="oo-t">' +
+      return '<ol class="oo-list' + (ranked ? ' ranked' : '') + '"' + (ranked ? ' aria-label="To discuss. Alt and the arrow keys move one up or down."' : '') + '>' + list.map(function (x, i) {
+        return '<li' + (ranked ? ' data-ooid="' + x.id + '" data-ootitle="' + esc(x.title) + '" tabindex="0" draggable="true"' : '') + '><span class="oo-n" aria-hidden="true">' + (ranked ? i + 1 : '·') + '</span><span class="oo-t">' +
           (x.urgent ? '<span class="pp-urg">Urgent</span>' : '') + esc(x.title) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span>' +
           (ranked ? '<button type="button" class="linkbtn small" data-oolg="' + x.id + '" aria-label="Let go: ' + esc(x.title) + '">Let go</button>' : '') + '</li>';
       }).join('') + '</ol>';
@@ -867,12 +868,50 @@
       '<input id="oo-add-t" autocomplete="off" placeholder="Add one to discuss"><button class="btn small" type="submit">Add</button></form>';
     if ((th.owe || []).length) h += '<h3>You owe ' + esc(first) + '</h3>' + rows(th.owe, false);
     if ((th.waiting || []).length) h += '<h3>Waiting on ' + esc(first) + '</h3>' + rows(th.waiting, false);
+    /* What Fuzz found that isn't saved: apart from what you saved, each with Keep or Skip (round 3, frame p1-card) */
+    var found = th.found || [];
+    if (found.length) h += '<div class="oo-found"><p class="meta">' + (found.length > 1 ? 'I also found these. Keep the ones worth raising.' : 'I also found this. Keep it if it’s worth raising.') + '</p>' +
+      '<ol class="oo-list">' + found.map(function (f) {
+        return '<li><span class="oo-n" aria-hidden="true">·</span><span class="oo-t">' + esc(f.title) +
+          (f.sub || f.link ? '<small>' + esc(f.sub || '') + (f.link ? (f.sub ? ' · ' : '') + '<a href="' + esc(f.link) + '" target="_blank" rel="noopener">' + esc(f.link_title || 'Link') + ' ↗</a>' : '') + '</small>' : '') + '</span>' +
+          '<span class="oo-fb"><button type="button" class="btn small" data-oofound="' + esc(f.key) + '" data-keep="1" aria-label="Keep: ' + esc(f.title) + '">Keep</button>' +
+          '<button type="button" class="btn small" data-oofound="' + esc(f.key) + '" data-keep="0" aria-label="Skip: ' + esc(f.title) + '">Skip</button></span></li>';
+      }).join('') + '</ol></div>';
     h += '</section>';
     var label = { looks_good: 'Looks good', open_meeting: 'Open it for the meeting', not_now: 'Not now' };
     return h + '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'looks_good', label: label.looks_good } },
       row: [{ answer: { n: 2, dv: 'open_meeting', label: label.open_meeting } }, { answer: { n: 3, dv: 'not_now', label: label.not_now, also: 'S' } }] }) + '</div>';
   }
   /* After a 1:1 (docs/one-on-ones.md, 6). First: may Fuzz read the transcripts Meet saves? */
+  /* Reordering To discuss on the 1:1 card, as on the person's page: Alt+↑ / Alt+↓ on a line, or drag it */
+  var ooFocus = null, ooDrag = null;
+  function ooIds() { return Array.prototype.map.call(card.querySelectorAll('.oo-list.ranked [data-ooid]'), function (li) { return +li.dataset.ooid; }); }
+  function ooMove(id, to, keep) {
+    var li = card.querySelector('[data-ooid="' + id + '"]');
+    if (keep) ooFocus = id;
+    Store.thingsAction(id, 'move', { to: to }, 'Moved: ' + (li ? li.dataset.ootitle : ''))
+      .then(null, function (er) { Fuzz.say(er.message, { type: false }); });
+  }
+  function ooKey(e) {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    var li = e.target.closest && e.target.closest('.oo-list.ranked [data-ooid]'); if (!li || !card.contains(li)) return;
+    e.preventDefault(); e.stopPropagation();
+    var ids = ooIds(), at = ids.indexOf(+li.dataset.ooid), to = at + (e.key === 'ArrowUp' ? -1 : 1);
+    if (at < 0 || to < 0 || to >= ids.length) return;
+    var other = card.querySelector('[data-ooid="' + ids[to] + '"]');   /* it moves on screen at once; the core's order follows */
+    if (e.key === 'ArrowUp') other.before(li); else other.after(li);
+    li.focus();
+    ooMove(+li.dataset.ooid, to, true);
+  }
+  function ooDragStart(e) { var li = e.target.closest && e.target.closest('.oo-list.ranked [data-ooid]'); if (!li) return; ooDrag = +li.dataset.ooid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(ooDrag)); } catch (er) { /* old browsers */ } }
+  function ooDragOver(e) { if (ooDrag != null && e.target.closest && e.target.closest('.oo-list.ranked [data-ooid]')) e.preventDefault(); }
+  function ooDrop(e) {
+    if (ooDrag == null) return;
+    var li = e.target.closest && e.target.closest('.oo-list.ranked [data-ooid]'); if (!li) return;
+    e.preventDefault();
+    var to = ooIds().filter(function (i) { return i !== ooDrag; }).indexOf(+li.dataset.ooid), id = ooDrag; ooDrag = null;
+    if (to > -1) ooMove(id, to, false);
+  }
   function transcriptAskHTML(it) {
     return '<dl class="perm"><dt>What I read</dt><dd>The transcript Google Meet saves to your Drive for a 1:1, only after it ends.</dd>' +
       '<dt>What I keep</dt><dd>A link to the moment each thing came up, and one line on it.</dd>' +
@@ -2540,6 +2579,8 @@
       }
     };
     Object.keys(docDrag).forEach(function (n) { window.addEventListener(n, docDrag[n]); });
+    card.addEventListener('keydown', ooKey);
+    card.addEventListener('dragstart', ooDragStart); card.addEventListener('dragover', ooDragOver); card.addEventListener('drop', ooDrop);
     card.addEventListener('click', function (e) {
       if (e.target.closest('#adropbtn')) { $('#afile').click(); return; }
       var dv = e.target.closest('[data-dview]'); if (dv) { var di = cur(); if (di) setDraftView(di, dv.dataset.dview); return; }
@@ -2580,6 +2621,14 @@
         var ftt = frow.title ? (frow.title.charAt(0).toLowerCase() + frow.title.slice(1)).replace(/[?.!:]+$/, '') : 'it';
         Fuzz.say({ covered: 'Got it: covered.', done: 'Got it: done.', next: 'Got it: it stays for next time.', let_go: 'Got it: let it go.',
           not_yet: 'Got it: not yet. It stays open.', owe: 'Got it: you owe ' + ffirst + ' ' + ftt + '. It goes in your queue.', wait: 'Got it: you’re waiting on ' + ffirst + ' for ' + ftt + '. I’ll check back.' }[fk], { type: false });
+        return;
+      }
+      var oof = e.target.closest('[data-oofound]');
+      if (oof && card.contains(oof)) {   /* the 1:1 card: keep or skip one Fuzz found */
+        var fli = oof.closest('li'), fit = cur(), fpay = (fit && fit.payload) || {}, ft = fli ? fli.querySelector('.oo-t').firstChild.textContent : '', keep = oof.dataset.keep === '1';
+        if (fli) fli.classList.add('oo-gone');
+        Store.thingsFound(fpay.person_id, oof.dataset.oofound, keep, (keep ? 'Kept for ' + (fpay.first || 'them') + ': ' : 'Skipped: ') + ft)
+          .then(function () { Fuzz.say(keep ? 'Kept. It’s on the list to discuss.' : 'Skipped.', { type: false }); }, function (er) { if (fli) fli.classList.remove('oo-gone'); Fuzz.say(er.message, { type: false }); });
         return;
       }
       var oolg = e.target.closest('[data-oolg]');

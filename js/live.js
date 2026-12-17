@@ -745,6 +745,8 @@
       gen++;
       return write(function () { return api('POST', path, body || {}); }).then(function (r) { soon(0); return offerSeriesUndo(r, undoLabel); });
     }
+    /* The 1:1 card: keep (saved to discuss) or skip one Fuzz found */
+    S.thingsFound = function (pid, key, keep, undoLabel) { return thingsWrite('/people/' + pid + '/found/' + encodeURIComponent(key) + '/' + (keep ? 'keep' : 'skip'), {}, undoLabel); };
     S.thingsAdd = function (pid, body, undoLabel) { return thingsWrite('/people/' + pid + '/things', body, undoLabel); };
     /* Ticking a task on a person's page: it's done, with Undo like any other */
     S.thingsTaskDone = function (tid, title) {

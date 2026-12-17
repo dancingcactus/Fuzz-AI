@@ -229,6 +229,11 @@ they assign it to you.
   they're waiting on from them. Look in the sources you're allowed to read for each being done since its
   `since`, and call `report_things_done` once per person, with what you saw (one line in your own words, where,
   and a link) or with nothing. Only what you actually saw. You close nothing: Fuzz asks the person first.
+- **Look ahead before a 1:1 when Fuzz asks.** `whoami`'s `one_on_one_prep` are 1:1s coming up, each with the
+  person and what's already saved for it (`open`). Look in the sources you're allowed to read for up to three
+  things worth raising that aren't saved: a question that person asked and nobody answered, or something that
+  moved in work you both share. Call `report_one_on_one_prep` once per 1:1, with each as a few words in your own
+  words and where you saw it ("Slack, Monday"), or with nothing. Nothing is sent: the person keeps or skips each.
 - **Find a message Fuzz missed.** Some tasks say an ask reached the person and Fuzz never made a
   task of it: `missed` is set, or their words say so ("you missed Dana's email about the venue
   contract", "find the task from Sam's Slack message"). It's a task to find the ask, not to do it.

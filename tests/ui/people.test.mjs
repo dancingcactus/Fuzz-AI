@@ -320,3 +320,40 @@ print(json.dumps(things.resolve(c, kim)))`));
   assert.deepEqual(page.errors, []);
   await page.close();
 });
+
+test('live: the 1:1 card: Fuzz’s find kept with Keep, and Alt+↓ moves a thing down', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0);
+  const hours = Math.min(1, (midnight - Date.now()) / 3.6e6 / 2);
+  if (hours < 0.05) return;   /* too close to midnight UTC for a 1:1 later today */
+  const pid = JSON.parse(py(`import json
+from datetime import timedelta
+from fuzz.db import iso
+lee = {"name": "Lee Wong", "email": "lee@acme.example"}
+at = iso(c.now() + timedelta(hours=${hours}))
+things.report_one_on_ones(c, [{"person": lee, "next_start": at, "every": "every week"}])
+pid = things.resolve(c, lee)
+things.add(c, pid, "Roadmap review")
+things.add(c, pid, "Team offsite")
+tools.report_one_on_one_prep(c, pid, at, [{"title": "Lee asked about the Q2 budget, and it has no answer yet", "sub": "Slack, Monday", "link": "https://slack.example/m/9", "link_title": "Slack message"}])
+print(json.dumps(pid))`));
+  await api('POST', '/tick', {});
+  const page = await newPage('#/triage');
+  await page.waitForFunction(() => Store.queue().some(i => i.cardKind === 'one_on_one' && /Lee/.test(i.ask)), null, { timeout: 60000 });
+  await page.evaluate(() => { const it = Store.queue().filter(i => i.cardKind === 'one_on_one' && /Lee/.test(i.ask))[0]; Store.pick(it.id); App.refresh(); });
+  await page.locator('.oo-found').waitFor({ timeout: 15000 });
+  await page.keyboard.press('Escape');
+  assert.match(await page.textContent('.oo-found'), /I also found this\. Keep it if it’s worth raising\.\s*·?\s*Lee asked about the Q2 budget, and it has no answer yet\s*Slack, Monday · Slack message ↗/);
+  /* Alt+↓ on the first line moves it down */
+  await page.focus('.oo-list.ranked [data-ooid]:first-child');
+  await page.keyboard.press('Alt+ArrowDown');
+  let pg;
+  for (let i = 0; i < 50; i++) { pg = await api('GET', `/people/${pid}/things`); if (pg.discuss[0].title === 'Team offsite') break; await new Promise(r => setTimeout(r, 200)); }
+  assert.deepEqual(pg.discuss.map(d => d.title), ['Team offsite', 'Roadmap review']);
+  /* Keep: saved to discuss, and the section goes */
+  await page.click('[data-oofound][data-keep="1"]');
+  await page.waitForFunction(() => !document.querySelector('.oo-found') && /Lee asked about the Q2 budget/.test(document.querySelector('.oo').textContent), null, { timeout: 15000 });
+  pg = await api('GET', `/people/${pid}/things`);
+  assert.deepEqual(pg.discuss.map(d => d.title).sort(), ['Lee asked about the Q2 budget, and it has no answer yet', 'Roadmap review', 'Team offsite']);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

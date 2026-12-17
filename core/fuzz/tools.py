@@ -49,6 +49,7 @@ def whoami(core, role, prompt_version=None, client=None):
             **({"series_to_check": _series_to_check(core)} if role == "executor" else {}),
             **({"one_on_one_transcripts": _transcripts(core)} if role == "executor" and _transcripts(core) else {}),
             **({"things_to_watch": _watch(core)} if role == "executor" and _watch(core) else {}),
+            **({"one_on_one_prep": _prep(core)} if role == "executor" and _prep(core) else {}),
             **({"messages_to_fetch": _to_fetch(core)} if role == "executor" else {}),
             **({"lessons": _lessons(core, "extract")} if role == "extractor" else {}),
             **({"writing_samples_wanted": wanted} if wanted else {}),
@@ -84,6 +85,11 @@ def _transcripts(core):
 def _watch(core):
     from . import things
     return things.to_watch(core)
+
+
+def _prep(core):
+    from . import things
+    return things.to_prep(core)
 
 
 def _calendar_ask(core):
@@ -638,7 +644,7 @@ def submit_split(core, dump_id, items, say=None):
 
 EXECUTOR = ("whoami", "claim_next_task", "get_task", "read_source", "add_source", "log_step", "save_notes", "save_draft",
             "hand_back", "create_task", "request_permission", "suggest_schedule", "update_brief", "finish_gathering",
-            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "report_things_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
+            "release", "list_deliverables", "report_deliverable_done", "report_series_done", "report_one_on_one", "report_one_on_one_prep", "report_things_done", "submit_eval_text", "report_missed", "who_is", "what_is", "why", "search_memory",
             "voice_examples", "add_to_memory")
 
 
@@ -682,6 +688,13 @@ def report_things_done(core, person_id, found=None):
     saw done, or none. Call it even with none, so Fuzz doesn't ask for this person again today."""
     from . import things
     return things.report_done(core, person_id, found)
+
+
+def report_one_on_one_prep(core, person_id, next_at, found=None):
+    """One of whoami's one_on_one_prep, looked for: up to three things worth raising that aren't saved yet
+    ({title, sub, link?, link_title?}), or none. Call it even with none, so Fuzz doesn't ask again for this 1:1."""
+    from . import things
+    return things.report_prep(core, person_id, next_at, found)
 
 
 def report_deliverable_done(core, deliverable_id, evidence=None, cant_check=None):

@@ -227,6 +227,7 @@ class App:
             ("PUT", r"/people/settings", self.people_settings),
             ("GET", r"/people/(\d+)/things", self.things_page),
             ("POST", r"/people/(\d+)/things", self.things_add),
+            ("POST", r"/people/(\d+)/found/(\w+)/(keep|skip)", self.things_found),
             ("POST", r"/things", self.things_capture),
             ("POST", r"/things/(\d+)/(tick|edit|move|urgent|let_go|task)", self.things_action),
             ("POST", r"/tasks/(\d+)/series", self.task_series),
@@ -755,6 +756,13 @@ class App:
         p = things.person(core, pid)
         r = things.capture(core, f"{'I owe' if kind == 'owe' else 'waiting on'} {p['name']}: {body.get('title') or ''}")
         return dict(things.page(core, p["id"]), added_task=r["task_id"], undo_group=self._newest_group(core)), 201
+
+    def things_found(self, core, m, body, q):
+        """The 1:1 card: Keep or Skip one Fuzz found (docs/one-on-ones.md, 5)."""
+        from . import things
+        pid = int(m.group(1))
+        things.answer_found(core, pid, m.group(2), m.group(3) == "keep")
+        return dict(things.page(core, pid), undo_group=self._newest_group(core))
 
     def things_capture(self, core, m, body, q):
         """New task's "for Dana: …", "I owe Dana: …", "waiting on Dana: …". 422 when the line isn't one."""

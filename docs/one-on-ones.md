@@ -358,9 +358,22 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
   them to your 1:1") didn't fit the two-line bubble. With no 1:1: "…I’ll keep them on Jo’s page."
 - Tests: `FuzzSuggestsIt` in `core/tests/test_things.py`; the seventh test in `tests/ui/people.test.mjs`.
 
-**Not built yet:** Fuzz's Keep/Skip
-suggestions and reordering on the 1:1 card (5; reorder on her page), the recap draft and its setting (6), the
-Watch for things being done switch in Settings › People, and Dump mode sorting.
+**Slice 7 (2026-12-17): what Fuzz found, and reordering, on the 1:1 card (5).** `things.to_prep`,
+`report_prep`, `answer_found`.
+
+- Within 18 hours of a 1:1, `whoami` gives the executor `one_on_one_prep` (the person, and what's already open) and a
+  run of its own once per 1:1 (`scheduler._prep_waiting`). It looks for up to three things worth raising that
+  aren't saved, a question that person asked with no answer, or what moved in work you share, and answers with
+  `report_one_on_one_prep` ({title, sub, link?, link_title?}), once, even with none.
+- The morning card shows them apart, under "I also found this. Keep it if it’s worth raising.", each with where
+  it was seen and its link, and **Keep** (saved to discuss, with the link) or **Skip**. One Undo each. They belong
+  to that 1:1: the next one starts afresh. Something found alone is enough for the card (a choice made in the
+  build: the spec's "nothing open, no card" didn't count them).
+- To discuss on the card can be reordered as on the person's page: Alt+↑ / Alt+↓ on a line, or drag it.
+- Tests: `FoundForTheOneOnOne` in `core/tests/test_things.py`; the eighth test in `tests/ui/people.test.mjs`.
+
+**Not built yet:** the recap draft and its setting (6), the Watch for things being done switch in Settings ›
+People (left out for now, 2026-12-17), and Dump mode sorting.
 
 ## Open questions
 

@@ -333,7 +333,7 @@ def work_waiting(core, task_id=None):
     if _eligible(core, task_id):
         return True
     from . import evals   # a message waiting a day for its text is worth a run of its own
-    return task_id is None and (evals.fetch_waiting(core) or _transcript_waiting(core))
+    return task_id is None and (evals.fetch_waiting(core) or _transcript_waiting(core) or _prep_waiting(core))
 
 
 def _transcript_waiting(core):
@@ -345,6 +345,25 @@ def _transcript_waiting(core):
         return any(h.get("state") == "reading" for h in json.loads(v or "[]"))
     except (TypeError, ValueError, AttributeError):
         return False
+
+
+def _prep_waiting(core):
+    """A 1:1 within 18 hours that the executor hasn't looked ahead for (things.to_prep): worth a run of its own,
+    once per 1:1. From user_state, as above."""
+    import json
+
+    def state(key):
+        v = (core.one("SELECT value FROM user_state WHERE user_id=? AND key=?", (core.user_id, key)) or {}).get("value")
+        try:
+            return json.loads(v) if v else {}
+        except (TypeError, ValueError):
+            return {}
+    now, done = core.now(), state("one_on_one_found")
+    for key, o in (state("one_on_ones") or {}).items():
+        at = parse_iso((o or {}).get("next_at") or "")
+        if at and now < at <= now + timedelta(hours=18) and (done.get(key) or {}).get("next_at") != o["next_at"]:
+            return True
+    return False
 
 
 def extract_hours(core, now=None):

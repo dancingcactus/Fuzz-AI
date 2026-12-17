@@ -56,7 +56,7 @@ EVENT_TYPES = {
     "agenda.added", "agenda.edited", "agenda.reprioritized", "agenda.covered", "agenda.carried", "agenda.tasked",
     "agenda.let_go", "task.person_linked", "task.person_unlinked", "people.one_on_ones",
     "people.one_on_one_held", "people.one_on_one_reading", "people.one_on_one_followed",   # after a 1:1: its follow-up
-    "people.watched", "people.offered",   # Fuzz looked for things done; offered to draft a message (no 1:1)
+    "people.watched", "people.offered", "people.prepped", "people.found_skipped",   # Fuzz looked for things done; offered to draft a message (no 1:1); looked before a 1:1, and you skipped one he found
     "group.created", "group.linked", "group.unlinked", "group.renamed", "group.wrapped",
     "group.collected", "group.working",   # working through a group: Fuzz has the answers / the run goes on
     "entity.merged", "entity.kept_separate", "entity.defined",

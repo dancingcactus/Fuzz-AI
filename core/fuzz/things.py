@@ -567,8 +567,8 @@ def raise_before_cards(core):
             p = person(core, pid)
         except FuzzError:
             continue
-        if not (items(core, pid) or tasks_for(core, pid)):
-            continue   # nothing open: no card
+        if not (items(core, pid) or tasks_for(core, pid) or _found_open(core, pid, nxt)):
+            continue   # nothing open, and nothing Fuzz found: no card
         first = first_name(p["name"])
         with core.tx("system"):
             made.append(cards.create(core, "one_on_one", None,
@@ -576,6 +576,91 @@ def raise_before_cards(core):
                                      reason=f"1:1 · {p['name']} · today at {_clock(core, nxt)}" + (f" · {o['title']}" if o.get("title") else ""),
                                      payload={"person_id": pid, "next_at": nxt, "first": first}, where="front"))
     return made
+
+
+# What Fuzz found for the 1:1 (docs/one-on-ones.md, 5): before a 1:1, the executor looks for things that aren't
+# saved yet (a question the person asked that has no answer, what moved in a series you share) and reports up to
+# three. They show on the morning card apart from what you saved, each with Keep (it's saved to discuss) or Skip.
+# user_state["one_on_one_found"] = {person id: {next_at, items: [{key, title, sub, link, link_title, state}]}}, state
+# open | kept | skipped. A person's entry is for one 1:1: the next one starts afresh.
+
+PREP_AHEAD = timedelta(hours=18)   # how long before a 1:1 Fuzz asks the executor to look
+FOUND_MAX = 3
+
+
+def found(core):
+    return _json_state(core, "one_on_one_found", {})
+
+
+def to_prep(core):
+    """whoami's one_on_one_prep: each 1:1 starting within PREP_AHEAD that Fuzz hasn't looked for yet, with what's
+    already open, so nothing saved comes back as a suggestion."""
+    now, have, out = core.now(), found(core), []
+    for key, o in one_on_ones(core).items():
+        at = parse_iso(o.get("next_at") or "")
+        if not at or at <= now or at - now > PREP_AHEAD or (have.get(key) or {}).get("next_at") == o["next_at"]:
+            continue
+        try:
+            p = person(core, int(key))
+        except FuzzError:
+            continue
+        out.append({"person_id": p["id"], "person": {"name": p["name"], "email": p.get("email")}, "next_at": o["next_at"],
+                    "open": [x["title"] for x in _open_things(core, p["id"])]})
+    return out
+
+
+def report_prep(core, person_id, next_at, items=None, actor="fuzz:executor"):
+    """What the executor found for a 1:1 ({title, sub, link?, link_title?}), or none. Call it once per 1:1."""
+    pid = person(core, person_id)["id"]
+    o = one_on_one(core, pid)
+    if not o or o.get("next_at") != next_at:
+        raise FuzzError("next_at is the 1:1's start, as whoami's one_on_one_prep gave it", "next_at")
+    rows = []
+    for i, f in enumerate(items or []):
+        if not isinstance(f, dict) or not (f.get("title") or "").strip():
+            raise FuzzError(f"items[{i}] is {{title, sub, link?, link_title?}}", f"items[{i}].title")
+        rows.append({"key": hashlib.sha1(f"{next_at}|{f['title']}".encode()).hexdigest()[:10],
+                     "title": _clean_title(f["title"]), "sub": (f.get("sub") or "").strip()[:80] or None,
+                     "link": f.get("link") or None, "link_title": (f.get("link_title") or "").strip()[:60] or None,
+                     "state": "open"})
+    if len(rows) > FOUND_MAX:
+        raise FuzzError(f"At most {FOUND_MAX}: the ones most worth raising", "items")
+    have = found(core)
+    have[str(pid)] = {"next_at": next_at, "items": rows}
+    with core.tx(actor):
+        ch = events.Changes()
+        ch.state("one_on_one_found", json.dumps(have))
+        events.emit(core, "people.prepped", changes=ch, data={"person_id": pid, "next_at": next_at, "found": len(rows)})
+    return {"found": len(rows)}
+
+
+def _found_open(core, pid, next_at):
+    f = found(core).get(str(pid)) or {}
+    return [x for x in f.get("items") or [] if x["state"] == "open"] if f.get("next_at") == next_at else []
+
+
+def answer_found(core, pid, key, keep):
+    """Keep: it's saved to discuss, with its link. Skip: it goes. Either way, one Undo."""
+    have = found(core)
+    f = have.get(str(pid)) or {}
+    x = next((i for i in f.get("items") or [] if i["key"] == key), None)
+    if not x or x["state"] != "open":
+        raise FuzzError("That one's already kept or skipped", "key", 409)
+    x["state"] = "kept" if keep else "skipped"
+    first = first_name(person(core, pid)["name"])
+    with core.tx("human"):
+        ch = events.Changes()
+        ch.state("one_on_one_found", json.dumps(have))
+        aid = None
+        if keep:
+            aid, _ = add(core, pid, x["title"], link=x.get("link"), link_title=x.get("link_title"), ch=ch)
+            events.emit(core, "agenda.added", changes=ch, data={"item_id": aid, "person_id": pid, "found": key},
+                        log=("status", f"Kept for {first}: {x['title']}"))
+        else:
+            events.emit(core, "people.found_skipped", changes=ch, data={"person_id": pid, "key": key},
+                        log=("status", f"Skipped: {x['title']}"))
+    write_file(core, pid)
+    return {"item_id": aid}
 
 
 def card_view(core, v):
@@ -591,7 +676,9 @@ def card_view(core, v):
         pg = page(core, pid)
     except FuzzError:
         return v
-    return dict(v, payload=dict(v.get("payload") or {}, things={k: pg[k] for k in ("person", "discuss", "owe", "waiting")}))
+    th = {k: pg[k] for k in ("person", "discuss", "owe", "waiting")}
+    th["found"] = _found_open(core, pid, (v.get("payload") or {}).get("next_at")) if v.get("status") == "open" else []
+    return dict(v, payload=dict(v.get("payload") or {}, things=th))
 
 
 def answer_before(core, card, option):
