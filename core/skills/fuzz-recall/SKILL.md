@@ -1,7 +1,7 @@
 ---
 name: fuzz-recall
-description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?" or "what do we know about the Q2 launch?".
-prompt_version: recall-0.2
+description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project - and look up or add the person's Fuzz tasks. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?", "what do we know about the Q2 launch?", "what's on my Fuzz list about the offsite?", "what should I do next?", "what was I in the middle of?" or "add that to Fuzz".
+prompt_version: recall-0.3
 ---
 
 # Fuzz recall
@@ -11,7 +11,7 @@ built from the person's email, Slack, meetings and the org directory. It keeps s
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.2`).
+1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.3`).
 2. Pick the tool for the question:
    - a person ("who is…", "what did I promise…", "who's my contact at Acme?") → `who_is`
    - a word, acronym, tool or company → `what_is`
@@ -41,6 +41,24 @@ When the person tells you something is wrong ("Priya moved to Finance"), call `c
 (or the entity and `attr`) and the right value. It's recorded as something they confirmed, and they can undo it in
 Fuzz. Never call `correct` on your own judgment. In the app's ask box there's no `correct`: tell them to correct it
 on the triage card when Fuzz asks, or from their own Claude, which has `correct`.
+
+## Your Fuzz tasks
+
+Fuzz is where the person keeps their tasks. Your own Claude (not the app's ask box) can look them up and add to
+them.
+
+- **Finding.** "What's on my list about the offsite?" → `find_tasks` with the words. "What should I do next?" →
+  `whats_next`: offer that one task and a small first step you could take together, not a list. "What was I in
+  the middle of?" → `my_sessions`. Answer in a few short lines: the title, where it stands, the next step.
+  Say due dates the way the tool gives them ("tomorrow at 4 PM"), never as a red flag or a count of what's late.
+- **Fuzz is working on it.** A task with `fuzz_working` is Fuzz's right now. Say so, and leave it alone.
+- **Adding.** Only when the person asks ("add that to Fuzz"), or you offer and they say yes. Never on your own
+  judgement: their queue is theirs. For several, split them yourself, show the list, and after their yes call
+  `add_tasks` once. Each `ask` is the task in their words, short. Give `due` only when they named a time, and
+  `context` only for a line Fuzz will need that isn't in the ask. Never paste the conversation in.
+- **After adding**, say it in a line: "Added 3 to your Fuzz. They'll be in triage." With `gathering`, Fuzz looks
+  each one up first. With `duplicate_of`, Fuzz thinks it's the same as that task and will ask them in triage.
+  One Undo in Fuzz takes the whole batch back.
 
 ## In the ask box
 

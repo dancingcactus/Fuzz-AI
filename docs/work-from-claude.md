@@ -212,9 +212,22 @@ needs a storyboard. The intro does (see [Still open](#still-open)).
 **Before slice 1:** keep the name `fuzz-recall`. Renaming changes every tool's name and breaks the
 allow rules people already have. Revisit only if the name confuses people.
 
-### 1. Find and add
+### 1. Find and add (built 2026-12-17)
 
 R1 `find_tasks`, R2 `whats_next`, R3 `my_sessions`, R14 `add_tasks`.
+
+**As built** (`core/fuzz/tools.py`, "your own Claude"; tests in `core/tests/test_work_from_claude.py`):
+
+- `fuzz-recall` has 10 tools now. The app's ask box (`ask` role) shares the skill but not these tools:
+  it stays read-only.
+- `find_tasks` matches words in the title, ask, next step, summary, notes, brief and who it waits on, best
+  match first. Open tasks by default; done and let-go only when `state` names them.
+- `add_tasks` calls `tasks.capture` with New task's gathering rule. It can't call `actions.capture`,
+  because the core's layers keep `tools` below `actions` (`test_layers.py`). `context` goes in the task's
+  notes. Its log line says "You added this from Claude" (or Copilot, from the engine setting).
+- `parent_task_id` waits for slice 3, with follow-ups.
+- **Known gap:** links are added after the duplicate check, so a link that two tasks share doesn't
+  flag a duplicate on its own. Words in the ask still do. New task in the app works the same way.
 
 Neither needs a session, so they ship together and are useful on their own: look things up and add
 things from any Claude conversation.

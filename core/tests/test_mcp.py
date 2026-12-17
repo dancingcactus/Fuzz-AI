@@ -20,8 +20,9 @@ EXECUTOR = {"whoami", "claim_next_task", "get_task", "read_source", "add_source"
 EXTRACTOR = {"whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples",
              "submit_me"}
-RECALL = {"whoami", "who_is", "what_is", "why", "search_memory", "correct"}
-ASK = RECALL - {"correct"} | {"answer_ask"}
+RECALL = {"whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
+          "add_tasks"}
+ASK = {"whoami", "who_is", "what_is", "why", "search_memory", "answer_ask"}   # read-only: no correct, no tasks
 
 
 def run(coro):

@@ -1,0 +1,150 @@
+"""Your own Claude and your Fuzz tasks (docs/work-from-claude.md), slice 1: finding and adding."""
+
+import unittest
+
+from helpers import CoreCase
+
+from fuzz import actions, cards, config, scheduler, tasks, timeres, tools
+from fuzz.db import FuzzError
+from test_dupes import TICKET, slack
+
+
+class Finding(CoreCase):
+    def setUp(self):
+        super().setUp()
+        self.offsite = tasks.capture(self.core, "Book the offsite venue")
+        self.budget = tasks.capture(self.core, "Send Dana the offsite budget", due="2026-10-21T16:00:00Z")
+        self.pricing = tasks.capture(self.core, "Decide the pricing page copy")
+
+    def test_find_by_words_best_match_first(self):
+        found = tools.find_tasks(self.core, "offsite budget")["tasks"]
+        self.assertEqual([t["id"] for t in found], [self.budget, self.offsite])
+        self.assertEqual(found[0]["where"], "in your triage")
+        self.assertNotIn("ask", found[0], "short lines: never the whole ask or the sources")
+
+    def test_due_is_said_in_human_time(self):
+        found = tools.find_tasks(self.core, "Dana")["tasks"]
+        self.assertEqual(found[0]["due"], timeres.label(self.core, {"type": "exact", "at": "2026-10-21T16:00:00Z"}))
+        self.assertTrue(found[0]["due"][0].isupper(), found[0]["due"])
+        self.assertNotIn("2026", found[0]["due"])
+
+    def test_without_words_in_queue_order_with_a_limit(self):
+        out = tools.find_tasks(self.core, limit=2)
+        self.assertEqual([t["id"] for t in out["tasks"]], [self.offsite, self.budget])
+        self.assertEqual(out["more"], 1)
+
+    def test_by_state_and_closed_ones_only_when_asked(self):
+        tasks.let_go(self.core, self.pricing)
+        self.assertEqual(tools.find_tasks(self.core, "pricing")["tasks"], [])
+        found = tools.find_tasks(self.core, "pricing", state="letgo")["tasks"]
+        self.assertEqual([(t["id"], t["where"]) for t in found], [(self.pricing, "let go")])
+        with self.assertRaises(FuzzError) as e:
+            tools.find_tasks(self.core, state="merged")
+        self.assertEqual(e.exception.field, "state")
+
+    def test_fuzz_working_is_flagged_until_the_lease_runs_out(self):
+        tasks.assign(self.core, self.offsite)
+        t, _ = scheduler.claim_next(self.core)
+        self.assertEqual(t["id"], self.offsite)
+        found = tools.find_tasks(self.core, "venue")["tasks"][0]
+        self.assertTrue(found["fuzz_working"])
+        self.assertEqual(found["where"], "Fuzz is working on it")
+        self.clock.advance(hours=6)   # well past any lease
+        self.assertNotIn("fuzz_working", tools.find_tasks(self.core, "venue")["tasks"][0])
+
+    def test_whats_next_is_triages_front_card(self):
+        nxt = tools.whats_next(self.core)["task"]
+        self.assertEqual(nxt["id"], cards.queue(self.core)[0][0]["task_id"])
+        tasks.let_go(self.core, nxt["id"])
+        self.assertNotEqual(tools.whats_next(self.core)["task"]["id"], nxt["id"])
+
+    def test_whats_next_with_nothing_waiting(self):
+        for tid in (self.offsite, self.budget, self.pricing):
+            tasks.done(self.core, tid)
+        out = tools.whats_next(self.core)
+        self.assertIsNone(out["task"])
+        self.assertIn("Nothing", out["say"])
+
+    def test_my_sessions(self):
+        self.assertEqual(tools.my_sessions(self.core)["tasks"], [])
+        tasks.session(self.core, self.pricing)
+        out = tools.my_sessions(self.core)["tasks"]
+        self.assertEqual([t["id"] for t in out], [self.pricing])
+        self.assertEqual(out[0]["where"], "open in a working session")
+        self.assertIn("since", out[0])
+
+
+class Adding(CoreCase):
+    def gathering(self, on):
+        cfg = self.core.config
+        cfg["gather"]["enabled"] = on
+        self.core.save_config(cfg)
+
+    def setUp(self):
+        super().setUp()
+        self.gathering(False)
+
+    def test_add_one_lands_in_triage_as_yours(self):
+        out = tools.add_tasks(self.core, [{"ask": "Send Dana the offsite numbers", "due": "2026-10-23T17:00:00+01:00",
+                                           "context": "Dana needs them for the Friday finance review."}])
+        self.assertFalse(out["gathering"])
+        tid = out["added"][0]["id"]
+        t = self.task(tid)
+        self.assertEqual((t["state"], t["due"]), ("triage", "2026-10-23T16:00:00Z"))
+        self.assertEqual(t["notes"], "Dana needs them for the Friday finance review.")
+        log = [x["text"] for x in tasks.events.task_log(self.core, tid)]
+        self.assertTrue(any("You added this from Claude." in x for x in log), log)
+        self.assertTrue(any(c["task_id"] == tid for c in self.open_cards()))
+
+    def test_a_batch_is_one_undo(self):
+        out = tools.add_tasks(self.core, [{"ask": "Book the offsite venue"}, {"ask": "Order the team lunch"},
+                                          {"ask": "Draft the offsite agenda"}])
+        ids = [a["id"] for a in out["added"]]
+        self.assertEqual(len(ids), 3)
+        actions.undo(self.core)   # a task that never existed comes back as let go: nothing is deleted
+        self.assertEqual([self.task(i)["state"] for i in ids], ["letgo"] * 3)
+        self.assertEqual(tools.find_tasks(self.core)["tasks"], [])
+
+    def test_links_become_sources(self):
+        out = tools.add_tasks(self.core, [{"ask": "Review the offsite plan",
+                                           "links": ["https://docs.example.com/plan",
+                                                     {"title": "Budget", "link": "https://docs.example.com/budget"}]}])
+        tid = out["added"][0]["id"]
+        srcs = self.core.all("SELECT title, link FROM sources WHERE task_id=? AND link IS NOT NULL ORDER BY id", (tid,))
+        self.assertEqual([s["link"] for s in srcs], ["https://docs.example.com/plan", "https://docs.example.com/budget"])
+        self.assertEqual(srcs[1]["title"], "Budget")
+
+    def test_a_duplicate_is_caught(self):
+        # two things you typed yourself are yours to tell apart, so the match is with one that came from Slack
+        tools.submit_signals(self.core, [slack(1, "Find the thread explaining how to test the plugin", [TICKET])])
+        items = tools.get_pending_judgments(self.core)["items"]
+        if items:
+            tools.submit_verdicts(self.core, [{"candidate_id": i["candidate_id"], "verdict": "new", "confidence": 0.6}
+                                              for i in items])
+        first = tasks.list_tasks(self.core)[0]["id"]
+        out = tools.add_tasks(self.core, [{"ask": "Set up the plugin from PROJ-1234"}])
+        self.assertEqual(out["added"][0].get("duplicate_of"), first)
+
+    def test_with_gathering_fuzz_looks_first(self):
+        self.gathering(True)
+        cfg = self.core.config
+        cfg["engine"]["client"] = "claude-code"   # gathering needs an engine to run Fuzz on
+        self.core.save_config(cfg)
+        self.assertTrue(config.gathers(self.core.config))
+        out = tools.add_tasks(self.core, [{"ask": "Find the offsite venue options"}])
+        self.assertTrue(out["gathering"])
+        self.assertEqual(self.task(out["added"][0]["id"])["state"], "queued")
+
+    def test_errors_name_the_field(self):
+        cases = [([], "items"), ([{"ask": " "}], "items[0].ask"), ([{"ask": "x", "due": "Friday"}], "items[0].due"),
+                 ([{"ask": "x"}, {"ask": "y", "links": ["not a link"]}], "items[1].links[0]"),
+                 ([{"ask": "x", "context": "y" * 501}], "items[0].context"), ([{"ask": "x"}] * 21, "items")]
+        for items, field in cases:
+            with self.assertRaises(FuzzError, msg=field) as e:
+                tools.add_tasks(self.core, items)
+            self.assertEqual(e.exception.field, field)
+        self.assertEqual(tools.find_tasks(self.core)["tasks"], [], "nothing half-added")
+
+
+if __name__ == "__main__":
+    unittest.main()

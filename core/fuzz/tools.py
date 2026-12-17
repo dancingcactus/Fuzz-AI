@@ -453,6 +453,155 @@ def session_end(core, task_id, outcome, summary, next_step=None, come_back_at=No
     return {"state": tasks.require(core, t["id"])["state"], "outcome": outcome}
 
 
+# ---------------------------------------------------------------- your own Claude: finding and adding tasks
+# The fuzz-recall server, in the person's own Claude or Copilot (docs/work-from-claude.md). Reads return a few
+# short lines; adding goes the way New task does, as the person's own move.
+
+FIND_MAX = 5
+ADD_MAX = 20
+WHERE = {"triage": "in your triage", "queued": "with Fuzz, not started yet", "working": "Fuzz is working on it",
+         "review": "waiting for your OK", "sending": "being sent", "session": "open in a working session",
+         "deepwork": "in Focus time", "scheduled": "put off or booked", "waiting": "waiting on someone",
+         "parked": "parked", "done": "done", "letgo": "let go"}
+FINDABLE = tuple(s for s in WHERE)   # every state but merged
+
+
+def fuzz_working(core, t):
+    """Fuzz is actively on it: a live lease while it works or sends. A lease that ran out doesn't count."""
+    return (t["state"] in ("working", "sending") and bool(t.get("lease_owner"))
+            and (t.get("lease_until") or "") > core.now_iso())
+
+
+def _when(core, at):
+    """A time as Fuzz says it on its own ("Tomorrow at 4 PM"), never as a timestamp."""
+    return timeres.label(core, {"type": "exact", "at": at})
+
+
+def _short(core, t):
+    out = {"id": t["id"], "title": t["title"], "state": t["state"], "where": WHERE.get(t["state"], t["state"])}
+    if t.get("next_step"):
+        out["next_step"] = t["next_step"]
+    if t.get("due"):
+        out["due"] = _when(core, t["due"])
+    if t["state"] in ("scheduled", "parked") and t.get("schedule_fire_at"):
+        out["comes_back"] = _when(core, t["schedule_fire_at"])
+    if t["state"] == "waiting" and t.get("waiting_on"):
+        out["waiting_on"] = t["waiting_on"]
+    if fuzz_working(core, t):
+        out["fuzz_working"] = True
+    return out
+
+
+def _states(state):
+    if not state:
+        return [s for s in FINDABLE if s not in ("done", "letgo")]
+    wanted = [x.strip() for x in str(state).split(",") if x.strip()]
+    for x in wanted:
+        if x not in FINDABLE:
+            raise FuzzError(f"state is one or more of {', '.join(FINDABLE)}, separated by commas", "state")
+    return wanted
+
+
+def find_tasks(core, query=None, state=None, limit=FIND_MAX):
+    """The person's tasks whose words match, best match first, then in queue order. A few short lines each."""
+    from . import focus
+    rows = tasks.list_tasks(core, ",".join(_states(state)))
+    limit = max(1, min(int(limit or FIND_MAX), 20))
+    words = sorted(focus._words(query)) or [w for w in focus.norm(query).split() if w]
+    if words:
+        scored = []
+        for i, t in enumerate(rows):
+            hay = " ".join((t.get(k) or "") for k in ("title", "ask", "next_step", "summary", "notes", "context_md",
+                                                      "waiting_on")).lower()
+            n = sum(1 for w in words if w in hay)
+            if n:
+                scored.append((-n, i, t))
+        rows = [t for _, _, t in sorted(scored, key=lambda x: (x[0], x[1]))]
+    return {"tasks": [_short(core, t) for t in rows[:limit]], "more": max(0, len(rows) - limit)}
+
+
+def whats_next(core):
+    """The one task at the front of triage, in triage's own order (deadlines, focus, your energy), skipping any
+    Fuzz is working on. With nothing in triage, says so."""
+    from . import cards
+    for c, t in cards.queue(core):
+        if not t or fuzz_working(core, t):
+            continue
+        out = _short(core, t)
+        if c.get("prompt"):
+            out["question"] = c["prompt"]
+        return {"task": out}
+    return {"task": None, "say": "Nothing is waiting in your triage."}
+
+
+def my_sessions(core):
+    """Tasks open in a working session, most recently touched first, each with where it was left."""
+    rows = core.all("SELECT * FROM tasks WHERE user_id=? AND state='session' "
+                    "ORDER BY COALESCE(session_at, state_changed_at) DESC, id DESC", (core.user_id,))
+    return {"tasks": [dict(_short(core, t), since=_when(core, t.get("session_at") or t["state_changed_at"]))
+                      for t in rows]}
+
+
+def _links(i, links):
+    out = []
+    for j, x in enumerate(links or []):
+        title, link = (None, x) if isinstance(x, str) else ((x or {}).get("title"), (x or {}).get("link"))
+        link = (link or "").strip()
+        if not tasks.LINK_RE.match(link):
+            raise FuzzError(f"items[{i}].links[{j}] is a page's full http(s) address, or {{title, link}}",
+                            f"items[{i}].links[{j}]")
+        out.append(((title or "").strip() or None, link))
+    return out
+
+
+def _item(i, it):
+    if not isinstance(it, dict) or not (it.get("ask") or "").strip():
+        raise FuzzError(f"items[{i}].ask is the task, in the person's words", f"items[{i}].ask")
+    due = None
+    if it.get("due"):
+        try:
+            at = parse_iso(it["due"])
+        except (TypeError, ValueError):
+            at = None
+        if not at:
+            raise FuzzError(f"items[{i}].due is an ISO time with its UTC offset", f"items[{i}].due")
+        due = at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    context = (it.get("context") or "").strip()
+    if len(context) > 500:
+        raise FuzzError(f"items[{i}].context is a line or two, not the conversation", f"items[{i}].context")
+    return {"ask": it["ask"].strip(), "due": due, "context": context or None, "links": _links(i, it.get("links"))}
+
+
+def add_tasks(core, items):
+    """New tasks, as if typed into New task: matched for duplicates, looked into by Fuzz first when gathering is on,
+    then in triage. Only on the person's word. All of them are one command, so one Undo takes them all back.
+    Returns {added: [{id, title, duplicate_of?}], gathering}."""
+    from . import config, sessions
+    if not isinstance(items, list) or not items:
+        raise FuzzError("items is a list of {ask, due?, links?, context?}", "items")
+    if len(items) > ADD_MAX:
+        raise FuzzError(f"items: at most {ADD_MAX} at once", "items")
+    clean = [_item(i, it) for i, it in enumerate(items)]
+    said = f"You added this from {sessions.label(core)}."
+    gather = config.gathers(core.config)   # as New task does (actions.capture)
+    ids = []
+    with core.tx("human"):   # one command, one undo group
+        for it in clean:
+            ids.append(tasks.capture(core, it["ask"], due=it["due"], gather=gather, notes=it["context"], said=said))
+    for tid, it in zip(ids, clean):   # a link added is its own, not undoable, event: kept out of the group
+        for title, link in it["links"]:
+            tasks.add_link(core, tid, title, link, actor="human")
+    out = []
+    for tid in ids:
+        t = tasks.require(core, tid)
+        row = {"id": tid, "title": t["title"]}
+        dup = core.one("SELECT b FROM task_links WHERE a=? AND kind='possible_duplicate'", (tid,))
+        if dup:
+            row["duplicate_of"] = dup["b"]
+        out.append(row)
+    return {"added": out, "gathering": gather}
+
+
 # ---------------------------------------------------------------- sender
 
 def claim_next_send(core):
@@ -772,7 +921,8 @@ EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples")
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")
 SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
-RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct")
+RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
+          "add_tasks")
 ASK = ("whoami", "who_is", "what_is", "why", "search_memory", "answer_ask")   # headless: no correct
 SPLIT = ("whoami", "get_dump", "submit_split")
 ROLES = {"split": SPLIT, "executor": EXECUTOR, "extractor": EXTRACTOR, "sender": SENDER, "session": SESSION, "recall": RECALL, "ask": ASK}
