@@ -78,7 +78,7 @@ else
     curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null || fail "couldn’t install uv to fetch Python."
     PATH="$HOME/.local/bin:$PATH"
   fi
-  uv venv --python 3.12 --seed "$VENV" >/dev/null || fail "couldn’t fetch Python 3.12."
+  UV_SYSTEM_CERTS=1 uv venv --python 3.12 --seed "$VENV" >/dev/null || fail "couldn’t fetch Python 3.12."
 fi
 
 say "Installing the Fuzz core…"

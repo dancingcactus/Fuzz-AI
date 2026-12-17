@@ -4,7 +4,7 @@ requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
-    "(python_full_version < '3.14' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')",
+    "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten')",
 ]
 
 [[package]]
@@ -216,12 +216,13 @@ wheels = [
 
 [[package]]
 name = "fuzz-core"
-version = "0.1.5"
+version = "0.1.6"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
     { name = "mcp" },
     { name = "pypdf" },
+    { name = "truststore" },
 ]
 
 [package.optional-dependencies]
@@ -235,6 +236,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pypdf", specifier = ">=5" },
     { name = "sqlite-vec", marker = "extra == 'vec'", specifier = "==0.1.6" },
+    { name = "truststore", specifier = ">=0.10" },
 ]
 provides-extras = ["vec"]
 

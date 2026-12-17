@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fuzz-core"
-version = "0.1.5"
+version = "0.1.6"
 description = "The Fuzz core: store, event log, rules, HTTP API, MCP server and CLI"
 requires-python = ">=3.11"
 dependencies = [
   "mcp>=2.3,<3",
   "jsonschema>=4",
   "pypdf>=5",
+  "truststore>=0.10",   # trust the OS's certificates, so a company proxy's root works
 ]
 
 [project.optional-dependencies]
