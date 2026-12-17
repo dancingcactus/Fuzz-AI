@@ -1580,6 +1580,11 @@ html[data-theme="technicolor"] .pwrap, html[data-theme="technicolor"] .fzmini { 
 .us-axis { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
 .us-table td small.us-roles { display: block; color: var(--muted); font-size: 11px; }
 .us-table tr.us-quiet td { color: var(--muted); }
+.us-splits { display: grid; gap: 16px; margin-bottom: 20px; }
+.us-split { overflow-x: auto; }
+.us-split h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.us-share { display: inline-block; width: 60px; height: 6px; vertical-align: middle; background: var(--line); border-radius: 3px; overflow: hidden; }
+.us-share span { display: block; height: 100%; background: var(--accent); }
 
 /* All clear: the next few in My work (js/view-triage.js upNextHTML), as the Guide lists them */
 .empty .ac-h { margin: 14px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

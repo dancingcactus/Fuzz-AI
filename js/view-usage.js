@@ -74,6 +74,33 @@
       '<div class="us-axis meta"><span>' + esc(short(first.date)) + '</span><span>' + esc(last.date === data.today ? 'Today' : short(last.date)) + '</span></div></figure>';
   }
 
+  /* Over the whole range: what each role, and each model, used on one app. A share bar beside each, so the big
+     spenders stand out; a row whose runs said nothing reads "not reported", not zero. */
+  function modelName(m) { return m === 'default' ? 'App default' : m; }
+  function splitHTML(c, title, rows, name) {
+    var u = UNIT[c], total = data.totals[c][u.key] || 0;
+    var keys = Object.keys(rows || {}).sort(function (a, b) { return (rows[b][u.key] || 0) - (rows[a][u.key] || 0) || rows[b].runs - rows[a].runs; });
+    if (!keys.length) return '';
+    return '<div class="us-split"><h3 class="meta">' + esc(title) + '</h3><table class="ev-table"><thead><tr><th>' + esc(title === 'By role' ? 'Role' : 'Model') +
+      '</th><th>' + esc(u.name) + '</th><th>Share</th><th>Runs</th><th>Tokens in / out</th></tr></thead><tbody>' +
+      keys.map(function (k) {
+        var x = rows[k], v = x[u.key] || 0, pct = total > 0 ? Math.round(v / total * 100) : 0;
+        return '<tr><td>' + esc(name(k)) + '</td><td><b>' + (x.measured ? esc(u.fmt(v)) : '<span class="meta">not reported</span>') + '</b></td>' +
+          '<td><span class="us-share" aria-label="' + pct + '%"><span style="width:' + pct + '%"></span></span> <span class="meta">' + pct + '%</span></td>' +
+          '<td>' + esc(num(x.runs)) + '</td><td>' + esc(tok(x['in'])) + ' / ' + esc(tok(x.out)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function breakdownHTML() {
+    var b = data.breakdown || {};
+    var html = clients().map(function (c) {
+      if (!b[c]) return '';
+      return '<h2 class="ev-h">' + esc(LABEL[c]) + ' by role and model <span class="meta">over ' + days + ' days</span></h2>' +
+        '<div class="us-splits">' + splitHTML(c, 'By role', b[c].roles, function (r) { return ROLE[r] || r; }) +
+        splitHTML(c, 'By model', b[c].models, modelName) + '</div>';
+    }).join('');
+    return html;
+  }
+
   /* The same numbers as a table, with what each role used: also the chart's table view */
   function tableHTML() {
     var cs = clients();
@@ -96,14 +123,21 @@
     return '<div class="ev-scroll"><table class="ev-table us-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
   }
 
+  /* The models a run used: the app's own split when it gave one, else what the run was started with */
+  function runModels(r) {
+    var m = r.usage && r.usage.models;
+    return m ? Object.keys(m).join(', ') : modelName(r.model || 'default');
+  }
+
   function runsHTML() {
     var rs = (data.runs || []).slice(0, 25);
     if (!rs.length) return '';
-    return '<h2 class="ev-h">Latest runs</h2><div class="ev-scroll"><table class="ev-table"><thead><tr><th>Run</th><th>Started</th><th>Role</th><th>App</th><th>Used</th><th>Tokens in / out</th><th>Time</th></tr></thead><tbody>' +
+    return '<h2 class="ev-h">Latest runs</h2><div class="ev-scroll"><table class="ev-table"><thead><tr><th>Run</th><th>Started</th><th>Role</th><th>App</th><th>Model</th><th>Used</th><th>Tokens in / out</th><th>Time</th></tr></thead><tbody>' +
       rs.map(function (r) {
         var u = r.usage, unit = UNIT[r.client];
         return '<tr><td>#' + r.id + '</td><td>' + esc(new Date(r.started_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td>' +
           '<td>' + esc(ROLE[r.role] || r.role) + '</td><td>' + esc(LABEL[r.client] || r.client) + '</td>' +
+          '<td>' + esc(runModels(r)) + '</td>' +
           (u ? '<td>' + esc(unit ? unit.fmt(u[unit.key]) + (r.client === 'copilot' ? ' credits' : '') : '') + '</td><td>' + esc(tok(u['in'])) + ' / ' + esc(tok(u.out)) + '</td><td>' + esc(u.seconds != null ? Math.round(u.seconds / 60 * 10) / 10 + ' min' : '') + '</td>'
             : '<td class="meta" colspan="3">' + (r.finished_at ? 'Not reported' : 'Running') + '</td>') + '</tr>';
       }).join('') + '</tbody></table></div>';
@@ -120,7 +154,7 @@
     if (failed) { root.innerHTML = head + '<p class="lempty">' + esc(failed) + '</p>'; return; }
     if (!data) { root.innerHTML = head + '<p class="lempty">Adding it up…</p>'; return; }
     if (!clients().length) { root.innerHTML = head + '<p class="lempty">No runs in the last ' + days + ' days.</p>'; return; }
-    root.innerHTML = head + tilesHTML() + clients().map(chartHTML).join('') + '<h2 class="ev-h">Each day</h2>' + tableHTML() + runsHTML();
+    root.innerHTML = head + tilesHTML() + clients().map(chartHTML).join('') + breakdownHTML() + '<h2 class="ev-h">Each day</h2>' + tableHTML() + runsHTML();
   }
 
   /* A bar's numbers on hover or focus, above it */
