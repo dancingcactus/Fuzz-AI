@@ -1,7 +1,7 @@
 # Working on a task from your own Claude: requirements
 
-> **Status: draft, being worked through.** Settled: [server scope](#server-scope-settled). Still open: the
-> [decisions at the end](#still-open).
+> **Status: draft, being worked through.** Settled: [server scope](#server-scope-settled) and
+> [taking over from Fuzz](#taking-over-from-fuzz-settled). Still open: the [decisions at the end](#still-open).
 
 Today a working session only starts from Fuzz. You press Work in Claude, and Fuzz opens Claude Code
 on that one task with a server that sees only that task (`fuzz mcp --role session --task N`, see
@@ -51,6 +51,30 @@ task, work on it, keep Fuzz current and hand it back.
 duplicate tools inside Work in Claude sessions, and three Fuzz servers to understand), and one server
 that remembers the current task (breaks on resume).
 
+## Taking over from Fuzz (settled)
+
+**While Fuzz is actively working on a task, you can't take it. Once Fuzz is done, you can.** Decided
+2026-12-17.
+
+- **Actively working** means a live lease: the task is `working` (Fuzz is on it) or `sending` (a
+  draft you approved is going out), and `lease_until` hasn't passed. A lease that ran out doesn't count:
+  the run stopped, and the clock releases it (`scheduler.expire_leases`).
+- **Refused, plainly.** `start_task` refuses with what Fuzz is doing (its latest "Done so far" line), so
+  Claude can tell you why and offer something else. Nothing about the task changes.
+- **Fuzz is done** when the lease ends: the task is back in triage, waiting for your OK on a draft
+  (`review`), handed back, or released. Any of these can be taken on.
+  - **A draft waiting for your OK:** the brief includes the draft. Approving it still happens in Fuzz,
+    through the approval gate (R10). Taking the task on doesn't approve or drop the draft.
+- **Assigned but not started** (`queued` for Fuzz, no lease): you can take it. It leaves Fuzz's queue,
+  as it would if you pressed Work in Claude.
+- **No race.** `start_task` checks the lease and moves the task into `session` in one transaction, so
+  Fuzz can't claim it in between. Once it's in `session`, `claim_next_task` doesn't pick it.
+- `find_tasks`, `whats_next` and `my_sessions` show when Fuzz is working on a task, so Claude doesn't
+  offer it. `whats_next` skips those tasks.
+
+**Not chosen:** taking the task over and ending Fuzz's run (could lose work Fuzz had half done), and
+asking you first (you said no).
+
 ## Requirements (draft)
 
 ### Finding
@@ -66,8 +90,9 @@ that remembers the current task (breaks on resume).
 
 - **R4** `start_task(task_id)`: moves the task into `session` and records it the same way Work in
   Claude does (`tasks.session`). Returns the same brief as `get_task`.
-- **R5** Taking on a task Fuzz is working on, or one with a draft waiting for your OK, follows the
-  rule in [still open](#still-open).
+- **R5** You can't take on a task while Fuzz is actively working on it. See
+  [Taking over from Fuzz](#taking-over-from-fuzz-settled).
+- **R5a** No way to be told when Fuzz finishes, for now. Ask again later, or pick another task.
 
 ### While working
 
@@ -104,11 +129,9 @@ that remembers the current task (breaks on resume).
 
 ## Still open
 
-1. **Taking over.** If Fuzz is working on the task (it holds the lease), or a draft waits for your OK,
-   does `start_task` take it over or ask you first?
-2. **Your decisions as tools.** The core design keeps done, drop and schedule away from headless AI.
+1. **Your decisions as tools.** The core design keeps done, drop and schedule away from headless AI.
    A session already ends in done or pause. May Claude also drop a task or set its due date, when you
    say so in the conversation?
-3. **Edits.** May Claude rewrite a task's title or ask, or only add to it?
-4. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
+2. **Edits.** May Claude rewrite a task's title or ask, or only add to it?
+3. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
    that teaches, so it goes through a storyboard (`docs/storyboarding.md`). The server itself doesn't.
