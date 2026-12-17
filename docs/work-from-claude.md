@@ -296,7 +296,7 @@ R7 follow-ups (`add_tasks` with a parent), R7a `update_task`, R8 saving a file i
   says so. Plain file names only.
 - Skill `recall-0.6`.
 
-### 4. Your decisions
+### 4. Your decisions (built 2026-12-17)
 
 R10a `let_go`, R10b `set_due`.
 
@@ -306,6 +306,21 @@ R10a `let_go`, R10b `set_due`.
   order reads `due` already.
 - Tests: let go and undo, set and clear a due date and undo, both refused under a live lease, the queue
   reordering on a new due date.
+
+**As built:**
+
+- `fuzz-recall` has 21 tools. `let_go(task_id, why?)` uses `tasks.let_go`, and the log reads "You let
+  this go, in Claude." with their reason. `set_due(task_id, due?)` is new in the core (`tasks.set_due`,
+  event `task.due_set`). It moves the deadline level and the time-sensitive tag in the same event,
+  because the clock's tick only recomputes tasks that have a due date. So clearing a date takes effect
+  straight away, and one Undo restores all of it.
+- `due` takes a bare date (5 PM that day, your time), a time without an offset (your time) or a full
+  ISO time. Words like "Friday" are refused: Claude works out the date.
+- Both are refused while Fuzz is working on the task, and on a closed task.
+- A new test, `test_each_roles_list_names_the_tools_its_server_has`, checks each role's tool list in
+  `tools.ROLES` against its server. It found two slips: slice 3 had added recall tools to `SESSION`,
+  and `EXTRACTOR` had been missing `submit_me`. Both are fixed.
+- Skill `recall-0.7`.
 
 ### 5. Work in Claude on the same server
 

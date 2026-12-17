@@ -782,6 +782,48 @@ def save_file(core, task_id, name, text=None, from_path=None):
     return {"path": path}
 
 
+# ---------------------------------------------------------------- your own Claude: your decisions, on your word
+# Letting a task go and its due date are the person's decisions. Their own Claude makes them only when they say so,
+# on any of their tasks, written as their own move, with Undo. Not while Fuzz is working on it.
+
+def _yours_to_change(core, task_id):
+    t = tasks.require(core, task_id)
+    if fuzz_working(core, t):
+        doing = _fuzz_doing(core, t)
+        raise FuzzError("Fuzz is working on this right now" + (f" ({doing})" if doing else "")
+                        + ". Once it's done, this can change.", "task_id", 409)
+    if t["state"] in ("done", "letgo", "merged"):
+        raise FuzzError(f"This is already {WHERE.get(t['state'], 'merged into another task')} in Fuzz.", "task_id", 409)
+    return t
+
+
+def let_task_go(core, task_id, why=None):
+    """The person said to let it go. Returns {state}."""
+    from . import sessions
+    t = _yours_to_change(core, task_id)
+    why = (why or "").strip()[:300]
+    said = f"You let this go, in {sessions.label(core)}." + (f" {why}" if why else "")
+    tasks.let_go(core, t["id"], why=said)
+    return {"state": tasks.require(core, t["id"])["state"]}
+
+
+def set_task_due(core, task_id, due=None):
+    """The person gave the task a due date, or said it has none (due empty). A bare date means 5 PM that day, their
+    time; a time without an offset is their time too. Returns {due} in their words."""
+    from . import sessions
+    t = _yours_to_change(core, task_id)
+    if (due or "").strip():
+        d = due.strip()
+        at = timeres.local_iso(core, d + "T17:00" if len(d) == 10 else d, "due")
+    else:
+        at = None
+    label = _when(core, at) if at else None
+    said = (f"You set it due {label[0].lower() + label[1:]}, in {sessions.label(core)}." if at
+            else f"You said this has no due date, in {sessions.label(core)}.")
+    tasks.set_due(core, t["id"], at, said)
+    return {"due": label}
+
+
 # ---------------------------------------------------------------- sender
 
 def claim_next_send(core):
@@ -1098,13 +1140,12 @@ def report_calendar(core, slots, holds=None, one_on_ones=None):
         out["one_on_ones"] = things.report_one_on_ones(core, one_on_ones)
     return out
 EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
-             "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples")
+             "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples", "submit_me")
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")
-SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session",
-          "update_task", "save_file")
+SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
 RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
           "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session",
-          "update_task", "save_file")
+          "update_task", "save_file", "let_go", "set_due")
 ASK = ("whoami", "who_is", "what_is", "why", "search_memory", "answer_ask")   # headless: no correct
 SPLIT = ("whoami", "get_dump", "submit_split")
 ROLES = {"split": SPLIT, "executor": EXECUTOR, "extractor": EXTRACTOR, "sender": SENDER, "session": SESSION, "recall": RECALL, "ask": ASK}

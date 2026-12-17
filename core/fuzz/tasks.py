@@ -527,6 +527,25 @@ def put_off_again(core, t):
     return bool(n) and (t.get("reschedules") or 0) >= n
 
 
+def set_due(core, task_id, due, said, actor="human"):
+    """Your due date for a task, or none (due None). Its deadline level and time-sensitive tag move with it, in the
+    same event, so the queue reorders now and Undo puts all of it back."""
+    t = require(core, task_id)
+    if t["state"] in ("done", "letgo", "merged"):
+        raise FuzzError("This task is closed: a due date changes nothing", "task_id", 409)
+    if due == t.get("due"):
+        return None
+    with core.tx(actor):
+        ch = events.Changes()
+        lvl = due_level(core, dict(t, due=due))
+        tags = _tags(t, add=("time_sensitive",)) if lvl else _tags(t, remove=("time_sensitive",))
+        ch.task(t["id"], due=due, deadline_level=lvl, variant_tags=tags)
+        eid = events.emit(core, "task.due_set", task_id=t["id"], changes=ch, log=("status", said),
+                          data={"from": t.get("due"), "to": due})
+        cards.sync(core, t["id"])
+    return eid
+
+
 def back_for_ok(core, task_id, waiting_on=None):
     """A working session ended on a task whose draft still waits for your OK: it comes back to review for it,
     whatever the session's outcome, so the draft is never left behind."""

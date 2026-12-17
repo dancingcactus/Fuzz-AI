@@ -1,7 +1,7 @@
 ---
 name: fuzz-recall
 description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project - and look up or add the person's Fuzz tasks. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?", "what do we know about the Q2 launch?", "what's on my Fuzz list about the offsite?", "what should I do next?", "what was I in the middle of?", "let's work on the offsite budget" or "add that to Fuzz".
-prompt_version: recall-0.6
+prompt_version: recall-0.7
 ---
 
 # Fuzz recall
@@ -11,7 +11,7 @@ built from the person's email, Slack, meetings and the org directory. It keeps s
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.6`).
+1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.7`).
 2. Pick the tool for the question:
    - a person ("who is…", "what did I promise…", "who's my contact at Acme?") → `who_is`
    - a word, acronym, tool or company → `what_is`
@@ -59,6 +59,14 @@ them.
 - **After adding**, say it in a line: "Added 3 to your Fuzz. They'll be in triage." With `gathering`, Fuzz looks
   each one up first. With `duplicate_of`, Fuzz thinks it's the same as that task and will ask them in triage.
   One Undo in Fuzz takes the whole batch back.
+
+## Their decisions: on their word only
+
+`let_go` and `set_due` change one of their tasks the way they would in Fuzz. They work on any task (no
+`start_task` needed), but only when the person says so in this conversation: "drop the second one", "that's due
+Friday", "it has no deadline". If you think a task looks stale or needs a date, say so and ask; act on their
+yes. Each is undoable in Fuzz. Say what you did in a line ("Let go: Book the offsite venue."). Neither works
+while Fuzz is working on the task.
 
 ## Working on a task together
 

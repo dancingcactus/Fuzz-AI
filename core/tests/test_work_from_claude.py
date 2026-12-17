@@ -366,6 +366,63 @@ class Editing(CoreCase):
             self.assertEqual(e.exception.field, field)
 
 
+class Deciding(CoreCase):
+    """Slice 4: letting a task go and its due date, on the person's word."""
+
+    def setUp(self):
+        super().setUp()
+        self.tid = tasks.capture(self.core, "Book the offsite venue")
+
+    def log(self):
+        return [x["text"] for x in tasks.events.task_log(self.core, self.tid)]
+
+    def test_let_go_as_yours_with_undo_and_no_session_needed(self):
+        out = tools.let_task_go(self.core, self.tid, "We're doing it remotely.")
+        self.assertEqual(out["state"], "letgo")
+        self.assertIn("You let this go, in Claude. We're doing it remotely.", self.log())
+        actions.undo(self.core)
+        self.assertEqual(self.task(self.tid)["state"], "triage")
+
+    def test_set_and_clear_a_due_date_reorders_now_with_undo(self):
+        other = tasks.capture(self.core, "Order the lunch")
+        self.assertEqual(tools.whats_next(self.core)["task"]["id"], self.tid)
+        out = tools.set_task_due(self.core, other, "2026-10-20T13:00:00Z")   # four hours away
+        self.assertEqual(out["due"], timeres.label(self.core, {"type": "exact", "at": "2026-10-20T13:00:00Z"}))
+        t = self.task(other)
+        self.assertEqual((t["due"], t["deadline_level"]), ("2026-10-20T13:00:00Z", 2))
+        self.assertIn("time_sensitive", t["variant_tags"])
+        self.assertEqual(tools.whats_next(self.core)["task"]["id"], other, "a deadline comes first")
+        tools.set_task_due(self.core, other, "")
+        t = self.task(other)
+        self.assertEqual((t["due"], t["deadline_level"]), (None, 0))
+        self.assertNotIn("time_sensitive", t["variant_tags"])
+        actions.undo(self.core)
+        self.assertEqual(self.task(other)["due"], "2026-10-20T13:00:00Z", "Undo puts the date back")
+
+    def test_a_bare_date_is_5pm_your_time(self):
+        cfg = self.core.config
+        cfg["tz"] = "America/Los_Angeles"
+        self.core.save_config(cfg)
+        tools.set_task_due(self.core, self.tid, "2026-10-23")
+        self.assertEqual(self.task(self.tid)["due"], "2026-10-24T00:00:00Z")
+        with self.assertRaises(FuzzError) as e:
+            tools.set_task_due(self.core, self.tid, "Friday")
+        self.assertEqual(e.exception.field, "due")
+
+    def test_not_while_fuzz_works_on_it_nor_on_a_closed_task(self):
+        tasks.assign(self.core, self.tid)
+        scheduler.claim_next(self.core)
+        for fn, args in ((tools.let_task_go, ()), (tools.set_task_due, ("2026-10-23",))):
+            with self.assertRaises(FuzzError) as e:
+                fn(self.core, self.tid, *args)
+            self.assertEqual(e.exception.status, 409)
+        self.assertEqual(self.task(self.tid)["state"], "working")
+        done = tasks.capture(self.core, "Old thing")
+        tasks.done(self.core, done)
+        with self.assertRaises(FuzzError):
+            tools.let_task_go(self.core, done)
+
+
 def json_text(x):
     import json
     return json.dumps(x)

@@ -24,6 +24,7 @@ EVENT_TYPES = {
     "task.file_written", "task.file_deleted", "task.link_added", "task.review_due", "task.kept_parked", "task.check_back_set",
     "task.session_opened", "task.next_step", "task.session_ended",
     "task.edited",   # your own Claude rewrote the ask or the description in a working session (undoable)
+    "task.due_set",  # you set or cleared a task's due date (from your own Claude)
     "task.memory_added",   # the executor added a person, term or tool to memory because the task asked it to
     "task.find_out",   # you asked Fuzz to find something out; the task stays yours
     # Fuzz missed this (missed.py): found a message, you said yes, asked again, or kept it as you wrote it

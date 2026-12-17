@@ -487,6 +487,21 @@ def build(core, role, task_id=None):
             in). name: a plain file name like "Pricing options.md". The same name again overwrites it."""
             return _call(tools.save_file, core, task_id, name, text, from_path)
 
+        # ---- the person's own decisions: only on their word
+        @srv.tool()
+        def let_go(task_id: int, why: str | None = None) -> dict:
+            """Let one of the person's tasks go, because they said so in this conversation ("drop that one", "that's
+            not mine any more"). Never on your own judgement: offer, and wait for their yes. why: their reason, in a
+            few words, if they gave one. Undo in Fuzz brings it back."""
+            return _call(tools.let_task_go, core, task_id, why)
+
+        @srv.tool()
+        def set_due(task_id: int, due: str | None = None) -> dict:
+            """Set the due date the person gave for one of their tasks, or clear it (due empty) when they say it has
+            none. Only on their word. due: 2026-12-19 (5 PM that day, their time), 2026-12-19T15:00 (their time) or
+            an ISO time with its offset. Returns the due date as Fuzz says it. Undo in Fuzz puts it back."""
+            return _call(tools.set_task_due, core, task_id, due)
+
     if role == "ask":
         @srv.tool()
         def answer_ask(ask_id: str, text: str, sources: list[dict[str, Any]] | None = None) -> dict:
