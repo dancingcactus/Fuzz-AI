@@ -394,14 +394,19 @@ def build(core, role, task_id=None):
         @srv.tool()
         def get_dump(dump_id: int) -> dict:
             """The dump to split: text (the person's own words), instruction (what they asked you to change on the last
-            pass, or null) and previous (your last list, or null). max_items is the most you may return."""
+            pass, or null) and previous (your last list, or null). people: whom the person has 1:1s or things saved
+            with, by name. max_items is the most you may return."""
             return _call(tools.get_dump, core, dump_id)
 
         @srv.tool()
         def submit_split(dump_id: int, items: list[dict[str, Any]], say: str | None = None) -> dict:
-            """Your split, once. It becomes tasks at once (task and later; later is parked), so make it short. items: [{group, text}], group one of task (a real thing to do), note (something to keep, no
-            action), later (not now: it comes back when they look), done (already done, or not theirs). text: one short line
-            in the person's words. Few items, not one per sentence. say: one calm line to the person, no counts or scores."""
+            """Your split, once. It becomes tasks at once (task and later; later is parked), so make it short. items: [{group, text, person?, waiting?}], group one of task (a real thing to do), discuss (a thing
+            to say to one person, not do: it goes on their page for the next time they talk; needs person), note
+            (something to keep, no action), later (not now: it comes back when they look), done (already done, or not
+            theirs). text: one short line in the person's words. person: who it's for, as a name from get_dump's
+            people (or as the dump names them); on a task it means they owe that person it, and with waiting: true,
+            that they're waiting on that person for it. Few items, not one per sentence. say: one calm line to the
+            person, no counts or scores."""
             return _call(tools.submit_split, core, dump_id, items, say)
 
     if role == "extractor":

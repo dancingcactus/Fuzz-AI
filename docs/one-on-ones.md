@@ -372,8 +372,13 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
 - To discuss on the card can be reordered as on the person's page: Alt+↑ / Alt+↓ on a line, or drag it.
 - Tests: `FoundForTheOneOnOne` in `core/tests/test_things.py`; the eighth test in `tests/ui/people.test.mjs`.
 
-**Not built yet:** the recap draft and its setting (6), the Watch for things being done switch in Settings ›
-People (left out for now, 2026-12-17), and Dump mode sorting.
+**Slice 8 (2026-12-17): Dump mode sorts things for someone (2).** See [dump-mode.md](dump-mode.md), As built: "tell
+Priya…" and "ask Dana whether…" go on their page to discuss, "send Priya the deck" is a task you owe Priya, "waiting on
+Sam for…" one you're waiting on Sam for. One Undo takes the dump back. Tests: `DumpForSomeone` in
+`core/tests/test_dump.py`; the fourth test in `tests/ui/dump-live.test.mjs`.
+
+**Not built yet:** the recap draft and its setting (6), and the Watch for things being done switch in Settings ›
+People (left out for now, 2026-12-17).
 
 ## Open questions
 

@@ -1188,6 +1188,8 @@ body.onb-bare .onb { padding-top: 10vh; }
 .dump-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dump-item { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .dump-text { min-width: 0; }
+.dump-what { display: grid; min-width: 0; gap: 2px; }
+.dump-for { color: var(--muted); font-size: 13px; font-weight: 600; }
 .dump-kind { max-width: 11em; }
 @media (max-width: 560px) { .dump-item { grid-template-columns: auto 1fr; } .dump-kind { grid-column: 2; max-width: none; } }
 /* The Guide tour: one part at a time, a bubble beside it (or at the bottom when the part is off screen) */

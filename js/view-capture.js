@@ -20,7 +20,9 @@
     if (ok) Promise.resolve(Live.sync()).catch(function () { /* the next sync catches up */ });
     else if (!draft.trim()) draft = r.text || '';   /* it didn't come: your words go back in the box, if it's empty */
     sortAt = Date.now();
+    var saved = ok ? r.saved_for || [] : [], forThem = saved.length ? 'What’s for ' + andList(saved.map(function (p) { return p.first; })) + ' is on ' + pagesOf(saved) : '';
     sortMsg = !ok ? 'I couldn’t sort that one. Your words are back in the box.'
+      : saved.length ? 'Sorted. ' + forThem + (n ? ', and the rest ' + (deep ? 'is in your Focus time.' : 'is waiting in Triage.') : '.')
       : n ? 'Sorted. ' + (n === 1 ? 'It’s' : 'They’re') + (deep ? ' in your Focus time.' : ' waiting in Triage.') : 'Sorted. There was nothing to do in it, and it’s all kept.';
     if (ui) ui.sorted(ok);
   }
@@ -37,7 +39,16 @@
      keep it, change it or go back to your words. Kept here, not in the view, so New drawn again comes back to it.
      review: {id, state, items, text} as GET /dumps/<id> has it, items changed in place as you edit them. */
   var review = null, reviewPoll = 0;
-  var DUMP_GROUPS = [['task', 'Tasks I’ll look into'], ['later', 'For later'], ['note', 'Kept as notes'], ['done', 'Already done, or not yours']];
+  var DUMP_GROUPS = [['task', 'Tasks I’ll look into'], ['discuss', 'To discuss with someone'], ['later', 'For later'], ['note', 'Kept as notes'], ['done', 'Already done, or not yours']];
+  /* Who an item is for (docs/one-on-ones.md, 2): to discuss with them, a task you owe them, or one you're waiting on them for */
+  function forWhom(it) {
+    if (!it.person) return '';
+    var first = it.person.indexOf('@') > -1 ? it.person : it.person.split(/\s+/)[0];
+    return it.group === 'discuss' ? 'For ' + first : it.group === 'task' ? (it.waiting ? 'Waiting on ' : 'You owe ') + first : '';
+  }
+  /* "on Priya’s page", "on Priya’s and Jo’s pages" */
+  function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function pagesOf(saved) { return andList(saved.map(function (p) { return p.first + '’s'; })) + (saved.length === 1 ? ' page' : ' pages'); }
   function reviewHTML() {
     if (!review) return '';
     if (review.state === 'splitting') return '<h1 id="dump-h" class="cap-title" tabindex="-1">Sorting it out</h1><p class="meta" role="status"><span class="spin" aria-hidden="true"></span> Nothing is made until you say.</p>';
@@ -49,8 +60,9 @@
       if (!rows.length) return;
       h += '<fieldset class="dump-group"><legend>' + g[1] + '</legend><ul class="dump-list">' + rows.map(function (r) {
         return '<li class="dump-item"><label class="check dump-keep"><input type="checkbox" data-dk="' + r.i + '"' + (r.it.keep ? ' checked' : '') + '><span class="sr">Keep: ' + esc(r.it.text) + '</span></label>' +
-          '<input class="fld dump-text" type="text" data-dt="' + r.i + '" value="' + esc(r.it.text) + '" aria-label="Item ' + (r.i + 1) + '">' +
-          '<select class="dump-kind" data-dg="' + r.i + '" aria-label="Where it goes">' + DUMP_GROUPS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.it.group ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></li>';
+          '<span class="dump-what">' + (forWhom(r.it) ? '<small class="dump-for">' + esc(forWhom(r.it)) + '</small>' : '') +
+          '<input class="fld dump-text" type="text" data-dt="' + r.i + '" value="' + esc(r.it.text) + '" aria-label="Item ' + (r.i + 1) + (forWhom(r.it) ? ', ' + esc(forWhom(r.it)) : '') + '"></span>' +
+          '<select class="dump-kind" data-dg="' + r.i + '" aria-label="Where it goes">' + DUMP_GROUPS.filter(function (o) { return o[0] !== 'discuss' || r.it.person; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.it.group ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></li>';
       }).join('') + '</ul></fieldset>';
     });
     return h + '<div class="actions cap-actions"><button type="button" class="btn primary" id="dump-go">Keep these</button><button type="button" class="btn" id="dump-back">Edit my words</button></div>';

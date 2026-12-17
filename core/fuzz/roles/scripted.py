@@ -169,9 +169,12 @@ async def _ask(core, ask, say):
     return {"answered": ask_id}
 
 
-def split_lines(text):
-    """The dump as a script reads it: one item a line, a line's lead word picking the group. No meaning is read."""
+def split_lines(text, people=()):
+    """The dump as a script reads it: one item a line, a line's lead word picking the group. No meaning is read.
+    With people (get_dump's): "tell Priya …" / "ask Priya …" is to discuss with Priya, "send Priya …" a task you
+    owe Priya, when Priya is the first name of one of them."""
     import re
+    firsts = {(p.get("name") or "").split()[0].lower(): p["name"] for p in people if p.get("name")}
     out = []
     for line in text.splitlines():
         line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s*", "", line).strip()
@@ -181,6 +184,11 @@ def split_lines(text):
         group = ("done" if low.startswith(("done:", "already ", "finished ")) else
                  "note" if low.startswith(("note:", "fyi", "idea:", "remember that ")) else
                  "later" if low.startswith(("later:", "someday", "maybe ", "eventually ")) else "task")
+        words = low.split()
+        who = firsts.get(words[1].strip(",.:")) if len(words) > 1 and words[0] in ("tell", "ask", "send") else None
+        if who:
+            out.append({"group": "task" if words[0] == "send" else "discuss", "text": line[0].upper() + line[1:], "person": who})
+            continue
         out.append({"group": group, "text": line})
     return out
 
@@ -190,7 +198,7 @@ async def _split(core, ask, say):
     async with Client(mcp_server.build(core, "split")) as c:
         await _call(c, "whoami", {"prompt_version": PROMPT_VERSION, "client": "scripted"})
         d = await _call(c, "get_dump", {"dump_id": dump_id})
-        items = split_lines(d["text"])[:d["max_items"]]
+        items = split_lines(d["text"], d.get("people") or [])[:d["max_items"]]
         r = await _call(c, "submit_split", {"dump_id": dump_id, "items": items, "say": "I've got all of it."})
         say(f"Split dump {dump_id} into {len(items)}")
     return {"split": dump_id, **r}

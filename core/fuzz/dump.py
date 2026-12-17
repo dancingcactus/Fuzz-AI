@@ -22,9 +22,12 @@ from datetime import timedelta
 from . import config, events, tasks
 from .db import FuzzError, parse_iso
 
-GROUPS = ("task", "note", "later", "done")
+GROUPS = ("task", "discuss", "note", "later", "done")
 TASK_GROUPS = ("task", "later")                  # the groups that become tasks; a note or a done item is only kept
-KEEP = {"task": True, "note": True, "later": True, "done": False}   # what's ticked when Fuzz shows the split
+# discuss: a thing to say to someone, saved on their page (docs/one-on-ones.md, 2). A task can name a person too: you
+# owe them it, or with waiting, you're waiting on them for it.
+KEEP = {"task": True, "discuss": True, "note": True, "later": True, "done": False}   # what's ticked when Fuzz shows the split
+PEOPLE_MAX = 30                                   # the people the splitter may name, from 1:1s and things for someone
 TEXT_MAX = 20000
 ITEM_MAX = 40                                     # a dump must not become a pile of cards
 ITEM_TEXT_MAX = 300
@@ -80,9 +83,10 @@ def get_for_splitter(core, dump_id):
     r = _row(core, dump_id)
     if r["state"] != "splitting":
         raise FuzzError("This dump isn't waiting for a split", "dump_id", 409)
+    from . import things   # here, not at the top: only the interfaces import dump, so this makes no cycle
     return {"dump_id": dump_id, "text": r["text"], "instruction": r.get("instruction"),
-            "previous": [{"group": i["group"], "text": i["text"]} for i in _items(r)] or None,
-            "max_items": ITEM_MAX}
+            "previous": [{k: i[k] for k in ("group", "text", "person", "waiting") if i.get(k)} for i in _items(r)] or None,
+            "people": things.known_people(core)[:PEOPLE_MAX], "max_items": ITEM_MAX}
 
 
 def _clean(items):
@@ -97,7 +101,19 @@ def _clean(items):
             raise FuzzError(f"items[{n}].group is one of {', '.join(GROUPS)}", "items")
         if not text:
             raise FuzzError(f"items[{n}].text is what the item says", "items")
-        out.append({"id": len(out) + 1, "group": group, "text": text[:ITEM_TEXT_MAX], "keep": KEEP[group]})
+        who = " ".join(str(i.get("person") or "").split())[:80] or None
+        if group == "discuss" and not who:
+            raise FuzzError(f"items[{n}].person: a thing to discuss is with someone; name them", "items")
+        if who and group not in ("task", "discuss"):
+            raise FuzzError(f"items[{n}].person goes on a task or a thing to discuss", "items")
+        if i.get("waiting") and not (group == "task" and who):
+            raise FuzzError(f"items[{n}].waiting is for a task you're waiting on someone for: give person", "items")
+        row = {"id": len(out) + 1, "group": group, "text": text[:ITEM_TEXT_MAX], "keep": KEEP[group]}
+        if who:
+            row["person"] = who
+        if i.get("waiting"):
+            row["waiting"] = True
+        out.append(row)
     if len(out) > ITEM_MAX:
         raise FuzzError(f"At most {ITEM_MAX} items: merge the small ones, a dump must not become a pile of cards", "items")
     return out
@@ -146,6 +162,10 @@ def view(core, dump_id):
         out["error"] = "Fuzz took too long to split it"
     if state in ("committed", "undone"):
         out["task_ids"] = sorted(t for t in linked.values() if t)
+    if state == "committed":   # the people things were saved for, first names, for "on Priya’s page"
+        from . import things
+        pids = list(dict.fromkeys(i["person_id"] for i in out["items"] if i.get("keep") and i["group"] == "discuss" and i.get("person_id")))
+        out["saved_for"] = [{"id": p, "first": things.first_name(things.person(core, p)["name"])} for p in pids]
     return out
 
 
@@ -162,7 +182,15 @@ def _changed(items, changes):
         group, text = c.get("group", i["group"]), " ".join(str(c.get("text", i["text"]) or "").split())
         if group not in GROUPS:
             raise FuzzError(f"group is one of {', '.join(GROUPS)}", "changes")
-        out.append(dict(i, group=group, text=text[:ITEM_TEXT_MAX] or i["text"]))
+        if group == "discuss" and not i.get("person"):
+            raise FuzzError("Only one that names someone can be to discuss", "changes")
+        x = dict(i, group=group, text=text[:ITEM_TEXT_MAX] or i["text"])
+        if group not in ("task", "discuss"):   # moved to a note, later or done: it's no longer for them
+            x.pop("person", None)
+            x.pop("waiting", None)
+        elif group == "discuss":
+            x.pop("waiting", None)
+        out.append(x)
     return out
 
 
@@ -183,23 +211,41 @@ def commit(core, dump_id, accept=None, changes=None):
         raise FuzzError("accept is a list of item ids", "accept")
     chosen = [dict(i, keep=i["id"] in set(accept)) for i in items]
     gather = config.gathers(core.config) and not r["deep_work"]
-    made = []
+    made, saved = [], []
+    if any(i["keep"] and i.get("person") for i in chosen):
+        from . import things   # here, not at the top (see get_for_splitter)
     with core.tx("human"):
         for i in chosen:
             if not i["keep"]:
                 continue
             tid = None
+            if i["group"] == "discuss":   # on their page, not in the queue
+                try:
+                    i["item_id"], i["person_id"] = things.add(core, i["person"], i["text"])
+                    saved.append(i["person_id"])
+                except FuzzError:   # a name that's you, or nobody: it's a task, so nothing is lost
+                    i["group"] = "task"
+                    i.pop("person", None)
             if i["group"] in TASK_GROUPS:
                 tid = tasks.capture(core, i["text"], gather=gather, deep_work=bool(r["deep_work"]))
                 if i["group"] == "later":   # in Focus time too: a someday thing doesn't join the session
                     tasks.park(core, tid)
+                elif i.get("person"):   # you owe them it, or you're waiting on them
+                    try:
+                        i["person_id"] = things.link_task(core, tid, i["person"], quiet=True)
+                    except FuzzError:   # a name that's you: it stays an ordinary task
+                        i.pop("person", None)
+                    else:
+                        if i.get("waiting"):
+                            tasks.wait(core, tid, on=things.person(core, i["person_id"])["name"])
                 made.append(tid)
             core.q("INSERT INTO dump_items (dump_id, user_id, grp, text, task_id) VALUES (?,?,?,?,?)",
                    (dump_id, core.user_id, i["group"], i["text"], tid))
         core.q("UPDATE dumps SET state='committed', items=?, decided_at=? WHERE id=?",
                (json.dumps(chosen), core.now_iso(), dump_id))
         events.emit(core, "dump.committed", data={"dump_id": dump_id, "task_ids": made})
-    return {"task_ids": made, "kept": sum(1 for i in chosen if i["keep"]), "gather": bool(gather and made)}
+    return {"task_ids": made, "kept": sum(1 for i in chosen if i["keep"]), "gather": bool(gather and made),
+            "saved_for": sorted(set(saved))}
 
 
 def undo_committed(core, event):

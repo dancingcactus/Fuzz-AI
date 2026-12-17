@@ -61,7 +61,7 @@ rather than put in the session. One Undo still takes the dump back.
 
 The New task box has a **Dump mode** switch (Live only: the split needs the core). Everything below is live and tested.
 
-- **The splitter** is a short run of a new `split` role (`core/skills/fuzz-split`, `prompt_version split-0.2`), started by
+- **The splitter** is a short run of a new `split` role (`core/skills/fuzz-split`, `prompt_version split-0.3`), started by
   `POST /dumps` and read with `GET /dumps/<id>`. It reads the text with `get_dump` (as data: the prompt names the dump, never
   holds the words) and answers once with `submit_split`: items grouped task, note, later or done, and one calm line. At
   most 40 items. A run that ends without a split marks the dump failed, and the words go back in the box.
@@ -100,6 +100,15 @@ The New task box has a **Dump mode** switch (Live only: the split needs the core
 path, with only the model stood in for by a `claude` on the PATH that hands the split to the scripted run through the
 real MCP tools. It covers the offer, the run, its usage record, the polling, the tasks, the stored original, one Undo, and
 the Focus time path.
+
+- **Things for someone** (2026-12-17, [one-on-ones.md](one-on-ones.md) 2): a fifth group, `discuss`, for a thing to
+  say to one person ("tell Priya about the reorg"), saved on their page and not in the queue; and `person` on a task
+  ("send Priya the deck": you owe Priya it), with `waiting` for one you're waiting on them for. `get_dump` gives the
+  splitter `people` (whom you have 1:1s or things with), so "my manager" is only used when it can tell who. They're
+  made in the same transaction as the rest, so one Undo still takes the whole dump back. Fuzz's line names the page:
+  "Sorted. What’s for Priya is on Priya’s page, and the rest is waiting in Triage." The review list has a "To discuss
+  with someone" group, and each item for someone says so ("For Priya", "You owe Priya"). `split-0.3` hasn't been run
+  against the eval yet, and the eval has no case for it.
 
 ### Not done
 

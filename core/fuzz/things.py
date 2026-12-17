@@ -79,6 +79,23 @@ def resolve(core, who):
     return entities._follow(core, eid)
 
 
+def known_people(core):
+    """The people Fuzz knows things or 1:1s with, 1:1s first: whom a dump can save things for by name."""
+    out, seen = [], set()
+    for key, o in one_on_ones(core).items():
+        try:
+            p = person(core, int(key))
+        except FuzzError:
+            continue
+        seen.add(p["id"])
+        out.append({"name": p["name"], "email": p.get("email"), "one_on_one": o.get("every") or True})
+    for r in people_with_things(core):
+        if r["person"]["id"] not in seen:
+            seen.add(r["person"]["id"])
+            out.append({"name": r["person"]["name"], "email": r["person"].get("email"), "one_on_one": None})
+    return out
+
+
 def first_name(name):
     return (name or "").split()[0] if name else "them"
 
