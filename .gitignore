@@ -15,3 +15,6 @@ tests/ui/node_modules/
 # Finder and Python leftovers
 .DS_Store
 __pycache__/
+
+# An install records its commit and build here (install.sh)
+BUILD.json

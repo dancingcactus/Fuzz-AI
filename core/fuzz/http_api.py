@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import __version__, actions, cards, config, drafts, dump, engine, events, followups, groups, matching, people, scheduler, sessions, states, tasks
+from . import __version__, actions, cards, config, drafts, dump, engine, events, followups, groups, matching, people, scheduler, sessions, states, tasks, updates
 from .db import Core, FuzzError
 from .debug_clock import DebugClock
 
@@ -33,7 +33,8 @@ TICK_SECONDS = 60
 # or start other programs (each client's --version, `mcp list`, its MCP servers; an install), which takes seconds
 # to minutes, and every other request for the user would wait behind them. What they write still goes through
 # core.tx, and SQLite keeps it in step with the shared connection.
-UNLOCKED = ("engine_get", "engine_check", "engine_put", "engine_action", "setup_get", "setup_choose_folder")
+UNLOCKED = ("engine_get", "engine_check", "engine_put", "engine_action", "setup_get", "setup_choose_folder", "updates_get",
+            "updates_apply")
 
 
 def git_info(root=UI_ROOT):
@@ -138,6 +139,7 @@ class App:
         self.refining = {}      # (user, focus phrase) -> True while its AI pass runs
         self.boot = f"{os.getpid()}-{int(time.time() * 1000)}"
         self.started = time.time()
+        self.port = 8765
         self.boot_git = git_info()   # the Python this server runs; the page's JS is read from the tree on each load
         self._mu = threading.Lock()
         self.installing = threading.Lock()   # one engine change at a time (installs, switches): they run unlocked
@@ -307,6 +309,8 @@ class App:
             ("PUT", r"/engine/models", self.models_put),
             ("POST", r"/engine/run", self.engine_run),
             ("POST", r"/engine/clients/([\w-]+)/(install|update|repair|uninstall)", self.engine_action),
+            ("GET", r"/updates", self.updates_get),
+            ("POST", r"/updates/apply", self.updates_apply),
         ]
         unlocked = {getattr(self, n) for n in UNLOCKED}
         return [(m, re.compile("^" + p + "$"), h, h not in unlocked) for m, p, h in R]
@@ -1245,6 +1249,19 @@ class App:
         with self.installing:
             return engine.action(core, m.group(1), m.group(2), body.get("roles"), bool(body.get("link")))
 
+    def updates_get(self, core, m, body, q):
+        """This build, main's latest and what changed. ?refresh=1 asks GitHub now, not from the hour's cache."""
+        return updates.check(UI_ROOT, self.home, refresh=q.get("refresh") == "1")
+
+    def updates_apply(self, core, m, body, q):
+        """Start moving to {"target": commit, "build": n}. This server restarts when it's done."""
+        try:
+            return {"last": updates.apply(UI_ROOT, self.home, self.port, body.get("target"), body.get("build"))}
+        except ValueError as e:
+            raise FuzzError(str(e), "target", 400)
+        except (RuntimeError, OSError) as e:
+            raise FuzzError(f"I couldn’t start the update: {e}", None, 409)
+
 
 def _memory_view(f):
     """A Knowledge/ file as the Artifacts tab lists it: no task, so it's under Fuzz's memory."""
@@ -1495,6 +1512,7 @@ def make_server(home, host="127.0.0.1", port=8765, clock=None, ticker=True):
     srv = ThreadingHTTPServer((host, port), make_handler(app))
     srv.daemon_threads = True
     srv.app = app
+    app.port = srv.server_address[1]   # an update restarts the server on the same port
     srv.stop_ticker = threading.Event()
     if ticker:
         threading.Thread(target=_ticker, args=(app, srv.stop_ticker), daemon=True).start()

@@ -7,8 +7,9 @@
 # `fuzz serve` (a launchd job on a Mac, so it survives a restart) and opens your browser already signed
 # in. Everything else happens in the browser. Safe to run again: it updates Fuzz and keeps your data.
 #
-# FUZZ_REF picks a branch or tag (default main). FUZZ_APP picks where the app goes. FUZZ_HOME picks where
+# FUZZ_REF picks a branch, tag or commit (default main). FUZZ_APP picks where the app goes. FUZZ_HOME picks where
 # your data goes (default: ~/Library/Application Support/Fuzz on a Mac, ~/.local/share/fuzz elsewhere).
+# FUZZ_NO_OPEN=1 leaves the browser alone and FUZZ_PORT picks the port: Settings' Update button sets both.
 set -eu
 
 REPO="dancingcactus/Fuzz-AI"
@@ -26,15 +27,33 @@ fail() { printf 'Fuzz couldn’t finish: %s\n' "$*" >&2; exit 1; }
 command -v curl >/dev/null 2>&1 || fail "curl isn’t installed."
 command -v tar >/dev/null 2>&1 || fail "tar isn’t installed."
 
+# ---- Which commit, and its build number: how many commits it has, so Settings can say when main has a newer one.
+# Either can fail (GitHub's hourly limit, say): Fuzz still installs, it just doesn't know its build.
+API="https://api.github.com/repos/$REPO"
+SHA="$(curl -fsSL -H 'Accept: application/vnd.github.sha' "$API/commits/$REF" 2>/dev/null || true)"
+case "$SHA" in *[!0-9a-f]*|"") SHA="" ;; esac
+[ "${#SHA}" -eq 40 ] || SHA=""
+BUILD=""
+if [ -n "$SHA" ]; then
+  # A one-per-page listing's last page number is the commit count; no Link header means one commit
+  LINK="$(curl -fsSI -H 'User-Agent: fuzz-installer' "$API/commits?sha=$SHA&per_page=1" 2>/dev/null | grep -i '^link:' || true)"
+  BUILD="$(printf '%s' "$LINK" | sed -n 's/.*[?&]page=\([0-9]*\)>; *rel="last".*/\1/p')"
+  [ -n "$BUILD" ] || BUILD=1
+fi
+
 # ---- Fuzz itself: a fresh copy each time, swapped in whole so a running server never sees half of it
-say "Getting Fuzz ($REF)…"
+say "Getting Fuzz ($REF${BUILD:+, build $BUILD})…"
 mkdir -p "$APP"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$REF" -o "$TMP/fuzz.tar.gz" || fail "couldn’t download Fuzz ($REF)."
+curl -fsSL "https://codeload.github.com/$REPO/tar.gz/${SHA:-$REF}" -o "$TMP/fuzz.tar.gz" || fail "couldn’t download Fuzz ($REF)."
 mkdir -p "$TMP/src"
 tar -xzf "$TMP/fuzz.tar.gz" -C "$TMP/src" --strip-components 1
 [ -f "$TMP/src/core/pyproject.toml" ] || fail "the download doesn’t look like Fuzz."
+if [ -n "$SHA" ]; then
+  printf '{"commit": "%s", "build": %s, "ref": "%s", "installed_at": "%s"}\n' \
+    "$SHA" "$BUILD" "$REF" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$TMP/src/BUILD.json"
+fi
 rm -rf "$APP/src.old"
 [ -d "$APP/src" ] && mv "$APP/src" "$APP/src.old"
 mv "$TMP/src" "$APP/src"
@@ -76,6 +95,6 @@ if [ -d "$HOME/.local/bin" ] || mkdir -p "$HOME/.local/bin" 2>/dev/null; then
 fi
 
 say "Starting Fuzz…"
-"$FUZZ" start --restart || fail "Fuzz didn’t start. Run $FUZZ serve to see why."
+"$FUZZ" start --restart --port "${FUZZ_PORT:-8765}" ${FUZZ_NO_OPEN:+--no-open} || fail "Fuzz didn’t start. Run $FUZZ serve to see why."
 say ""
-say "Done. Fuzz is open in your browser. You can close this window."
+if [ -n "${FUZZ_NO_OPEN:-}" ]; then say "Done.${BUILD:+ Fuzz is on build $BUILD.}"; else say "Done. Fuzz is open in your browser. You can close this window."; fi
