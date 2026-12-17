@@ -883,7 +883,19 @@ def parser():
     return p
 
 
+def _trust_system_certs():
+    """Check HTTPS certificates against the OS's trust store (the macOS Keychain, Windows' store), not only
+    Python's. Behind a company proxy that re-signs traffic, its root is trusted there and nowhere else, and
+    without this every call to GitHub fails with CERTIFICATE_VERIFY_FAILED."""
+    try:
+        import truststore
+    except ImportError:
+        return
+    truststore.inject_into_ssl()
+
+
 def main(argv=None):
+    _trust_system_certs()
     a = parser().parse_args(argv)
     try:
         a.fn(a)
