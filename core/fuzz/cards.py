@@ -79,6 +79,8 @@ CARD_KINDS = {
     # watching for done: Fuzz saw these done and asks before closing; no 1:1, so offer once to send them
     "things_done": CardKind("people", "Looks done", ("looks_right", "not_now"), suggested="looks_right"),
     "things_send": CardKind("people", "Send them what’s been waiting?", ("draft", "not_now"), suggested="draft"),
+    # due before the next talk (things.py, docs/one-on-ones.md 4): message them, make it a task, or it can wait
+    "thing_due": CardKind("people", "This is due before your next 1:1", ("message", "task", "fine"), suggested="message"),
     # Was this a decision? (memory/mcards.py)
     "decision": CardKind("question", "Was this a decision?", ("record", "not_decision", "not_sure"),
                          suggested="record", safe="not_decision"),
@@ -395,7 +397,7 @@ def queue(core, front=None):
     for c in cards:
         t = by_id.get(c["task_id"]) if c["task_id"] else None
         tags = (t or {}).get("variant_tags") or []
-        urgent = 0 if t and t.get("deadline_level", 0) >= 1 else 1
+        urgent = 0 if (t and t.get("deadline_level", 0) >= 1) or priority.due_today(c.get("payload") or {}, ctx.day_end) else 1
         back = 1 if ("handed_back" in tags or c["postponed"]) else 0
         fits = 0
         if m == "quick":

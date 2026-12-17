@@ -1245,6 +1245,154 @@ def answer_send(core, card, option):
     return {"person_id": pid, "task_id": tid, "said": log}
 
 
+# ---------------------------------------------------------------- due before the next talk (docs/one-on-ones.md, 4)
+#
+# A thing to discuss whose date (its own, or its task's, deliverable's or series') falls before the next 1:1, or
+# with no 1:1 at all: waiting is too late. Fuzz raises one card ahead of the date, "This is due Wednesday, and
+# your 1:1 with Dana is Thursday." Message Dana about it (a draft, sent only with your yes), It's a task now, or
+# Thursday is fine. Fuzz asks once per date: user_state["things_due_asked"] = {item id: the date he asked about}.
+# If the date moves, the card goes, and comes back for the new date if that's still before the talk.
+
+DUE_AHEAD = timedelta(days=2)   # how far ahead of the date the card comes
+
+
+def _next_talk(core, pid):
+    """The next 1:1's start, when there's one still to come."""
+    o = one_on_one(core, pid)
+    at = parse_iso(o["next_at"]) if o and o.get("next_at") else None
+    return at if at and at > core.now() else None
+
+
+def _due_cards(core):
+    return core.all("SELECT * FROM cards WHERE user_id=? AND kind='thing_due' AND status='open' ORDER BY id", (core.user_id,))
+
+
+def _when(core, iso_s):
+    d = _day(core, iso_s)
+    return f"on {d}" if " " in d else d
+
+
+def _due_why(core, it):
+    """What it is that's due: the task or deliverable it links to, or the thing itself."""
+    if it.get("task_id") and not it.get("due"):
+        t = tasks.get(core, it["task_id"])
+        if t and not t.get("due") and t.get("deliverable_id"):
+            d = core.one("SELECT title FROM deliverables WHERE id=? AND user_id=?", (t["deliverable_id"], core.user_id))
+            if d and d.get("title"):
+                return d["title"]
+        if t and t.get("title") and t["title"] != it["title"]:
+            return t["title"]
+    return None
+
+
+def _still_due(core, it, due):
+    """Due, not yet past, and before the next talk (or there's none)."""
+    if not due:
+        return False
+    at = parse_iso(due)
+    if not at or at <= core.now():
+        return False
+    nxt = _next_talk(core, it["person_id"])
+    return nxt is None or at < nxt
+
+
+def raise_due_cards(core):
+    """From the tick. Puts away a card whose thing closed or whose date moved, and raises one for each thing due
+    before the next talk, within DUE_AHEAD of its date, once per date. Returns the new card ids."""
+    asked = _json_state(core, "things_due_asked", {})
+    up = {}
+    for c in _due_cards(core):
+        pay = c.get("payload") or {}
+        it = core.one("SELECT * FROM agenda_items WHERE id=? AND user_id=?", (pay.get("item_id"), core.user_id))
+        due = _due(core, it) if it and it["state"] == "open" else None
+        if due and due == pay.get("due") and _still_due(core, it, due):
+            up[it["id"]] = c["id"]
+            continue
+        with core.tx("system"):
+            ch = events.Changes()
+            ch.card(c["id"], status="expired", answer={"option": None, "value": None})
+            events.emit(core, "card.expired", changes=ch, data={"kind": "thing_due", "card_id": c["id"]})
+    made, now = [], core.now()
+    for it in core.all("SELECT * FROM agenda_items WHERE user_id=? AND state='open' ORDER BY rank, id", (core.user_id,)):
+        if it["id"] in up:
+            continue
+        due = _due(core, it)
+        if not _still_due(core, it, due) or parse_iso(due) - now > DUE_AHEAD or asked.get(str(it["id"])) == due:
+            continue
+        try:
+            p = person(core, it["person_id"])
+        except FuzzError:
+            continue
+        first, nxt = first_name(p["name"]), _next_talk(core, it["person_id"])
+        when = _when(core, due)
+        talk_day = _when(core, iso(nxt)) if nxt else None
+        said = (f"This is due {when}, and your 1:1 with {first} is {talk_day}." if nxt
+                else f"This is due {when}, and you don’t have a 1:1 with {first} before then.")
+        what = _due_why(core, it)
+        body = ((f"{what} is due {when}." if what else f"It’s due {when}.")
+                + (f" Waiting for {talk_day} would be too late." if nxt else " Waiting for next time you talk would be too late."))
+        src = it.get("link_title")
+        with core.tx("system"):
+            made.append(cards.create(core, "thing_due", None, prompt=it["title"],
+                                     reason=f"For {first} · to discuss" + (f" · from {src}" if src else ""),
+                                     payload={"person_id": p["id"], "item_id": it["id"], "first": first, "due": due,
+                                              "talk_at": iso(nxt) if nxt else None, "talk": talk_day, "said": said,
+                                              "body": body, "title": it["title"]}, where="front"))
+    return made
+
+
+def answer_due(core, card, option):
+    """Message them about it: a task for Fuzz to draft one, which waits for your yes; the thing stays to discuss.
+    It's a task now: you owe them it, with the date. Thursday is fine: it stays at the top, and Fuzz doesn't ask
+    about this date again. Each answer is one Undo."""
+    pay = card.get("payload") or {}
+    pid, aid, first, due = pay.get("person_id"), pay.get("item_id"), pay.get("first") or "them", pay.get("due")
+    talk_ = pay.get("talk")
+    it = _get(core, aid)
+    asked = _json_state(core, "things_due_asked", {})
+    asked[str(aid)] = due
+    tid = None
+    with core.tx("human"):
+        ch = events.Changes()
+        cards.mark_answered(core, ch, card, option)
+        ch.state("things_due_asked", json.dumps(asked))
+        if option == "message":
+            p = person(core, pid)
+            tid = tasks.capture(core, f"Message {first} about {it['title']}")
+            tasks.assign(core, tid, instructions=f"Draft a short heads-up to {p['name']}"
+                         + (f" ({p['email']})" if p.get("email") else "")
+                         + f" before {_when(core, due)}, in my voice, about: {it['title']}."
+                         + (f" {it['note']}" if it.get("note") else "")
+                         + (f" ({pay.get('body')})" if pay.get("body") else "")
+                         + " It waits for my OK. Nothing is sent without it.")
+            log = (f"I’ll draft it. Nothing goes to {first} until you say yes. It stays on {first}’s page"
+                   + (f" for {talk_}." if talk_ else " for next time you talk."))
+        elif option == "task":
+            if it["state"] != "open":
+                raise FuzzError("This one's already closed", "item_id", 409)
+            t = tasks.get(core, it["task_id"]) if it.get("task_id") else None
+            if t and t["state"] in states.LIVE:   # it came from a task: that one carries it
+                tid = t["id"]
+                ch.task(tid, person_id=pid)
+                ch.agenda(aid, state="tasked", closed_at=core.now_iso(), closed_note=f"You owe {first}")
+                events.emit(core, "agenda.tasked", task_id=tid, changes=ch, data={"item_id": aid, "person_id": pid, "kind": "owe"})
+                ch = events.Changes()
+            else:
+                tid = to_task(core, aid, "owe")
+            if due and not (tasks.get(core, tid) or {}).get("due"):   # the task carries the date
+                ch.task(tid, due=due)
+            log = f"It’s a task now, due {_when(core, due)}. It’s under You owe {first}."
+        elif option == "fine":
+            log = (f"Okay, it stays at the top for {talk_}. I won’t ask about it again." if talk_
+                   else "Okay, it stays at the top for next time you talk. I won’t ask about it again.")
+        else:
+            raise FuzzError("Answer message, task or fine", "option")
+        events.emit(core, "card.answered", changes=ch, log=("status", log),
+                    data={"kind": "thing_due", "option": option, "person_id": pid, "item_id": aid, "task_id": tid})
+    write_file(core, pid)
+    return {"person_id": pid, "task_id": tid, "said": log}
+
+
 # ---------------------------------------------------------------- New task: "for Dana: …"
 
 def parse(text):

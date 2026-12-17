@@ -192,6 +192,7 @@ def tick(core):
     out["one_on_one"] = len(_things().raise_before_cards(core))   # the morning of a 1:1: what's between you
     out["one_on_one_after"] = len(_things().raise_after_cards(core))   # after it: read the transcript, or follow up
     out["things_send"] = len(_things().raise_send_offers(core))   # no 1:1, and things piling up: offer once to send them
+    out["thing_due"] = len(_things().raise_due_cards(core))   # due before the next talk: one card ahead of the date
     out["things"] = _things().write_files(core)   # the people/<Name>.md files (docs/one-on-ones.md); things sits above the domain
     out["runs_reaped"] = runs.reap(core)
     out["runs_pruned"] = runs.prune(core)

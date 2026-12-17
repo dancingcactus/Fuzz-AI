@@ -262,3 +262,33 @@ print(json.dumps(w["person_id"]))`));
   assert.deepEqual(page.errors, []);
   await page.close();
 });
+
+test('live: due before the 1:1: one card ahead of the date; It’s a task now', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  /* Priya's 1:1 is in three days, and the offsite venue is due tomorrow */
+  const pid = JSON.parse(py(`import json
+from datetime import timedelta
+from fuzz.db import iso
+now = c.now()
+things.report_one_on_ones(c, [{"person": {"name": "Priya Shah", "email": "priya@acme.example"}, "next_start": iso(now + timedelta(days=3)), "every": "every week"}])
+aid, pid = things.add(c, "Priya Shah", "Offsite venue", due=iso(now + timedelta(days=1)), link="https://slack.example/c/offsite", link_title="#offsite")
+print(json.dumps(pid))`));
+  await api('POST', '/tick', {});
+  const page = await newPage('#/triage');
+  await page.waitForFunction(() => Store.queue().some(i => i.cardKind === 'thing_due'), null, { timeout: 60000 });
+  await page.evaluate(() => { const it = Store.queue().filter(i => i.cardKind === 'thing_due')[0]; Store.pick(it.id); App.refresh(); });
+  await page.waitForFunction(() => /Offsite venue/.test(document.querySelector('#card').textContent), null, { timeout: 15000 });
+  const card = await page.textContent('#card');
+  assert.match(card, /For Priya · to discuss · from #offsite/);
+  assert.match(card, /Urgent\s*It’s due tomorrow\. Waiting for \S+ would be too late\./);
+  assert.match(card, /Message Priya about it/);
+  assert.match(card, /It’s a task now/);
+  assert.match(card, /\S+ is fine/);
+  await page.click('[data-dv="task"]');
+  await page.waitForFunction(() => /It’s a task now\. It’s under You owe Priya\./.test(document.body.textContent), null, { timeout: 15000 });
+  let pg;
+  for (let i = 0; i < 50; i++) { pg = await api('GET', `/people/${pid}/things`); if (pg.owe.some(x => x.title === 'Offsite venue')) break; await new Promise(r => setTimeout(r, 200)); }
+  assert.ok(pg.owe.some(x => x.title === 'Offsite venue'), 'under You owe Priya');
+  assert.ok(!pg.discuss.some(x => x.title === 'Offsite venue'), 'no longer to discuss');
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

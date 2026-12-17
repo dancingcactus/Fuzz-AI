@@ -328,7 +328,22 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
 - Fuzz doesn't start a run just to watch: it looks when the executor runs for other work.
 - Tests: `WatchingForDone` in `core/tests/test_things.py`; the fifth test in `tests/ui/people.test.mjs`.
 
-**Not built yet:** the suggestion as a card's lead (2), the due-before-the-1:1 card (4), Fuzz's Keep/Skip
+**Slice 5 (2026-12-17): due before the next talk (4).** `things.raise_due_cards`, `answer_due`.
+
+- Card `thing_due`, raised from the tick for a thing to discuss whose date (its own, or its task's or
+  deliverable's) falls before the next 1:1, or with no 1:1 at all, and is at most two days off. Its heading is the
+  thing; Fuzz says "This is due Wednesday, and your 1:1 with Dana is Thursday." (no 1:1: "…and you don’t have a
+  1:1 with Jo before then."); the card says what's due and "Waiting for Thursday would be too late."
+- **Message Dana about it**: a task for Fuzz to draft a heads-up, which waits for your yes like any draft; the
+  thing stays to discuss. **It’s a task now**: you owe Dana it, with the date (a thing saved from a task goes back
+  to that task). **Thursday is fine** (no 1:1: Next time is fine): it stays at the top. One Undo for each.
+- Fuzz asks once per date (`user_state.things_due_asked`). If the date moves, an open card goes, and a new one
+  comes for the new date if it's still before the talk. On the date itself the card is Urgent in Triage, like a
+  task due today (`priority.due_today`).
+- Two days ahead is a choice made in the build: the frame showed Tuesday for Wednesday.
+- Tests: `DueBeforeTheTalk` in `core/tests/test_things.py`; the sixth test in `tests/ui/people.test.mjs`.
+
+**Not built yet:** the suggestion as a card's lead (2), Fuzz's Keep/Skip
 suggestions and reordering on the 1:1 card (5; reorder on her page), the recap draft and its setting (6), the
 Watch for things being done switch in Settings › People, and Dump mode sorting.
 

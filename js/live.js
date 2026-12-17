@@ -481,7 +481,7 @@
        Fuzz's memory (same person?, what is this?, was this a decision?, which is right?) */
     cards.forEach(function (c) {
       var check = CHECK_KINDS.indexOf(c.kind) > -1, memory = check || MEMORY_KINDS.indexOf(c.kind) > -1;
-      var series = SERIES_KINDS.indexOf(c.kind) > -1, rhythm = RHYTHM_KINDS.indexOf(c.kind) > -1, oneOnOne = ['one_on_one', 'one_on_one_ask', 'one_on_one_followup', 'thing_stale', 'things_done', 'things_send'].indexOf(c.kind) > -1;
+      var series = SERIES_KINDS.indexOf(c.kind) > -1, rhythm = RHYTHM_KINDS.indexOf(c.kind) > -1, oneOnOne = ['one_on_one', 'one_on_one_ask', 'one_on_one_followup', 'thing_stale', 'things_done', 'things_send', 'thing_due'].indexOf(c.kind) > -1;
       if (c.task || (['deliverable', 'week_plan', 'deliverable_new'].indexOf(c.kind) < 0 && !memory && !series && !rhythm && !oneOnOne)) return;
       var id = 'c' + c.id;
       /* "Same as an existing one" needs a picker this card doesn't have yet; Not sure yet is the way out */

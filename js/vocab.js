@@ -274,6 +274,16 @@ window.FuzzVocab = {
    "suggested": "draft",
    "safe": null
   },
+  "thing_due": {
+   "family": "people",
+   "options": [
+    "message",
+    "task",
+    "fine"
+   ],
+   "suggested": "message",
+   "safe": null
+  },
   "decision": {
    "family": "question",
    "options": [

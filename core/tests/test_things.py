@@ -544,3 +544,92 @@ class WatchingForDone(CoreCase):
         for t in ("A", "B", "C"):
             things.add(self.core, self.dana, t)
         self.assertEqual(things.raise_send_offers(self.core), [])
+
+
+class DueBeforeTheTalk(CoreCase):
+    """A thing to discuss that's due before the next 1:1, or with no 1:1 at all: one card ahead of the date
+    (docs/one-on-ones.md, 4). The clock starts Tuesday 20 October, 9:00 UTC; Dana's 1:1 is Thursday at 2."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = things.resolve(self.core, DANA)
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-22T14:00:00Z", "every": "every Thursday"}])
+        self.form = tasks.capture(self.core, "Headcount form")
+        tasks.update_brief(self.core, self.form, due="2026-10-21", actor="human")   # Wednesday
+        self.hiring, _ = things.add(self.core, self.dana, "Q1 hiring plan slipped two weeks", task_id=self.form,
+                                    link="https://slack.example/c/hiring", link_title="#hiring thread")
+
+    def item(self, aid):
+        return self.core.one("SELECT * FROM agenda_items WHERE id=?", (aid,))
+
+    def test_one_card_ahead_of_the_date(self):
+        [cid] = things.raise_due_cards(self.core)
+        self.assertEqual(things.raise_due_cards(self.core), [], "once")
+        c = cards.get(self.core, cid)
+        p = c["payload"]
+        self.assertEqual((c["prompt"], c["reason"]), ("Q1 hiring plan slipped two weeks", "For Dana · to discuss · from #hiring thread"))
+        self.assertEqual(p["said"], "This is due tomorrow, and your 1:1 with Dana is Thursday.")
+        self.assertEqual(p["body"], "Headcount form is due tomorrow. Waiting for Thursday would be too late.")
+        self.assertEqual(cards.queue(self.core)[0][0]["id"], cid)
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_no_card_when_the_1on1_comes_first_or_the_date_is_far(self):
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-20T16:00:00Z", "every": "every Tuesday"}])
+        self.assertEqual(things.raise_due_cards(self.core), [], "the 1:1 is before the date")
+        jo, _ = things.add(self.core, "Jo Park", "Conference talk", due="2026-10-30T17:00:00Z")
+        self.assertEqual(things.raise_due_cards(self.core), [], "not yet: it's ten days off")
+        self.clock.advance(days=8, hours=9)   # Wednesday evening
+        [cid] = things.raise_due_cards(self.core)
+        p = cards.get(self.core, cid)["payload"]
+        self.assertEqual(p["said"], "This is due Friday, and you don’t have a 1:1 with Jo before then.")
+        self.assertEqual(p["body"], "It’s due Friday. Waiting for next time you talk would be too late.")
+
+    def test_message_dana_is_a_draft_and_the_thing_stays(self):
+        [cid] = things.raise_due_cards(self.core)
+        actions.answer_card(self.core, cid, "message")
+        t = self.core.one("SELECT * FROM tasks WHERE title LIKE 'Message Dana%'")
+        self.assertEqual(t["title"], "Message Dana about Q1 hiring plan slipped two weeks")
+        self.assertIn("It waits for my OK", t["notes"])
+        self.assertEqual(self.item(self.hiring)["state"], "open", "it stays to discuss")
+        self.assertEqual(self.core.all("SELECT * FROM drafts"), [], "nothing sent")
+        self.assertEqual(things.raise_due_cards(self.core), [], "asked once")
+        actions.undo(self.core)
+        self.assertEqual(cards.get(self.core, cid)["status"], "open")
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_its_a_task_now(self):
+        [cid] = things.raise_due_cards(self.core)
+        actions.answer_card(self.core, cid, "task")
+        it = self.item(self.hiring)
+        self.assertEqual((it["state"], it["task_id"]), ("tasked", self.form), "the task it came from carries it")
+        self.assertEqual(tasks.get(self.core, self.form)["person_id"], self.dana)
+        actions.undo(self.core)
+        self.assertEqual(self.item(self.hiring)["state"], "open")
+        self.assertEqual(events.check_replay(self.core), [])
+
+    def test_its_a_task_now_with_its_own_date(self):
+        aid, _ = things.add(self.core, self.dana, "Offsite venue", due="2026-10-21T12:00:00Z")
+        cid = [c["id"] for c, _ in cards.queue(self.core) if c["kind"] == "thing_due" and c["payload"]["item_id"] == aid] \
+            or [c for c in things.raise_due_cards(self.core) if cards.get(self.core, c)["payload"]["item_id"] == aid]
+        actions.answer_card(self.core, cid[0], "task")
+        it = self.item(aid)
+        t = tasks.get(self.core, it["task_id"])
+        self.assertEqual((it["state"], t["title"], t["due"], t["person_id"]), ("tasked", "Offsite venue", "2026-10-21T12:00:00Z", self.dana))
+
+    def test_thursday_is_fine_asks_once_and_the_card_follows_the_date(self):
+        [cid] = things.raise_due_cards(self.core)
+        actions.answer_card(self.core, cid, "fine")
+        self.assertEqual(self.item(self.hiring)["state"], "open")
+        self.assertEqual(things.raise_due_cards(self.core), [], "asked once")
+        tasks.update_brief(self.core, self.form, due="2026-10-20", actor="human")   # the date moved: today
+        [again] = things.raise_due_cards(self.core)
+        self.assertEqual(cards.get(self.core, again)["payload"]["said"], "This is due today, and your 1:1 with Dana is Thursday.")
+        tasks.update_brief(self.core, self.form, due="2026-10-30", actor="human")   # moved past the 1:1
+        self.assertEqual(things.raise_due_cards(self.core), [])
+        self.assertEqual(cards.get(self.core, again)["status"], "expired")
+
+    def test_on_its_date_it_follows_the_urgent_rules(self):
+        [cid] = things.raise_due_cards(self.core)
+        self.assertNotIn("urgent", dict((c["id"], c["categories"]) for c, _ in cards.queue(self.core))[cid])
+        self.clock.advance(days=1)
+        self.assertIn("urgent", dict((c["id"], c["categories"]) for c, _ in cards.queue(self.core))[cid])

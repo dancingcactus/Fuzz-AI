@@ -843,6 +843,7 @@
     if (it.cardKind === 'one_on_one_followup' || it.cardKind === 'things_done') return followupHTML(it);
     if (it.cardKind === 'things_send') return sendThingsHTML(it);
     if (it.cardKind === 'thing_stale') return staleHTML(it);
+    if (it.cardKind === 'thing_due') return dueHTML(it);
     var th = (it.payload || {}).things || {}, first = (it.payload || {}).first || 'them';
     function rows(list, ranked) {
       return '<ol class="oo-list' + (ranked ? ' ranked' : '') + '">' + list.map(function (x, i) {
@@ -923,6 +924,14 @@
     return '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'keep', label: 'Keep raising it', small: 'It stays on ' + first + '’s page, where it is.' } },
       row: [{ answer: { n: 2, dv: 'let_go', label: 'Let it go', also: 'L' } }, { answer: { n: 3, dv: 'not_sure', label: 'Not sure yet' } }] }) + '</div>';
   }
+  /* Due before the next talk (docs/one-on-ones.md, 4): waiting for the 1:1 is too late */
+  function dueFine(p) { var d = (p.talk || '').replace(/^on /, ''); return d ? d.charAt(0).toUpperCase() + d.slice(1) + ' is fine' : 'Next time is fine'; }
+  function dueHTML(it) {
+    var p = it.payload || {}, first = p.first || 'them';
+    return '<p class="due-body"><span class="pp-urg">Urgent</span> ' + esc(p.body || '') + '</p>' +
+      '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'message', label: 'Message ' + first + ' about it', small: 'A draft. Nothing is sent until you say yes.' } },
+        row: [{ answer: { n: 2, dv: 'task', label: 'It’s a task now' } }, { answer: { n: 3, dv: 'fine', label: dueFine(p), also: 'S' } }] }) + '</div>';
+  }
   function thingsLine(t) {
     var p = t.payload || {};
     if (t.cardKind === 'one_on_one_ask') return ['caring', 'Your 1:1 with ' + (p.first || 'them') + ' ended. If I read the Meet transcript, I can fill in the rest.'];
@@ -930,6 +939,7 @@
     if (t.cardKind === 'thing_stale') return ['puzzled', 'This has come up a few times. Still worth raising?'];
     if (t.cardKind === 'things_done') return ['proud', (p.rows || []).length > 1 ? 'I think these are done. Check me before I close them.' : 'I think this is done. Check me before I close it.'];
     if (t.cardKind === 'things_send') return ['caring', p.said || 'There’s no 1:1 to raise these in.'];
+    if (t.cardKind === 'thing_due') return ['rushed', p.said || 'This is due before you next talk.'];
     return null;
   }
   /* Focus time and Triage time: when you get things done, and the weekly plan for your calendar (core/fuzz/rhythm.py) */
@@ -2303,6 +2313,7 @@
     if (it.cardKind === 'thing_stale') return answerStale(it, opt);
     if (it.cardKind === 'things_done') return answerLooksDone(it, opt);
     if (it.cardKind === 'things_send') return answerSendThings(it, opt);
+    if (it.cardKind === 'thing_due') return answerDue(it, opt);
     var p = it.payload || {}, first = p.first || 'them', pid = p.person_id, at = (it.ask || '').match(/is at ([\d:]+)/);
     var meet = '#/people/' + pid + '?meeting=1';
     if (opt === 'open_meeting') { Store.answerCard(it.id, opt); App.navigate(meet); return; }
@@ -2360,6 +2371,18 @@
     var first = (it.payload || {}).first || 'them';
     var line = opt === 'draft' ? 'I’ll draft it. It waits for your OK, like any draft.' : 'Okay. They stay on ' + first + '’s page.';
     moment(function () { return quickClear(opt === 'draft' ? 'Drafting:' : 'Not now:', line, function (i) { Store.answerCard(i.id, opt); }, line, opt === 'draft' ? 'happy' : 'idle'); });
+  }
+  function answerDue(it, opt) {
+    var p = it.payload || {}, first = p.first || 'them', page = '#/people/' + p.person_id, when = p.talk ? 'for ' + p.talk : 'for next time you talk';
+    var line = opt === 'message' ? 'I’ll draft it. Nothing goes to ' + first + ' until you say yes. It stays on ' + first + '’s page ' + when + '.'
+      : opt === 'task' ? 'It’s a task now. It’s under You owe ' + first + '.'
+      : 'Okay, it stays at the top ' + when + '. I won’t ask about it again.';
+    moment(function () {
+      return quickClear(opt === 'message' ? 'Drafting:' : opt === 'task' ? 'A task now:' : 'Kept for ' + (p.talk || 'next time') + ':', line, function (i) {
+        Store.answerCard(i.id, opt);
+        if (opt !== 'fine') setTimeout(function () { Say.tell(line, { link: { label: 'See ' + first + '’s page', href: page } }); }, 700);
+      }, line, opt === 'fine' ? 'chill' : 'happy');
+    });
   }
   function answerStale(it, opt) {
     var first = (it.payload || {}).first || 'them';
