@@ -2,7 +2,7 @@
 
 > **Status: draft, being worked through.** Settled: [server scope](#server-scope-settled) and
 > [taking over from Fuzz](#taking-over-from-fuzz-settled) and
-> [your decisions as tools](#your-decisions-as-tools-settled). Still open: the [decisions at the end](#still-open).
+> [your decisions as tools](#your-decisions-as-tools-settled) and [edits](#edits-settled). Still open: the [decisions at the end](#still-open).
 
 Today a working session only starts from Fuzz. You press Work in Claude, and Fuzz opens Claude Code
 on that one task with a server that sees only that task (`fuzz mcp --role session --task N`, see
@@ -97,6 +97,22 @@ with you in it is different: you're there to say it. So these moves are yours, m
   for a task you're working on. Scheduling (booking time, "when I'm back at my desk") stays in Fuzz,
   where the options are built.
 
+## Edits (settled)
+
+**Claude may update a task's ask and its description.** Decided 2026-12-17.
+
+- **What it can change:**
+  - The **ask**: what's being asked, as Fuzz took it from the source.
+  - The **description**: the task's brief (`context_md`), the Markdown under the card's question.
+    This is the same field the executor writes with `update_brief`.
+- **Claude's call, no need to say so first.** Unlike letting go and due dates, these are working
+  edits. Over a session it often turns out the work is something else, and the task should say so.
+- **Only for a task open in a session**, the usual guard. Not while Fuzz is working on it.
+- **The original is kept.** Each edit writes an event with the previous text, so it shows in the log
+  and has Undo. The sources stay as they were: the ask can change, but where it came from doesn't.
+- **Not the title**, for now. It wasn't part of this decision. It can join later if the ask often
+  changes and the title goes stale.
+
 ## Requirements (draft)
 
 ### Finding
@@ -122,6 +138,8 @@ with you in it is different: you're there to say it. So these moves are yours, m
   `set_next_step`, `add_source`.
 - **R7** `create_task` for a follow-up found mid-work. It goes through matching like any other ask, so
   duplicates are still caught.
+- **R7a** `update_task(task_id, ask?, description?)`: replaces the ask, the description, or both.
+  The event keeps the old text for the log and Undo. Returns what changed, not an echo.
 - **R8** A way to put a file Claude made into the task's output folder.
 
 ### Handing back
@@ -158,6 +176,5 @@ with you in it is different: you're there to say it. So these moves are yours, m
 
 ## Still open
 
-1. **Edits.** May Claude rewrite a task's title or ask, or only add to it?
-2. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
+1. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
    that teaches, so it goes through a storyboard (`docs/storyboarding.md`). The server itself doesn't.
