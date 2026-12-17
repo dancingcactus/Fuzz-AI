@@ -1,7 +1,8 @@
 # Working on a task from your own Claude: requirements
 
 > **Status: draft, being worked through.** Settled: [server scope](#server-scope-settled) and
-> [taking over from Fuzz](#taking-over-from-fuzz-settled). Still open: the [decisions at the end](#still-open).
+> [taking over from Fuzz](#taking-over-from-fuzz-settled) and
+> [your decisions as tools](#your-decisions-as-tools-settled). Still open: the [decisions at the end](#still-open).
 
 Today a working session only starts from Fuzz. You press Work in Claude, and Fuzz opens Claude Code
 on that one task with a server that sees only that task (`fuzz mcp --role session --task N`, see
@@ -75,6 +76,27 @@ that remembers the current task (breaks on resume).
 **Not chosen:** taking the task over and ending Fuzz's run (could lose work Fuzz had half done), and
 asking you first (you said no).
 
+## Your decisions as tools (settled)
+
+**Claude may let a task go or set its due date, but only when you say so in the conversation.**
+Decided 2026-12-17.
+
+The core design keeps your decisions (done, drop, schedule) away from headless AI. A conversation
+with you in it is different: you're there to say it. So these moves are yours, made through Claude.
+
+- **Only on your word.** Each tool's description says to call it only when you've said so in this
+  conversation, never on Claude's own judgement. "That one's not mine any more" counts. "This looks
+  stale" from Claude doesn't, until you agree.
+- **Recorded as yours.** The move is written with you as the actor, so it's undoable like a move in
+  Fuzz, and the log says where it came from ("You let this go, in Claude").
+- **Not while Fuzz is working on it.** The same rule as [taking over](#taking-over-from-fuzz-settled).
+- **Any of your tasks, not only ones in a session.** "Drop the second one" right after `find_tasks` is
+  the natural way to say it, so these two don't need `start_task` first. This is the one exception to
+  "changes only to tasks in a session", and it holds because you said so.
+- **Only these two, for now.** Done, pause, hand to Fuzz and waiting stay as `end_session` outcomes,
+  for a task you're working on. Scheduling (booking time, "when I'm back at my desk") stays in Fuzz,
+  where the options are built.
+
 ## Requirements (draft)
 
 ### Finding
@@ -109,6 +131,13 @@ asking you first (you said no).
 - **R10** Nothing goes out to anyone through this server: there's no send tool. Drafts go through
   Fuzz's approval gate as today.
 
+### Your decisions
+
+- **R10a** `let_go(task_id, why?)`: lets the task go, through the existing `tasks.let_go`. Undoable.
+- **R10b** `set_due(task_id, due)`: sets or clears the due date. `due` is an ISO time with its UTC
+  offset, or empty to clear it. The core has no move for this yet outside capture, so it's new: a
+  `task.due_set` event, with Undo, that the queue's deadline order picks up.
+
 ### When it goes quiet
 
 - **R11** A session started from Claude has no launch script watching its window. A Claude Code
@@ -129,9 +158,6 @@ asking you first (you said no).
 
 ## Still open
 
-1. **Your decisions as tools.** The core design keeps done, drop and schedule away from headless AI.
-   A session already ends in done or pause. May Claude also drop a task or set its due date, when you
-   say so in the conversation?
-2. **Edits.** May Claude rewrite a task's title or ask, or only add to it?
-3. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
+1. **Edits.** May Claude rewrite a task's title or ask, or only add to it?
+2. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
    that teaches, so it goes through a storyboard (`docs/storyboarding.md`). The server itself doesn't.
