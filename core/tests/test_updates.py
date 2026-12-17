@@ -69,7 +69,7 @@ class Check(Base):
         self.assertEqual(out["installed"]["kind"], "install")
         self.assertEqual(out["installed"]["build"], 480)
         self.assertEqual(out["latest"], {"commit": NEW, "build": 483})
-        self.assertEqual(out["behind"], 3)
+        self.assertEqual((out["behind"], out["landed"]), (3, 2))   # 3 commits; the PR is one change
         self.assertTrue(out["can_update"])
         # What landed on main: the merge reads as its PR's title, and the PR branch's own commit isn't listed
         self.assertEqual([(c["title"], c["pr"]) for c in out["changes"]],

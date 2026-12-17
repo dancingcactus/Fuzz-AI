@@ -148,7 +148,7 @@ def _start(a, home, core, tok):
     url = f"http://127.0.0.1:{a.port}/?token={tok}"
     if not up:
         raise FuzzError(f"Fuzz didn't start within {a.wait} seconds. What it said is in {home}", "serve", 503)
-    print(f"Fuzz is running. Opening {url}", flush=True)
+    print(f"Fuzz is running at {url}" if a.no_open else f"Fuzz is running. Opening {url}", flush=True)
     if not a.no_open:
         webbrowser.open(url)
 

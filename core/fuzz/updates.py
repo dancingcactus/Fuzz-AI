@@ -91,10 +91,11 @@ def _title(c):
 
 
 def _landed(commits, head):
-    """What landed on main, newest first: the first-parent chain back from main's head, within the compare."""
+    """What landed on main, newest first: the first-parent chain back from main's head, within the compare.
+    A merged pull request is one change, however many commits its branch had."""
     by = {c["sha"]: c for c in commits}
     out, sha = [], head
-    while sha in by and len(out) < MAX_CHANGES:
+    while sha in by:
         c = by[sha]
         pr = re.match(r"Merge pull request #(\d+)", c["commit"]["message"])
         out.append({"title": _title(c), "date": c["commit"]["committer"]["date"], "pr": int(pr.group(1)) if pr else None})
@@ -130,7 +131,10 @@ def check(root, home, refresh=False):
             cmp = json.loads(body)
             out["behind"] = cmp.get("ahead_by", 0)
             out["ahead"] = cmp.get("behind_by", 0)
-            out["changes"] = _landed(cmp.get("commits") or [], head)
+            landed = _landed(cmp.get("commits") or [], head)
+            # GitHub lists at most 250 commits; past that, the chain stops short and the commit count is all there is
+            out["landed"] = len(landed) if cmp.get("ahead_by", 0) <= len(cmp.get("commits") or []) else None
+            out["changes"] = landed[:MAX_CHANGES]
     except (OSError, ValueError, urllib.error.URLError) as e:
         out["error"] = f"I couldn’t reach GitHub ({getattr(e, 'reason', None) or e})"
         return dict(out, last=last_update(home))

@@ -196,7 +196,7 @@
       if (upd.error) news = '<p class="meta">' + esc(upd.error) + '. I’ll try again later.</p>';
       else if (latest && upd.behind === 0) news = '<p class="meta">That’s the latest.</p>';
       else if (latest) {
-        var n = upd.behind;
+        var n = upd.landed == null ? upd.behind : upd.landed;   /* a merged PR is one change */
         news = '<p><b>' + esc(buildName(latest)) + ' is out.</b>' + (n ? ' ' + n + (n === 1 ? ' change' : ' changes') + ' since yours:' : '') + '</p>' +
           (upd.changes && upd.changes.length ? '<ul class="set-changes">' + upd.changes.map(function (c) {
             return '<li>' + esc(c.title) + ' <span class="meta">' + esc(day(c.date)) + (c.pr ? ' · #' + c.pr : '') + '</span></li>';
