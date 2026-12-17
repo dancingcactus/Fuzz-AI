@@ -198,14 +198,46 @@ class Working(CoreCase):
         tools.start_task(self.core, self.tid)
         self.assertEqual(self.state(), "session")
 
-    def test_refused_for_a_draft_waiting_for_your_ok_and_for_closed_tasks(self):
+    def draft(self):
         tasks.assign(self.core, self.tid)
         scheduler.claim_next(self.core)
         tools.save_draft(self.core, self.tid, "email.new", "dana@example.com", "Here's the copy.")
         self.assertEqual(self.state(), "review")
-        with self.assertRaises(FuzzError) as e:
-            tools.start_task(self.core, self.tid)
-        self.assertIn("waiting for the person's OK", str(e.exception))
+
+    def draft_status(self):
+        return self.core.one("SELECT status FROM drafts WHERE task_id=? ORDER BY id DESC", (self.tid,))["status"]
+
+    def test_a_draft_waiting_for_your_ok_stays_pending_through_the_session(self):
+        self.draft()
+        out = tools.start_task(self.core, self.tid)
+        self.assertEqual(self.state(), "session")
+        self.assertEqual(out["draft_waiting"]["body"], "Here's the copy.")
+        self.assertIn("in Fuzz", out["draft_waiting"]["note"])
+        self.assertEqual(self.draft_status(), "pending")
+        self.assertFalse([c for c in self.open_cards() if c["task_id"] == self.tid], "no card while you work on it")
+
+    def test_any_ending_but_pause_brings_it_back_for_your_ok(self):
+        for outcome, extra in (("done", {}), ("fuzz", {"next_step": "Shorten it"}), ("waiting", {"waiting_on": "Sam"})):
+            with self.subTest(outcome=outcome):
+                self.tid = tasks.capture(self.core, f"Reply to Dana ({outcome})")
+                self.draft()
+                tools.start_task(self.core, self.tid)
+                out = tools.session_end(self.core, self.tid, outcome, "Talked it through.", **extra)
+                self.assertTrue(out["draft_waiting"])
+                self.assertEqual((self.state(), self.draft_status()), ("review", "pending"))
+                self.assertTrue([c for c in self.open_cards() if c["task_id"] == self.tid], "its card is back")
+                self.assertIn("still waiting for your OK", " ".join(self.log()))
+
+    def test_paused_it_comes_back_for_your_ok_at_its_time(self):
+        self.draft()
+        tools.start_task(self.core, self.tid)
+        tools.session_end(self.core, self.tid, "pause", "Not today.", come_back_at="2026-10-21T09:00:00Z")
+        self.assertEqual(self.state(), "scheduled")
+        self.clock.advance(days=1, hours=1)
+        scheduler.tick(self.core)
+        self.assertEqual((self.state(), self.draft_status()), ("review", "pending"))
+
+    def test_closed_tasks_are_refused(self):
         done = tasks.capture(self.core, "Old thing")
         tasks.done(self.core, done)
         with self.assertRaises(FuzzError) as e:

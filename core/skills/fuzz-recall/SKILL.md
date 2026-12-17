@@ -1,7 +1,7 @@
 ---
 name: fuzz-recall
 description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project - and look up or add the person's Fuzz tasks. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?", "what do we know about the Q2 launch?", "what's on my Fuzz list about the offsite?", "what should I do next?", "what was I in the middle of?", "let's work on the offsite budget" or "add that to Fuzz".
-prompt_version: recall-0.4
+prompt_version: recall-0.5
 ---
 
 # Fuzz recall
@@ -11,7 +11,7 @@ built from the person's email, Slack, meetings and the org directory. It keeps s
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.4`).
+1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.5`).
 2. Pick the tool for the question:
    - a person ("who is…", "what did I promise…", "who's my contact at Acme?") → `who_is`
    - a word, acronym, tool or company → `what_is`
@@ -66,8 +66,11 @@ When the person wants to work on a task with you ("let's do the offsite budget",
 
 1. **`start_task`** with its id (find it first if they named it in words). It moves into a working session in
    Fuzz, as Work in Claude does, and gives you the brief. Read sources with `read_source` when you need them.
-   - Refused while Fuzz is working on it: say what Fuzz is doing and offer another task. Refused for a draft
-     waiting for their OK: they approve or change it in Fuzz first. Don't try to get around a refusal.
+   - Refused while Fuzz is working on it: say what Fuzz is doing and offer another task. Don't try to get
+     around a refusal.
+   - `draft_waiting`: a draft Fuzz wrote waits for their OK. It stays pending while you work; approving,
+     changing or sending it happens in Fuzz. When the session ends (unless they pause it), the task goes back
+     to their triage for that OK. Say so when you end it.
 2. **Tell them in a few lines** what you think the next step is, then do the work with them.
 3. **Keep Fuzz current** as you go: `log_progress` at each real milestone (a decision, a draft written, a file
    saved, an answer found), and `set_next_step` whenever the next step changes. Not every message: milestones.

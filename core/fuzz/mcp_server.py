@@ -426,7 +426,8 @@ def build(core, role, task_id=None):
         def start_task(task_id: int) -> dict:
             """The person is working on this task with you now: it moves into a working session in Fuzz, as Work in
             Claude does, and you get its brief. Call it when they say so ("let's work on 14"). Refused while Fuzz is
-            working on it, while a draft waits for their OK, or when it's closed: tell them why, plainly."""
+            working on it or when it's closed: tell them why, plainly. draft_waiting: a draft waits for their OK in
+            Fuzz; it stays pending, and approving it happens there, not here."""
             return _call(tools.start_task, core, task_id)
 
         @srv.tool()
@@ -464,7 +465,8 @@ def build(core, role, task_id=None):
             their triage at come_back_at, an ISO time with its UTC offset, or tomorrow 9am), fuzz (Fuzz takes the
             next_step on its own) or waiting (they're blocked on waiting_on, a person). summary: what got done, in a
             sentence or two. next_step: required for fuzz, and worth giving for pause and waiting. Ask them which
-            outcome fits when it isn't clear."""
+            outcome fits when it isn't clear. With a draft still waiting for their OK, any outcome but pause brings
+            the task back to their triage for it (draft_waiting in the result): tell them."""
             out = _call(tools.session_end, core, task_id, outcome, summary, next_step, come_back_at, waiting_on)
             if outcome == "fuzz":   # start Fuzz now, rather than at its next scheduled run
                 followups.run(core, [{"kind": "executor_task", "task_id": task_id}])

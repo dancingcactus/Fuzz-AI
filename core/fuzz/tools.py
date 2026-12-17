@@ -367,9 +367,25 @@ def _in_session(core, task_id):
     return t
 
 
+def pending_draft(core, task_id):
+    """The draft on this task waiting for the person's OK, if any (calendar holds aside)."""
+    return core.one("SELECT * FROM drafts WHERE task_id=? AND user_id=? AND status='pending' "
+                    "AND kind NOT IN ('calendar_hold', 'calendar_remove') ORDER BY id DESC LIMIT 1",
+                    (task_id, core.user_id))
+
+
+def _with_draft(core, out, task_id):
+    d = pending_draft(core, task_id)
+    if d:
+        out["draft_waiting"] = {"kind": d["kind"], "to": d["target"], "body": (d["body"] or "")[:4000],
+                                "note": "Waiting for the person's OK in Fuzz. Approving, changing or sending it "
+                                        "happens there, not here."}
+    return out
+
+
 def session_get_task(core, task_id):
     t = _in_session(core, task_id)
-    return dict(_task_brief(core, t), next_step=t.get("next_step"))
+    return _with_draft(core, dict(_task_brief(core, t), next_step=t.get("next_step")), t["id"])
 
 
 def session_read_source(core, task_id, source_id):
@@ -442,9 +458,14 @@ def session_end(core, task_id, outcome, summary, next_step=None, come_back_at=No
                 session_at=core.now_iso())
         events.emit(core, "task.session_ended", task_id=t["id"], changes=ch,
                     log=("action", f"In {sessions.label(core)}: {summary[:500]}"), data={"outcome": outcome})
+    draft = pending_draft(core, t["id"])
+    if draft and outcome != "pause":   # the draft still waits for their OK: that comes first, whatever the outcome
+        tasks.back_for_ok(core, t["id"], waiting_on=(waiting_on or "").strip() or None)
+        return {"state": tasks.require(core, t["id"])["state"], "outcome": outcome, "draft_waiting": True,
+                "say": "The draft is still waiting for their OK, so the task is back in their triage for it."}
     if outcome == "done":
         tasks.done(core, t["id"])
-    elif outcome == "pause":
+    elif outcome == "pause":   # at its time it comes back for their OK, if a draft still waits (tasks.bring_back)
         tasks.schedule(core, t["id"], {"type": "exact", "at": at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
                        offered_only=False)
     elif outcome == "fuzz":
@@ -620,7 +641,8 @@ def _fuzz_doing(core, t):
 
 def start_task(core, task_id):
     """The person is working on it with you now: it moves into a working session, as Work in Claude does. Refused
-    while Fuzz is working on it (its lease is live), for a draft waiting for their OK, and for a closed task.
+    while Fuzz is working on it (its lease is live) and for a closed task. A draft waiting for their OK stays
+    pending through the session, and the task comes back for their OK when it ends (session_end).
     Returns the task's brief, as get_task does, with started (False when it was already in a session)."""
     from . import sessions
     t = tasks.require(core, task_id)
@@ -631,9 +653,6 @@ def start_task(core, task_id):
         doing = _fuzz_doing(core, t)
         raise FuzzError("Fuzz is working on this right now" + (f" ({doing})" if doing else "")
                         + ". It can be taken on once Fuzz is done. Pick something else for now.", "task_id", 409)
-    if t["state"] == "review":
-        raise FuzzError("A draft on this is waiting for the person's OK in Fuzz. They approve or change it there "
-                        "first; then it can be taken on.", "task_id", 409)
     if t["state"] == "merged":
         raise FuzzError(f"This was merged into task {t.get('merged_into') or 'another'}: take that one on instead.",
                         "task_id", 409)
@@ -644,11 +663,9 @@ def start_task(core, task_id):
     if started:
         with core.tx("human"):   # one command: one Undo puts it back where it was
             if t["state"] in FROM_TRIAGE:
+                # to triage, or to review when a draft still waits for their OK: either moves on into the session
                 tasks.bring_back(core, t["id"], where="front", reason=f"You picked this up in {sessions.label(core)}.",
                                  tags=())
-                if tasks.require(core, t["id"])["state"] != "triage":   # a draft came back for their OK instead
-                    raise FuzzError("A draft on this is waiting for the person's OK in Fuzz. They approve or change "
-                                    "it there first; then it can be taken on.", "task_id", 409)
             tasks.session(core, t["id"])
             ch = events.Changes()
             # no launch token: no window of Fuzz's to watch, so the quiet rule brings it back if it's left open
@@ -664,7 +681,7 @@ def look_at_task(core, task_id):
     out = dict(_task_brief(core, t), next_step=t.get("next_step"), where=WHERE.get(t["state"], t["state"]))
     if fuzz_working(core, t):
         out["fuzz_working"] = True
-    return out
+    return _with_draft(core, out, t["id"])
 
 
 def read_task_source(core, task_id, source_id):

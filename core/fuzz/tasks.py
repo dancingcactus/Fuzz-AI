@@ -527,6 +527,16 @@ def put_off_again(core, t):
     return bool(n) and (t.get("reschedules") or 0) >= n
 
 
+def back_for_ok(core, task_id, waiting_on=None):
+    """A working session ended on a task whose draft still waits for your OK: it comes back to review for it,
+    whatever the session's outcome, so the draft is never left behind."""
+    t = require(core, task_id)
+    f = {"waiting_on": waiting_on} if waiting_on else {}
+    return _one(core, "human", "task.came_back", t, "review",
+                ("status", "The draft is still waiting for your OK, so this is back for it."),
+                question=t.get("question") or "Is this draft okay?", order_key=next_order(core, "front"), **f)
+
+
 def bring_back(core, task_id, where="back", reason=None, type="task.came_back", actor="human", tags=("returning",),
                log=None):
     """Back into triage: a scheduled task's time came, you pulled it back, or a reply came in. A draft

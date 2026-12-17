@@ -20,10 +20,11 @@ MOVES = {
     # scheduled: Fuzz looked into one you put off, and it waits until the time you picked
     # waiting: Fuzz worked out when to check back on someone you're waiting on
     "working": {"queued", "review", "triage", "done", "letgo", "merged", "scheduled", "waiting"},
-    "review": {"done", "queued", "triage", "waiting", "letgo", "parked", "merged", "sending", "scheduled"},
+    # session: you work on it with Claude while its draft still waits for your OK (it comes back to review after)
+    "review": {"done", "queued", "triage", "waiting", "letgo", "parked", "merged", "sending", "scheduled", "session"},
     # approved: Fuzz's sender sends it with its own connectors, or it comes back to review if it can't
     "sending": {"done", "waiting", "review", "triage", "letgo", "merged"},
-    "session": {"done", "triage", "queued", "parked", "letgo", "scheduled", "waiting", "merged"},
+    "session": {"done", "triage", "queued", "parked", "letgo", "scheduled", "waiting", "merged", "review"},
     # deepwork: yours, and it takes real time, so it is in a Focus time session: it comes in when you start and leaves when you wrap up
     "deepwork": {"done", "triage", "queued", "parked", "letgo", "session", "scheduled", "waiting", "merged"},
     # review: a draft you put off comes back for your OK
