@@ -179,12 +179,63 @@ class Sessions(CoreCase):
         self.assertEqual(scheduler.tick(self.core)["quiet_sessions"], 1)
         self.assertIn("no word on how it's going", self.task(self.tid)["reason"])
 
+    # ---- with fuzz-recall installed: one set of Fuzz's tools (docs/work-from-claude.md, slice 5)
+    def installed(self, client="claude-code"):
+        from fuzz import installer
+        man = installer.load_manifest(self.core)
+        man[client] = {"skills": [], "mcp": [{"kind": "mcp", "client": client, "name": "fuzz-recall", "scope": "user",
+                                              "role": "recall"}], "roles": ["recall"]}
+        installer.save_manifest(self.core, man)
+
+    def test_with_fuzz_recall_the_session_uses_it_and_gets_no_server_of_its_own(self):
+        self.installed()
+        res = self.open()
+        argv = self.argv(res)
+        self.assertNotIn("--mcp-config", argv)
+        allowed = argv[argv.index("--allowedTools") + 1:]
+        allowed = allowed[:next((i for i, x in enumerate(allowed) if x.startswith("--")), len(allowed))]
+        self.assertIn("mcp__fuzz-recall__end_session", allowed)
+        self.assertIn("mcp__fuzz-recall__update_task", allowed)
+        for decision in ("let_go", "set_due", "add_tasks"):
+            self.assertNotIn(f"mcp__fuzz-recall__{decision}", allowed, "the person's decisions still ask")
+        base = res["script"][:-len(".command")]
+        self.assertFalse(os.path.exists(base + ".mcp.json"))
+        body = read(base + ".md")
+        self.assertIn(f"get_task({self.tid})", body)
+        self.assertIn("no need for start_task", body)
+        self.assertIn("session-closed", read(res["script"]), "the window is still watched")
+        again = self.open()
+        self.assertTrue(again["resumed"])
+        self.assertIn(f"get_task({self.tid})", read(base + ".md"))
+
+    def test_an_older_sessions_own_server_is_cleared(self):
+        res = self.open()
+        base = res["script"][:-len(".command")]
+        self.assertTrue(os.path.exists(base + ".mcp.json"))
+        self.installed()
+        self.open()
+        self.assertFalse(os.path.exists(base + ".mcp.json"))
+
+    def test_copilot_with_fuzz_recall(self):
+        self.engine("copilot")
+        self.installed("copilot")
+        argv = self.argv(self.open())
+        self.assertNotIn("--additional-mcp-config", argv)
+        self.assertIn("fuzz-recall(end_session)", argv)
+        self.assertNotIn("fuzz-recall(let_go)", argv)
+
+    def test_the_tools_a_session_is_allowed_all_exist(self):
+        self.assertLessEqual(set(sessions.WORKING_TOOLS), set(tools.RECALL))
+
     def test_every_adapter_builds_a_session(self):
         for name, a in adapters.ADAPTERS.items():
             argv = a.session_command("/bin/x", "hi", ["/tmp/a"], mcp_config="/tmp/c.json", session_id="s1")
             self.assertEqual(argv[0], "/bin/x")
             self.assertIn("s1", argv)
             self.assertTrue(any("/tmp/c.json" in x for x in argv), name)
+            shared = a.session_command("/bin/x", "hi", ["/tmp/a"], session_id="s1",
+                                       allow=a.allow_names("recall", ["get_task"]))
+            self.assertTrue(any("get_task" in x for x in shared), name)
 
 
 if __name__ == "__main__":

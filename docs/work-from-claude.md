@@ -322,13 +322,30 @@ R10a `let_go`, R10b `set_due`.
   and `EXTRACTOR` had been missing `submit_me`. Both are fixed.
 - Skill `recall-0.7`.
 
-### 5. Work in Claude on the same server
+### 5. Work in Claude on the same server (built 2026-12-17)
 
 - When `fuzz-recall` is registered for the engine, `sessions.script` writes no per-task server. The
   prompt names the task ("Fuzz task 14, already open in a session: call get_task(14)").
 - When it isn't registered, today's per-task server stays: the fallback.
 - The launch token and `session-closed` still work as today, since Fuzz opens the window.
 - Tests: in `test_sessions.py`, both paths, for every adapter.
+
+**As built:**
+
+- `sessions.uses_recall` decides, from Fuzz's own install record (`installer.load_manifest`): it's true
+  when Fuzz registered `fuzz-recall` for the engine from this store. That check needs no `claude mcp get`
+  call, and a `fuzz-recall` registered for another store doesn't count.
+- With `fuzz-recall`, the session gets no `--mcp-config` and no `.mcp.json` (an older one is removed).
+  Its prompt names the task: "Fuzz task 14, already open… call get_task(14) first". A resumed prompt
+  does too.
+- Only the working tools are allowed without asking (`sessions.WORKING_TOOLS`: get_task, read_source,
+  log_progress, set_next_step, add_source, end_session, update_task, save_file). Adding tasks, letting
+  one go and due dates still go through the engine's own permission prompt.
+- The adapters gained `allow_names(role, tools)` and an `allow` argument to `session_command`: Claude
+  Code's `--allowedTools mcp__fuzz-recall__<tool>`, Copilot's `--allow-tool fuzz-recall(<tool>)`.
+- The window script, its launch token and `session-closed` are unchanged.
+- **Not checked on a Mac yet:** whether Copilot's `--allow-tool fuzz-recall(end_session)` form works
+  for a server in `~/.copilot/mcp-config.json`. It is the same rule form the sender's allow list uses.
 
 ### 6. Noticing a closed conversation (R11): probably not
 

@@ -86,15 +86,22 @@ class ClaudeCode(Adapter):
         argv += ["--output-format", "stream-json", "--verbose"] if verbose else ["--output-format", "json"]
         return argv
 
-    def session_command(self, exe, prompt, dirs=(), mcp_config=None, session_id=None, resume=False):
+    def allow_names(self, role, tools):
+        """Tools of Fuzz's server for a role, as --allowedTools names them."""
+        return [f"mcp__{self.mcp_name(role)}__{t}" for t in tools]
+
+    def session_command(self, exe, prompt, dirs=(), mcp_config=None, session_id=None, resume=False, allow=None):
         """`claude <prompt>` opens the usual interactive session with the prompt already sent. A new one
         gets its id with --session-id; --resume picks it up again (in the same folder: Claude Code keeps
-        conversations per folder)."""
+        conversations per folder). allow: tools allowed without asking (allow_names), when the session uses
+        a server you already have (fuzz-recall) rather than its own mcp_config."""
         argv = [exe, prompt]
         if session_id:
             argv += ["--resume" if resume else "--session-id", session_id]
         if mcp_config:
             argv += ["--mcp-config", str(mcp_config), "--allowedTools", f"mcp__{self.mcp_name('session')}__*"]
+        elif allow:
+            argv += ["--allowedTools", *allow]
         if dirs:
             argv += ["--add-dir", *map(str, dirs)]
         return argv

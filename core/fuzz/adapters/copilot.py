@@ -130,14 +130,22 @@ class Copilot(Adapter):
             argv += ["--model", model]
         return argv
 
-    def session_command(self, exe, prompt, dirs=(), mcp_config=None, session_id=None, resume=False):
+    def allow_names(self, role, tools):
+        """Tools of Fuzz's server for a role, as --allow-tool takes them: "fuzz-recall(get_task)"."""
+        return [allow_rule(f"{self.mcp_name(role)}({t})") for t in tools]
+
+    def session_command(self, exe, prompt, dirs=(), mcp_config=None, session_id=None, resume=False, allow=None):
         """`copilot -i <prompt>` opens an interactive session and runs the prompt first. --session-id both
-        names a new session and resumes one that exists, so resume needs nothing else."""
+        names a new session and resumes one that exists, so resume needs nothing else. allow: tools allowed
+        without asking (allow_names), when the session uses a server you already have rather than mcp_config."""
         argv = [exe, "-i", prompt]
         if session_id:
             argv += ["--session-id", session_id]
         if mcp_config:
             argv += [RUN_CONFIG_FLAG, f"@{mcp_config}", "--allow-tool", self.mcp_name("session")]
+        elif allow:
+            for a in allow:
+                argv += ["--allow-tool", a]
         for d in dirs:
             argv += [ADD_DIR_FLAG, str(d)]
         return argv
