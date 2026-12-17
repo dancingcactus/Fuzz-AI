@@ -102,11 +102,30 @@ def markdown_name(core, task_id, kind):
     return f"{_safe(tasks.require(core, task_id)['title'])} - {kind}.md"
 
 
+def _carry_over(core, task_id, d, name):
+    """A task renamed since its last Result or Note keeps one file: the old one takes the new name, and its
+    sources row moves with it, so the card's and the viewer's links still open it."""
+    path = os.path.join(d, name)
+    if os.path.exists(path) or " - " not in name:
+        return
+    kind = name.rsplit(" - ", 1)[1]
+    for title in reversed(tasks.require(core, task_id).get("title_history") or []):
+        old = os.path.join(d, f"{_safe(title)} - {kind}")
+        if old != path and os.path.isfile(old):
+            os.replace(old, path)
+            core.q("UPDATE sources SET path=?, title=? WHERE task_id=? AND user_id=? AND role='output' AND path=?",
+                   (path, name, task_id, core.user_id, old))
+            return
+
+
 def save_markdown(core, task_id, name, body, actor="system"):
-    """An approved note or a result, as a Markdown file in the task's folder. Overwritten in place."""
+    """An approved note or a result, as a Markdown file in the task's folder. Overwritten in place, and
+    carried over to the new name when the task was renamed since the last one."""
     if not folder(core) or not (body or "").strip():
         return None
     d = task_dir(core, task_id, create=True)
+    with core.tx(actor):
+        _carry_over(core, task_id, d, name)
     path = os.path.join(d, name)
     with open(path, "w") as f:
         f.write(body.rstrip() + "\n")

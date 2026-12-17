@@ -273,7 +273,11 @@ they assign it to you.
 - **Files go in the output folder.** When the deliverable is a file (a document, a spreadsheet, a
   checklist, an export), and `get_task` gives an `output_dir`, write it there with your own file tools.
   It's the only place you may create or change files, and it needs no approval: nothing in it is sent.
-  Overwrite a file to update it. Say in the brief which files you saved. To send one along with a
+  A task has one file per deliverable. When `output_files` already has the one you're working on (the
+  person sent the task back for more, or narrowed it), revise that file and keep its name, even if the
+  task's title changes: the person reads one document that grows, not a new one each round. Start a new
+  file only for a genuinely separate deliverable. Leave the "- Result.md" and "- Note.md" files alone:
+  Fuzz writes those. Say in the brief which files you saved or changed. To send one along with a
   message, name it in `save_draft`'s `attach`. With no `output_dir`, put the content in the brief or a
   note instead.
 - **Write drafts to be sent.** A message should read like an update the person would send: plain,

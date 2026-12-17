@@ -161,6 +161,24 @@ class Folder(CoreCase):
         with open(os.path.join(outputs.task_dir(self.core, nid), "Write up the retro - Note.md")) as f:
             self.assertEqual(f.read(), "## Retro\n\nShip smaller.\n")
 
+    def test_a_renamed_task_keeps_one_result_file(self):
+        tid = self.claimed("Review the Stripe webhooks")
+        tools.update_brief(self.core, tid, context_md="## Round 1", effort_mins=20, steps=2)
+        tools.hand_back(self.core, tid, result=True)
+        first = outputs.listing(self.core, tid)
+        self.assertEqual([f["name"] for f in first], ["Review the Stripe webhooks - Result.md"])
+        tasks.assign(self.core, tid)
+        scheduler.claim_next(self.core, tid)
+        tasks.rename(self.core, tid, title="Compare our webhooks against Stripe's")
+        tools.update_brief(self.core, tid, context_md="## Round 2", effort_mins=20, steps=2)
+        tools.hand_back(self.core, tid, result=True)
+        now = outputs.listing(self.core, tid)
+        self.assertEqual([f["name"] for f in now], ["Compare our webhooks against Stripe's - Result.md"])
+        self.assertEqual(now[0]["source_id"], first[0]["source_id"], "the same file, so its links still open it")
+        with open(now[0]["path"]) as f:
+            self.assertEqual(f.read(), "## Round 2\n")
+        self.assertEqual(os.listdir(outputs.task_dir(self.core, tid)), ["Compare our webhooks against Stripe's - Result.md"])
+
     def test_the_sender_gets_the_files_a_draft_attaches(self):
         tid = self.claimed("Send Priya the launch checklist")
         d = tools.get_task(self.core, tid)["output_dir"]
