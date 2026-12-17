@@ -343,7 +343,22 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
 - Two days ahead is a choice made in the build: the frame showed Tuesday for Wednesday.
 - Tests: `DueBeforeTheTalk` in `core/tests/test_things.py`; the sixth test in `tests/ui/people.test.mjs`.
 
-**Not built yet:** the suggestion as a card's lead (2), Fuzz's Keep/Skip
+**Slice 6 (2026-12-17): Fuzz suggests it (2).** `things.suggestion`, in `things.card_view`.
+
+- The extractor marks an ask that's a thing to say to one person rather than do with `say_to`: `{person, kind:
+  question | tell | feedback}` on its candidate (`signals.CANDIDATE`, `core/skills/fuzz-extract/SKILL.md`).
+- A task card from that ask, an ordinary one in Triage, then leads with **Save for Dana** (key O), with Fuzz's
+  line above it: "This can wait for Thursday’s 1:1 with Dana. It’s a question to ask, not something to do, and it
+  isn’t due before then." No 1:1: "This can wait till you next talk with Jo. It’s something to tell, not to do."
+  The rest of the card is the ordinary card's: Hand it to Fuzz, Book time, Done (with Let it go in its menu).
+- It's worked out as the card is read: a task due before the next 1:1 (or with any date, and no 1:1) gets no
+  suggestion, so a 1:1 that moves or a date added changes it.
+- The first time, Fuzz says once (a later tip, `savefor` in `js/reveal.js`): "Things to say, not do, can wait
+  till you talk. I’ll bring them to your 1:1." The frame's longer line ("I’ll keep them on Dana’s page and bring
+  them to your 1:1") didn't fit the two-line bubble. With no 1:1: "…I’ll keep them on Jo’s page."
+- Tests: `FuzzSuggestsIt` in `core/tests/test_things.py`; the seventh test in `tests/ui/people.test.mjs`.
+
+**Not built yet:** Fuzz's Keep/Skip
 suggestions and reordering on the 1:1 card (5; reorder on her page), the recap draft and its setting (6), the
 Watch for things being done switch in Settings › People, and Dump mode sorting.
 

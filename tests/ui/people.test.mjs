@@ -292,3 +292,31 @@ print(json.dumps(pid))`));
   assert.deepEqual(page.errors, []);
   await page.close();
 });
+
+test('live: Fuzz suggests Save for Kim on a card that’s a thing to say; O saves it', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  const pid = JSON.parse(py(`import json
+from datetime import timedelta
+from fuzz.db import iso
+now = c.now()
+kim = {"name": "Kim Lo", "email": "kim@acme.example"}
+things.report_one_on_ones(c, [{"person": kim, "next_start": iso(now + timedelta(days=2)), "every": "every week"}])
+tools.submit_signals(c, [{"source": "email", "source_id": "kim1", "anchor": "email:kim1", "ts": iso(now - timedelta(hours=2)),
+  "from": {"name": "Ana Ruiz"}, "quote": "Can you check with Kim whether the March conference is in budget?",
+  "candidates": [{"ask": "Ask Kim about the conference budget for March", "owner": "me", "say_to": {"person": kim, "kind": "question"}}]}])
+print(json.dumps(things.resolve(c, kim)))`));
+  const page = await newPage('#/triage');
+  await page.waitForFunction(() => Store.queue().some(i => i.saveSuggest), null, { timeout: 60000 });
+  await page.evaluate(() => { const it = Store.queue().filter(i => i.saveSuggest)[0]; Store.pick(it.id); App.refresh(); });
+  await page.waitForFunction(() => /Ask Kim about the conference budget/.test(document.querySelector('#card').textContent), null, { timeout: 15000 });
+  await page.keyboard.press('Escape');
+  const card = await page.textContent('#card');
+  assert.match(card, /This can wait for \S+ 1:1 with Kim\. It’s a question to ask, not something to do, and it isn’t due before then\./);
+  assert.match(await page.textContent('.ca-lead-btn'), /^Save for Kim/);
+  await page.keyboard.press('o');
+  await page.waitForFunction(() => /Saved for Kim, for \S+ 1:1\. I’ll bring it up that morning\./.test(document.body.textContent), null, { timeout: 15000 });
+  let pg;
+  for (let i = 0; i < 50; i++) { pg = await api('GET', `/people/${pid}/things`); if (pg.discuss.length) break; await new Promise(r => setTimeout(r, 200)); }
+  assert.deepEqual(pg.discuss.map(x => x.title), ['Ask Kim about the conference budget for March']);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

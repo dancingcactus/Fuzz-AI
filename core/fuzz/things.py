@@ -579,7 +579,11 @@ def raise_before_cards(core):
 
 
 def card_view(core, v):
-    """GET /cards: a 1:1 card carries what's between you as of now, so it's never stale."""
+    """GET /cards: a 1:1 card carries what's between you as of now, so it's never stale; a task card that's a
+    thing to say to someone carries Fuzz's suggestion to save it for them (save_for)."""
+    if v.get("kind") == "task":
+        sug = suggestion(core, v)
+        return dict(v, payload=dict(v.get("payload") or {}, save_for=sug)) if sug else v
     if v.get("kind") != "one_on_one":
         return v
     pid = (v.get("payload") or {}).get("person_id")
@@ -1243,6 +1247,75 @@ def answer_send(core, card, option):
         events.emit(core, "card.answered", changes=ch, log=("status", log),
                     data={"kind": "things_send", "option": option, "person_id": pid, "task_id": tid})
     return {"person_id": pid, "task_id": tid, "said": log}
+
+
+# ---------------------------------------------------------------- Fuzz suggests it (docs/one-on-ones.md, 2)
+#
+# When the extractor reads an ask that's a thing to say to one person rather than do, it marks the ask's candidate
+# with say_to: {person, kind: question | tell | feedback}. A task card from that ask then leads with Save for Dana,
+# with one line on why, when nothing on it is due before the next talk. Worked out as the card is read, so a 1:1
+# that moves, or a date added, changes it. You still decide: the rest of the card is as it was.
+
+SAY = {"question": "It’s a question to ask, not something to do", "tell": "It’s something to tell, not to do",
+       "feedback": "It’s feedback to give, not something to do"}
+
+
+def _say_to(core, task_id):
+    for r in core.all("SELECT c.payload FROM sources so JOIN candidates c ON c.id=so.candidate_id AND c.user_id=so.user_id "
+                      "WHERE so.user_id=? AND so.task_id=? AND so.role='origin' AND so.withdrawn=0 ORDER BY so.id", (core.user_id, task_id)):
+        pay = r["payload"]
+        try:
+            pay = json.loads(pay) if isinstance(pay, str) else pay
+        except ValueError:
+            continue
+        say = (pay or {}).get("say_to")
+        who = (say or {}).get("person") or {}
+        if who.get("name") or who.get("email"):
+            return say
+    return None
+
+
+def _known(core, who):
+    """The person entity for a name or email, without making one: None when Fuzz doesn't know them yet."""
+    from .matching import entities
+    p = {k: who.get(k) for k in ("name", "email", "slack_id") if who.get(k)}
+    if entities._is_me(p, core.config.get("me", {})):
+        return False
+    eid = entities.lookup_person(core, p)
+    return entities._follow(core, eid) if eid else None
+
+
+def _talk_with(core, pid, first):
+    """ "Thursday’s 1:1 with Dana", "your 1:1 with Dana on 4 January", or None with no 1:1 to come."""
+    nxt = _next_talk(core, pid) if pid else None
+    if not nxt:
+        return None
+    d = _day(core, iso(nxt))
+    return f"your 1:1 with {first} on {d}" if " " in d else f"{d}’s 1:1 with {first}"
+
+
+def suggestion(core, v):
+    """Save for Dana as the lead on an ordinary task card in Triage, or None: {name, first, person_id, talk, line}."""
+    t = v.get("task") or {}
+    if v.get("status") != "open" or t.get("state") != "triage" or v.get("suggested") not in ("assign", "quick"):
+        return None
+    say = _say_to(core, t["id"])
+    if not say:
+        return None
+    who = say["person"]
+    pid = _known(core, who)
+    if pid is False:
+        return None
+    name = person(core, pid)["name"] if pid else who.get("name") or who["email"]
+    first = name if "@" in name else first_name(name)
+    nxt = _next_talk(core, pid) if pid else None
+    if t.get("due") and (nxt is None or parse_iso(t["due"]) < nxt):
+        return None   # due before you'd talk: waiting is too late
+    talk_ = _talk_with(core, pid, first)
+    why = SAY.get(say.get("kind"), "It’s something to say, not do")
+    line = (f"This can wait for {talk_}. {why}, and it isn’t due before then." if talk_
+            else f"This can wait till you next talk with {first}. {why}.")
+    return {"name": name, "first": first, "person_id": pid, "talk": talk_, "line": line, "kind": say.get("kind")}
 
 
 # ---------------------------------------------------------------- due before the next talk (docs/one-on-ones.md, 4)

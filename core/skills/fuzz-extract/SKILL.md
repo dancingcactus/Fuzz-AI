@@ -75,6 +75,11 @@ Use the `fuzz-extract` tools for everything that touches Fuzz.
      calendar connector; with nothing to look up, the message's time plus an hour. Send it even when
      that time has passed: Fuzz makes no task for an ask that was over before it saw it, and lets go of
      one the person never got to. Not for a deadline that still matters after it passes (that's `due`).
+   - When the ask is a thing to say to one person rather than do (ask Dana about the budget, tell Priya
+     the talk was accepted, feedback for Jo on the kickoff), add `say_to`: `{"person": {"name", "email"?},
+     "kind": "question" | "tell" | "feedback"}`, the person it's to be said to, not the sender. Fuzz may
+     then suggest saving it for their next 1:1. Not for work that has to be done first (send Dana the
+     deck), and not for a reply the sender is waiting on.
    - No new ask (a thank-you, an FYI) means `"candidates": []`. Still send the signal.
    - Someone chasing an earlier ask ("any update on the vendor list?", "following up on this", "bump")
      gets `"nudge": true` on the signal. Fuzz brings a parked task back for it. If the nudge isn't in

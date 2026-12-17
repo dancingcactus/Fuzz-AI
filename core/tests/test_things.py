@@ -633,3 +633,64 @@ class DueBeforeTheTalk(CoreCase):
         self.assertNotIn("urgent", dict((c["id"], c["categories"]) for c, _ in cards.queue(self.core))[cid])
         self.clock.advance(days=1)
         self.assertIn("urgent", dict((c["id"], c["categories"]) for c, _ in cards.queue(self.core))[cid])
+
+
+class FuzzSuggestsIt(CoreCase):
+    """A card that's a thing to say to someone, not do, leads with Save for Dana (docs/one-on-ones.md, 2).
+    The clock starts Tuesday 20 October; Dana's 1:1 is Thursday at 2."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = things.resolve(self.core, DANA)
+        things.report_one_on_ones(self.core, [{"person": DANA, "next_start": "2026-10-22T14:00:00Z", "every": "every Thursday"}])
+        self.n = 0
+
+    def extract(self, ask, say_to=None, due=None):
+        self.n += 1
+        cand = {"ask": ask, "owner": "me", "due": due}
+        if say_to:
+            cand["say_to"] = say_to
+        tools.submit_signals(self.core, [{"source": "email", "source_id": f"s{self.n}", "anchor": f"email:s{self.n}",
+                                          "ts": "2026-10-19T16:00:00Z", "from": {"name": "Ana Ruiz"},
+                                          "quote": ask, "candidates": [cand]}])
+        return self.core.one("SELECT id FROM tasks WHERE ask=? ORDER BY id DESC", (ask,))["id"]
+
+    def view(self, tid):
+        for c, t in cards.queue(self.core):
+            if c["task_id"] == tid:
+                return things.card_view(self.core, cards.view(self.core, c, t))
+        raise AssertionError("no card")
+
+    def test_a_question_for_dana_leads_with_save_for_dana(self):
+        tid = self.extract("Ask Dana about the conference budget for March",
+                           {"person": {"name": "Dana Lee", "email": "dana@acme.example"}, "kind": "question"})
+        s = self.view(tid)["payload"]["save_for"]
+        self.assertEqual((s["name"], s["first"], s["person_id"]), ("Dana Lee", "Dana", self.dana))
+        self.assertEqual(s["line"], "This can wait for Thursday’s 1:1 with Dana. It’s a question to ask, not something to do, "
+                                    "and it isn’t due before then.")
+        out = things.save_task(self.core, tid, s["name"])
+        self.assertEqual(out["said"], "Saved for Dana, for Thursday’s 1:1. I’ll bring it up that morning.")
+        self.assertNotIn(tid, [c["task_id"] for c, _ in cards.queue(self.core)])
+
+    def test_no_suggestion_without_say_to_or_when_its_due_first(self):
+        plain = self.extract("Renew the design tool licences")
+        self.assertNotIn("save_for", self.view(plain)["payload"])
+        due = self.extract("Ask Dana to sign the headcount form", {"person": {"name": "Dana Lee"}, "kind": "question"},
+                           due="2026-10-21")
+        self.assertNotIn("save_for", self.view(due)["payload"], "due Wednesday, before Thursday’s 1:1")
+
+    def test_due_after_the_1on1_still_waits(self):
+        later = self.extract("Ask Dana about the offsite date", {"person": {"name": "Dana Lee"}, "kind": "question"},
+                             due="2026-10-30")
+        self.assertIn("save_for", self.view(later)["payload"])
+
+    def test_no_1on1_is_next_time_you_talk(self):
+        tid = self.extract("Tell Jo the talk was accepted", {"person": {"name": "Jo Park"}, "kind": "tell"})
+        s = self.view(tid)["payload"]["save_for"]
+        self.assertEqual((s["name"], s["person_id"], s["talk"]), ("Jo Park", None, None))
+        self.assertEqual(s["line"], "This can wait till you next talk with Jo. It’s something to tell, not to do.")
+
+    def test_say_to_is_checked(self):
+        with self.assertRaises(FuzzError):
+            tools.submit_signals(self.core, [{"source": "email", "source_id": "bad", "anchor": "email:bad", "ts": "2026-10-19T16:00:00Z",
+                                              "candidates": [{"ask": "Ask Dana", "say_to": {"person": {"name": "Dana"}, "kind": "chat"}}]}])

@@ -198,7 +198,7 @@
   function keyRows(list) { return '<dl class="keylist">' + list.map(function (k) { return '<div><dt><kbd>' + k[0] + '</kbd></dt><dd>' + k[1] + '</dd></div>'; }).join('') + '</dl>'; }
   function keysHTML() {
     var g = [
-      ['On a task card', [['A', 'Hand it to Fuzz'], ['1 – 9', 'Answer the question on the card (each answer hands it over)'], ['I', 'Details: where it came from, people, sources'], ['C', 'Work in ' + Store.workIn], ['S', 'Later (pick a time by its number)'], ['D', 'Done'], ['P', 'Park it'], ['W', 'Waiting on someone'], ['X', 'Not mine'], ['B', 'Book time (hold the time; Focus time opens then)'], ['Z', 'On the working card: Pause']]],
+      ['On a task card', [['A', 'Hand it to Fuzz'], ['1 – 9', 'Answer the question on the card (each answer hands it over)'], ['I', 'Details: where it came from, people, sources'], ['C', 'Work in ' + Store.workIn], ['S', 'Later (pick a time by its number)'], ['D', 'Done'], ['P', 'Park it'], ['W', 'Waiting on someone'], ['X', 'Not mine'], ['O', 'Save for someone, to discuss next time you talk'], ['B', 'Book time (hold the time; Focus time opens then)'], ['Z', 'On the working card: Pause']]],
       ['On a draft', [['E', 'Ask Fuzz to change it'], ['S', 'Not now'], ['D', 'Mark done (you send it yourself)']]],
       ['Choices on screen', [['1 – 9', 'Every choice on screen: an answer, a time (End of the list and Exact time too) or a mood'], ['E', 'Tell Fuzz: into the card’s box'], ['K', 'It still matters: on a card that comes back (quiet, parked, keeps coming back)'], ['S', 'Later, or Check again later: the same row on every card that comes back'], ['L', 'Let it go'], ['Esc', 'Leave the text box, back out, close a menu, or skip a check-in']]],
       ['Anywhere', [['F', 'Say what we’re working on (this session’s focus)'], ['N', 'New (Esc goes back)'], [Dictate.key, 'Hold to dictate into the box for Fuzz'], ['T', 'Park a stray thought (Esc closes it)'], ['?', 'This list']]]
@@ -432,6 +432,15 @@
          button of its own, then Done (which says no). A fourth answer waits behind the third's chevron (rule: three in the row). */
       var more = ans.slice(1), slots = more.length <= 2 ? more.map(function (a) { return { answer: a }; }) : [{ answer: more[0] }, answerSlot(more.slice(1))];
       return CardActions.render({ lead: { answer: ans[0] }, row: slots.concat([{ verb: 'done', menu: DONE }]) });
+    }
+    if (it.saveSuggest && !res && !join) {
+      /* A thing to say to someone, not do, and not due before you'd talk: Save for Dana leads, with Fuzz's line on why
+         (docs/one-on-ones.md, 2). You still decide: the rest is the ordinary card's. */
+      var sf = it.saveSuggest;
+      return CardActions.render({ cls: 'save-suggest', line: sf.line,
+        lead: { verb: 'savefor', label: 'Save for ' + sf.first, attrs: 'data-person="' + esc(sf.name) + '"' },
+        row: [{ verb: 'assign', menu: { theme: 'who', items: ['helpstart', { verb: 'claude', label: wi }] } }, LATER(['book', 'afterothers']),
+          { verb: 'done', menu: { theme: 'clear', items: ['park', 'waiting', 'theirs', 'letgo'] } }] });
     }
     if (asks) {
       /* Fuzz's answers: the first leads (pressing it is the hand-off). The others share the row with Later and Done. */
@@ -1495,7 +1504,7 @@
         Fuzz.setMood('caring'); Fuzz.say(rushing + ' time-sensitive waiting after this.', { type: false }); Say.announce(rushing + ' time-sensitive waiting after this.');
       } else if (g) {
         Fuzz.setMood('happy'); Fuzz.say(g.line, { type: false }); Say.announce(g.line);
-      } else laterTip(t);
+      } else if (!(t.saveSuggest && saveTeach(t))) laterTip(t);
       if (g) {
         /* the lesson is what he says on this card */
       } else if (t.handedBack) {
@@ -2294,6 +2303,14 @@
       return { verb: 'savefor', label: 'Save for ' + p.name.split(/\s+/)[0], attrs: 'data-person="' + esc(p.name) + '"' };
     });
   }
+  /* The first time Fuzz suggests it, he says once what it's for (round 3, frame t1-card). Said once, as a later tip. */
+  function saveTeach(t) {
+    if (!window.Reveal || !Reveal.tip('savefor')) return false;
+    /* The bubble holds two lines: the frame's "I'll keep them on Dana's page and bring them to your 1:1" didn't fit */
+    var sf = t.saveSuggest, line = 'Things to say, not do, can wait till you talk. ' + (sf.talk ? 'I’ll bring them to your 1:1.' : 'I’ll keep them on ' + sf.first + '’s page.');
+    Fuzz.setMood('eager'); Fuzz.say(line, { type: false }); Say.announce(line);
+    return true;
+  }
   function saveFor(name) {
     var first = name.split(/\s+/)[0];
     return quickClear('Saved for ' + first + ':', 'Saved for ' + first + '. It’s on their page, off your queue.', function (i) {
@@ -2698,7 +2715,7 @@
        (A assign, D done, S schedule, P park, W waiting, X not mine; K keep and L let go on a stale card). Numbers pick
        from whatever choice is on screen: a time while scheduling, an answer on an entity or duplicate
        card, a quick answer on a handback, a mood (then a follow-up) on a check-in. Escape backs out. */
-    var KEYS = { a: 'assign', d: 'done', s: 'schedule', p: 'park', c: 'claude', w: 'waiting', x: 'theirs', b: 'book', z: 'pause', h: 'helpstart', n: 'keepgoing' }, REVIEW = { e: 'revise', s: 'notnow', d: 'sentself' };
+    var KEYS = { a: 'assign', d: 'done', s: 'schedule', p: 'park', c: 'claude', w: 'waiting', x: 'theirs', b: 'book', z: 'pause', h: 'helpstart', n: 'keepgoing', o: 'savefor' }, REVIEW = { e: 'revise', s: 'notnow', d: 'sentself' };
     docKey = function (e) {
       /* ⌘ Enter in the change box sends the draft back */
       if (alive && !busy && e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target && e.target.id === 'revise-text' && card.contains(e.target)) {

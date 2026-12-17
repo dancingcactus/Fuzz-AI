@@ -284,6 +284,8 @@
       cardId: c ? c.id : null, cardKind: c ? c.kind : null, cardOptions: c ? c.options : [],
       scheduleOptions: c && c.schedule_options && c.schedule_options.length ? c.schedule_options : null,
       /* a late ask from a thread whose reply is waiting for your OK: it can join that reply */
+      /* a thing to say to someone, not do: Fuzz suggests Save for Dana as the lead (docs/one-on-ones.md, 2) */
+      saveSuggest: c && c.payload && c.payload.save_for && state === 'triage' ? c.payload.save_for : null,
       joinReply: !!(c && (c.options || []).indexOf('add_to_reply') > -1), joinReason: c && c.options && c.options.indexOf('add_to_reply') > -1 ? c.reason : '',
       /* its size, "≈ 1½ h · 6 steps", and whether it's big (the core's call) */
       effortMins: t.effort_mins || null, stepCount: t.step_count || null, gaps: t.gaps || [],

@@ -41,6 +41,11 @@ CANDIDATE = {
         "steps": {"type": "integer", "minimum": 1, "maximum": 50},   # how many steps the work takes
         "energy": {"enum": ["low", "normal", "high"]},
         "moments": {"type": "array", "maxItems": 2, "items": MOMENT},
+        # a thing to say to one person rather than do (docs/one-on-ones.md, 2): a question to ask them, something
+        # to tell them, or feedback to give. Fuzz may suggest Save for them on the card.
+        "say_to": {"type": "object", "required": ["person", "kind"],
+                   "properties": {"person": PERSON, "kind": {"enum": ["question", "tell", "feedback"]}},
+                   "additionalProperties": False},
         # the ask is moot after this ("can you join the meeting?" ends with the meeting): no task once it's past
         "until": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$"},
     },
