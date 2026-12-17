@@ -2987,5 +2987,11 @@
 
   /* For tests: as if this triage session started `mins` minutes ago */
   V.sessionStartedAgo = function (mins) { trStart = Date.now() - mins * 60000; trLeft = 0; wrapAll = false; wrapSaid = false; };
+  /* The card on screen, for the feedback button (js/feedback.js): its kind and card kind, never its text */
+  V.shown = function () {
+    if (!alive || !card || !shownCard || card.style.display === 'none' || ciOpen) return null;
+    var it = Store.item(shownCard.id);
+    return it ? { id: it.id, kind: it.kind, cardKind: it.cardKind || null } : null;
+  };
   window.TriageView = V;
 })();

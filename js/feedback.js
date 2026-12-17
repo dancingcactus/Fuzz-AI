@@ -1,5 +1,5 @@
 /* The feedback button in the header: opens a new GitHub issue with what the page knows filled in (version, view,
-   live or demo, theme, screen, recent errors), so a note to self takes one click and a sentence.
+   the card on screen, live or demo, theme, screen, recent errors), so a note to self takes one click and a sentence.
    Loaded first in <head> so it hears errors from the very start. The repo is public: nothing here carries task
    text, only route names, ids, counts and settings. Query values are dropped (#/work?what=… can be a task title). */
 (function () {
@@ -75,15 +75,19 @@
     var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* ignore */ }
     var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
     var when = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' ' + tz;
-    return { title: title, lines: [
-      '**View:** ' + title + ' (`' + route + '`) on ' + (location.host || 'file'),
+    var lines = ['**View:** ' + title + ' (`' + route + '`) on ' + (location.host || 'file')];
+    /* The card on screen in Triage: its type only (task, deliv…) and card kind (decision, entity_person…), no text */
+    var shown = null;
+    try { shown = h.name === 'triage' && window.TriageView && TriageView.shown && TriageView.shown(); } catch (e) { /* ignore */ }
+    if (shown) lines.push('**Card:** ' + shown.kind + (shown.cardKind ? ' · ' + shown.cardKind : '') + ' (`' + shown.id + '`)');
+    return { title: title, lines: lines.concat([
       '**Fuzz:** ' + versionLine(),
       '**Data:** ' + data.join(' · '),
       '**Look:** ' + look,
       '**Screen:** ' + innerWidth + '×' + innerHeight + ' @' + (Math.round(devicePixelRatio * 100) / 100) + 'x · ' + clip(navigator.userAgent, 160),
       '**When:** ' + when,
       '**Recent errors:** ' + (errors.length ? '\n' + errors.map(function (e) { return '- `' + e.replace(/`/g, "'") + '`'; }).join('\n') : 'none')
-    ] };
+    ]) };
   }
 
   function issueUrl() {

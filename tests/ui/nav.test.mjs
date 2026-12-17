@@ -545,3 +545,15 @@ test('#/tasks still opens Lineup', async () => {
   await open('#/tasks');
   assert.equal(await page.title(), 'Lineup · Fuzz');
 });
+
+test('the feedback issue names the card on screen in Triage, and no card elsewhere', async () => {
+  await open('#/triage');
+  await page.locator('#card [data-act]').first().waitFor();
+  const body = () => page.evaluate(() => decodeURIComponent(new URL(Feedback.url()).searchParams.get('body')));
+  const shown = await page.evaluate(() => { const it = Store.item(Store.shown()); return { id: it.id, kind: it.kind, cardKind: it.cardKind }; });
+  const line = (await body()).split('\n').find(l => l.startsWith('**Card:**'));
+  assert.equal(line, '**Card:** ' + shown.kind + (shown.cardKind ? ' · ' + shown.cardKind : '') + ' (`' + shown.id + '`)');
+  await page.evaluate(() => App.navigate('#/settings'));
+  await page.waitForFunction(() => document.body.dataset.view === 'settings');
+  assert.ok(!(await body()).includes('**Card:**'));
+});
