@@ -1,0 +1,114 @@
+# Working on a task from your own Claude: requirements
+
+> **Status: draft, being worked through.** Settled: [server scope](#server-scope-settled). Still open: the
+> [decisions at the end](#still-open).
+
+Today a working session only starts from Fuzz. You press Work in Claude, and Fuzz opens Claude Code
+on that one task with a server that sees only that task (`fuzz mcp --role session --task N`, see
+`core/fuzz/sessions.py`). A Claude conversation you started yourself can't find a task, take one on,
+or hand it back.
+
+This doc covers the other direction: you're already in Claude (or Copilot), and you want to look up a
+task, work on it, keep Fuzz current and hand it back.
+
+## The experience
+
+1. **Find it.** "What's on my Fuzz list about the offsite?" gives three to five short lines: title,
+   where it stands, the next step and when it's due, in human time. "What should I do next?" gives
+   one task and a small first step, in the order triage would use.
+2. **Take it on.** "Let's work on 14." The task moves into a session, just as Work in Claude does,
+   and Claude gets the brief.
+3. **Work, and keep Fuzz current.** Claude logs milestones, keeps the next step up to date, attaches
+   sources and files, and splits off follow-ups. Fuzz's screens update as it goes.
+4. **Hand it back.** The same four endings as today: done, pause until a time, hand to Fuzz with a
+   next step, or waiting on someone.
+5. **Come back.** "What was I in the middle of?" lists the tasks still open in a session, each with
+   where you left off.
+
+## Server scope (settled)
+
+**One Fuzz server in your own Claude: `fuzz-recall` grows to cover tasks.** Decided 2026-12-17.
+
+- `fuzz-recall` is already installed at user level, as "Fuzz's memory in your own Claude"
+  (`core/fuzz/installer.py`). The task tools join its memory tools (`who_is`, `what_is`, `why`,
+  `search_memory`, `correct`), so "who's Dana, and what do I owe her?" stays in one place.
+- **Every task tool takes `task_id`.** The server keeps no "current task" in memory: a resumed Claude
+  Code conversation starts a new server process and would lose it, and one conversation may touch two
+  tasks.
+- **Work in Claude uses the same server.** It stops writing its own per-task server and names the task
+  in its prompt instead. Work in Claude sessions also load your own servers (no
+  `--strict-mcp-config`), so keeping both would give the model two overlapping sets of tools.
+  - Fallback: when `fuzz-recall` isn't registered (an older install), Work in Claude still writes
+    today's per-task server, so nothing breaks.
+- **The guard is the session state, not the server.** Claude may find and read any of your tasks, but
+  it may change only one that is open in a session (the existing `_in_session` check in
+  `core/fuzz/tools.py`). Only you put a task there, through `start_task` in conversation or through
+  Work in Claude.
+- The server may want a clearer name once it holds more than memory. Renaming changes the name of every
+  tool (`mcp__fuzz-recall__…`), so do it, if at all, together with this change.
+
+**Not chosen:** a separate `fuzz-tasks` server beside `fuzz-recall` and the per-task server (gives
+duplicate tools inside Work in Claude sessions, and three Fuzz servers to understand), and one server
+that remembers the current task (breaks on resume).
+
+## Requirements (draft)
+
+### Finding
+
+- **R1** `find_tasks(query?, state?)`: a few short results, each with id, title, state, next step and
+  due in human time. Never the whole ask or the sources (see "Keeping tool results small" in
+  `fuzz-core-design.md`).
+- **R2** `whats_next()`: one task, in triage's order and respecting your focus, with a small first
+  step.
+- **R3** `my_sessions()`: the tasks open in a session, each with where you left off.
+
+### Taking it on
+
+- **R4** `start_task(task_id)`: moves the task into `session` and records it the same way Work in
+  Claude does (`tasks.session`). Returns the same brief as `get_task`.
+- **R5** Taking on a task Fuzz is working on, or one with a draft waiting for your OK, follows the
+  rule in [still open](#still-open).
+
+### While working
+
+- **R6** Today's session tools, each taking `task_id`: `get_task`, `read_source`, `log_progress`,
+  `set_next_step`, `add_source`.
+- **R7** `create_task` for a follow-up found mid-work. It goes through matching like any other ask, so
+  duplicates are still caught.
+- **R8** A way to put a file Claude made into the task's output folder.
+
+### Handing back
+
+- **R9** `end_session(task_id, outcome, …)` with today's four outcomes: done, pause, fuzz, waiting.
+  Hand to Fuzz still starts Fuzz straight away. Each is undoable like your own move.
+- **R10** Nothing goes out to anyone through this server: there's no send tool. Drafts go through
+  Fuzz's approval gate as today.
+
+### When it goes quiet
+
+- **R11** A session started from Claude has no launch script watching its window. A Claude Code
+  session-end hook can call `fuzz session-closed`; without one, the 24-hour quiet rule brings the task
+  back to triage.
+
+### Installing
+
+- **R12** Installed once, at user level, by the existing installer (`claude mcp add-json`, and
+  Copilot's config).
+- **R13** Register only `fuzz-recall` at user level. Today the installer also registers
+  `fuzz-executor`, `fuzz-extractor` and `fuzz-sender` there, so every Claude conversation can see
+  `claim_next_task`, `save_draft` and the sender's `mark_sent`.
+  - Claude Code's headless runs don't need those copies: each run gets its own config file
+    (`core/fuzz/runner.py`, `--mcp-config` with `--strict-mcp-config` where it applies).
+  - **To check first:** Copilot. Its per-run config flag is still marked "to confirm"
+    (`core/fuzz/adapters/copilot.py`), and its headless runs may rely on the user-level copies.
+
+## Still open
+
+1. **Taking over.** If Fuzz is working on the task (it holds the lease), or a draft waits for your OK,
+   does `start_task` take it over or ask you first?
+2. **Your decisions as tools.** The core design keeps done, drop and schedule away from headless AI.
+   A session already ends in done or pause. May Claude also drop a task or set its due date, when you
+   say so in the conversation?
+3. **Edits.** May Claude rewrite a task's title or ask, or only add to it?
+4. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
+   that teaches, so it goes through a storyboard (`docs/storyboarding.md`). The server itself doesn't.
