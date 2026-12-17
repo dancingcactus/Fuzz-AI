@@ -2,7 +2,7 @@
 
 > **Status: draft, being worked through.** Settled: [server scope](#server-scope-settled) and
 > [taking over from Fuzz](#taking-over-from-fuzz-settled) and
-> [your decisions as tools](#your-decisions-as-tools-settled) and [edits](#edits-settled). Still open: the [decisions at the end](#still-open).
+> [your decisions as tools](#your-decisions-as-tools-settled) and [edits](#edits-settled), plus [adding tasks](#adding-tasks). Still open: the [decisions at the end](#still-open).
 
 Today a working session only starts from Fuzz. You press Work in Claude, and Fuzz opens Claude Code
 on that one task with a server that sees only that task (`fuzz mcp --role session --task N`, see
@@ -10,7 +10,7 @@ on that one task with a server that sees only that task (`fuzz mcp --role sessio
 or hand it back.
 
 This doc covers the other direction: you're already in Claude (or Copilot), and you want to look up a
-task, work on it, keep Fuzz current and hand it back.
+task, work on it, keep Fuzz current and hand it back, or add a new one.
 
 ## The experience
 
@@ -23,7 +23,10 @@ task, work on it, keep Fuzz current and hand it back.
    sources and files, and splits off follow-ups. Fuzz's screens update as it goes.
 4. **Hand it back.** The same four endings as today: done, pause until a time, hand to Fuzz with a
    next step, or waiting on someone.
-5. **Come back.** "What was I in the middle of?" lists the tasks still open in a session, each with
+5. **Add one.** "Add a task: send Dana the offsite numbers by Friday." It lands in your triage like
+   one typed into New task. Several at once work too: Claude lists them, you say yes, and they go in
+   together.
+6. **Come back.** "What was I in the middle of?" lists the tasks still open in a session, each with
    where you left off.
 
 ## Server scope (settled)
@@ -113,6 +116,25 @@ with you in it is different: you're there to say it. So these moves are yours, m
 - **Not the title**, for now. It wasn't part of this decision. It can join later if the ask often
   changes and the title goes stale.
 
+## Adding tasks
+
+**Claude can add tasks to Fuzz, when you ask or when it offers and you agree.** Added 2026-12-17.
+
+- **The same path as New task.** It goes through `actions.capture`: matching catches duplicates, Fuzz
+  looks into it first when gathering is on, and it comes to your triage. Claude doesn't pick a state,
+  an assignee or a slot for it. Triage is still where you decide.
+- **Any time, not only in a session.** Adding a task doesn't need `start_task`.
+- **On your word, the same as letting go.** Claude may offer ("Want me to add that to Fuzz?") but
+  doesn't add on its own judgement. Your queue is yours, and a conversation shouldn't quietly fill it.
+- **Several at once.** Claude does the splitting itself and shows you the list in the conversation,
+  which serves as the review. After your yes, all of them go in with one call and one Undo. Dump mode
+  isn't needed here: its splitter and review screen are what the conversation already gives you.
+- **Thin records.** Each task keeps the ask, an optional due date and the links you name. Claude may
+  add a line of context from the conversation, but never the conversation itself.
+- **Recorded as yours**, with the log saying where it came from ("You added this in Claude").
+- **A follow-up found while working** is the same tool with the task it came from as its parent, so it
+  joins that task's group. This replaces R7's separate `create_task`.
+
 ## Requirements (draft)
 
 ### Finding
@@ -136,8 +158,7 @@ with you in it is different: you're there to say it. So these moves are yours, m
 
 - **R6** Today's session tools, each taking `task_id`: `get_task`, `read_source`, `log_progress`,
   `set_next_step`, `add_source`.
-- **R7** `create_task` for a follow-up found mid-work. It goes through matching like any other ask, so
-  duplicates are still caught.
+- **R7** A follow-up found mid-work goes through `add_tasks` (R14) with `parent_task_id`.
 - **R7a** `update_task(task_id, ask?, description?)`: replaces the ask, the description, or both.
   The event keeps the old text for the log and Undo. Returns what changed, not an echo.
 - **R8** A way to put a file Claude made into the task's output folder.
@@ -155,6 +176,13 @@ with you in it is different: you're there to say it. So these moves are yours, m
 - **R10b** `set_due(task_id, due)`: sets or clears the due date. `due` is an ISO time with its UTC
   offset, or empty to clear it. The core has no move for this yet outside capture, so it's new: a
   `task.due_set` event, with Undo, that the queue's deadline order picks up.
+
+### Adding
+
+- **R14** `add_tasks(items, parent_task_id?)`. Each item has `ask`, and optionally `due` (an ISO time
+  with its UTC offset), `links` (title and URL) and `context` (a line from the conversation). Each one
+  goes through `actions.capture` and the follow-ups it returns are run. Written as `human`, all in one
+  Undo group. Returns the new ids, and any duplicate a new task was matched to.
 
 ### When it goes quiet
 
@@ -184,15 +212,22 @@ needs a storyboard. The intro does (see [Still open](#still-open)).
 **Before slice 1:** keep the name `fuzz-recall`. Renaming changes every tool's name and breaks the
 allow rules people already have. Revisit only if the name confuses people.
 
-### 1. Find (read only)
+### 1. Find and add
 
-R1 `find_tasks`, R2 `whats_next`, R3 `my_sessions`.
+R1 `find_tasks`, R2 `whats_next`, R3 `my_sessions`, R14 `add_tasks`.
+
+Neither needs a session, so they ship together and are useful on their own: look things up and add
+things from any Claude conversation.
 
 - Reuses triage's order and focus for `whats_next`. Each result says when Fuzz is working on the task
   (a live lease), and `whats_next` skips those tasks.
 - Results stay small: id, title, state, next step, due in human time.
+- `add_tasks` reuses `actions.capture`, and runs its follow-ups the way `end_session` starts Fuzz.
+  One Undo for the batch, so `capture` needs to take a shared undo group (check how `events` groups
+  commands by `caused_by`).
 - Tests: the role's tool list (`test_mcp.py`), search by words and by state, the order matching
-  triage's, a leased task flagged and skipped.
+  triage's, a leased task flagged and skipped; one task and a batch added, a duplicate caught, one
+  Undo taking back the whole batch, gathering on and off.
 
 ### 2. Take it on, work, hand back
 
@@ -210,12 +245,12 @@ R4 `start_task`, R5 the lease rule, R6 the session tools with `task_id`, R9 `end
 
 ### 3. Edits and follow-ups
 
-R7 `create_task`, R7a `update_task`, R8 saving a file into the output folder.
+R7 follow-ups (`add_tasks` with a parent), R7a `update_task`, R8 saving a file into the output folder.
 
 - `update_task` writes a new `task.ask_updated` event as `fuzz:session`. Undo covers only your own
   moves plus a short list of Fuzz's (`AI_UNDOABLE` in `core/fuzz/events.py`, which already has
   `task.retitled`). So the new event joins that list.
-- `create_task` goes through capture and matching like any other ask, with the task as its parent.
+- A follow-up is `add_tasks` with `parent_task_id`, so it joins the task's group.
 - Tests: the old text kept in the log, Undo putting it back, a follow-up caught as a duplicate.
 
 ### 4. Your decisions
