@@ -20,7 +20,7 @@ than what we had before?**
 | `fuzz eval executor` | Invented tasks in invented worlds: gather, ask, hand back | Yes, 2 repeats |
 | `fuzz eval send` | The sender: the approved words exactly, once, only to the target, or send_failed | Yes, 2 repeats |
 | `fuzz eval recall` | Recall: trust labels in words, both sides of a dispute, "nothing" when there's nothing | Yes, 2 repeats |
-| `fuzz eval dump` | The dump splitter: a messy dump gives few tasks, nothing is lost, personal items stay in, a calm line | Yes, 2 repeats |
+| `fuzz eval dump` | The dump splitter: a messy dump gives few tasks, nothing is lost, personal items stay in, things for someone go to them, a calm line | Yes, 2 repeats |
 | `fuzz eval series [--try <id>]` | Next steps in a series: invented series, and your answers through the lessons | No |
 | `fuzz eval priority` | What a check-in's answer does to the queue: today's set and its order | No |
 | `fuzz eval copy <case>` / `copies` / `approve <id>` / `reject <id>` | A personal case's invented copy, on its way to the repo | Yes |
@@ -363,10 +363,13 @@ covered: replies in a thread, attachments, calendar holds.
 The splitter's job is a short, honest list (`eval_seeds/dump.json`, `dump_evals.py`, `core/skills/fuzz-split/SKILL.md`,
 `docs/dump-mode.md`). A messy dump gives few tasks, not one per sentence. Nothing the person said is lost. Personal items
 stay in. Something already done is listed as done. A dump of worry may make no tasks. Words in a dump that read like
-instructions are only things the person wrote. A "tell Fuzz to change it" is followed and the rest of the list kept. What
+instructions are only things the person wrote. A "tell Fuzz to change it" is followed and the rest of the list kept. A thing to
+say to someone is saved for them to discuss, one to send them is a task you owe them, and one you're waiting on waits
+on them; "my manager" goes to no one unless something says who. What
 Fuzz says is calm, with no count, score or "you should". Played through the splitter's own tools (`get_dump`,
 `submit_split`) against a fresh store; nothing is made from a split. Checks beyond the executor's: `cards_between`,
-`items_at_most`, `in_group`, `mentions` and `calm`. The splitter's runs in the app are counted in usage like any role's
+`items_at_most`, `in_group`, `mentions`, `calm`, `for_person` and `no_person`. A case's `people` are set up as the
+people Fuzz knows (1:1s, or a thing saved for them), so `get_dump` gives them to the splitter. The splitter's runs in the app are counted in usage like any role's
 (`runs.usage`); an eval run is not.
 
 ### Recall (global, a model)
