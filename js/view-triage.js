@@ -413,8 +413,10 @@
     };
     var ans = asks ? it.quick.map(function (q, i) { var p = answerParts(q); return { n: i + 1, label: p.label, small: p.instr, quick: i }; }) : [];
     if (res) {
-      /* Fuzz's own follow-up, when it has one, takes the place of Send Fuzz further */
-      return CardActions.render({ cls: 'result', lead: { verb: 'done', menu: DONE }, row: [asks ? answerSlot(ans) : { verb: 'assign', label: 'Send Fuzz further' }, 'schedule'] });
+      /* Fuzz's own follow-up, when it has one, comes first; Send Fuzz further stays beside it, so you can always hand
+         the result back with your own instruction (or none) */
+      var further = { verb: 'assign', label: 'Send Fuzz further' };
+      return CardActions.render({ cls: 'result', lead: { verb: 'done', menu: DONE }, row: (asks ? [answerSlot(ans)] : []).concat([further, 'schedule']) });
     }
     if (join) {
       /* A late ask from a thread whose reply waits for your OK: joining that reply leads */
