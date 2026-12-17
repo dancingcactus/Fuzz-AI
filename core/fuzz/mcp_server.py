@@ -409,14 +409,15 @@ def build(core, role, task_id=None):
             return _call(tools.my_sessions, core)
 
         @srv.tool()
-        def add_tasks(items: list[dict[str, Any]]) -> dict:
+        def add_tasks(items: list[dict[str, Any]], parent_task_id: int | None = None) -> dict:
             """Add tasks to the person's Fuzz, as if they typed them into New task. Only when they ask, or say yes
             when you offer: never on your own judgement. Several at once: show them the list first, then call once.
             Each item: ask (the task, in their words), due (an ISO time with its UTC offset, only if they gave one),
             links ([{title, link}] they named), context (a line from the conversation Fuzz needs; never the
             conversation itself). One Undo in Fuzz takes the whole call back. duplicate_of: Fuzz thinks it's the
-            same as that task and will ask them in triage."""
-            out = _call(tools.add_tasks, core, items)
+            same as that task and will ask them in triage. parent_task_id: follow-ups found while working on that
+            task; they join its group."""
+            out = _call(tools.add_tasks, core, items, parent_task_id)
             if out["gathering"]:   # Fuzz looks each one up before it reaches triage: start it now
                 followups.run(core, [{"kind": "gather"}])
             return out
@@ -471,6 +472,20 @@ def build(core, role, task_id=None):
             if outcome == "fuzz":   # start Fuzz now, rather than at its next scheduled run
                 followups.run(core, [{"kind": "executor_task", "task_id": task_id}])
             return out
+
+        @srv.tool()
+        def update_task(task_id: int, ask: str | None = None, description: str | None = None) -> dict:
+            """A task you're working on together turned out to be something else: rewrite what it asks for (ask, a
+            sentence or two) and/or its description (the brief, short Markdown). Your call; no need to ask first,
+            but tell them what you changed. The old text stays in Fuzz's log, with Undo. Title and sources stay."""
+            return _call(tools.update_task, core, task_id, ask, description)
+
+        @srv.tool()
+        def save_file(task_id: int, name: str, text: str | None = None, from_path: str | None = None) -> dict:
+            """Keep a file with a task you're working on together, in its folder in the person's Fuzz folder, where
+            the task's card links to it. Either text (written as the file) or from_path (a file you made, copied
+            in). name: a plain file name like "Pricing options.md". The same name again overwrites it."""
+            return _call(tools.save_file, core, task_id, name, text, from_path)
 
     if role == "ask":
         @srv.tool()

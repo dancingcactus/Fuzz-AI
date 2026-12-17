@@ -594,22 +594,37 @@ def _item(i, it):
     return {"ask": it["ask"].strip(), "due": due, "context": context or None, "links": _links(i, it.get("links"))}
 
 
-def add_tasks(core, items):
+def add_tasks(core, items, parent_task_id=None):
     """New tasks, as if typed into New task: matched for duplicates, looked into by Fuzz first when gathering is on,
     then in triage. Only on the person's word. All of them are one command, so one Undo takes them all back.
+    parent_task_id: follow-ups found while working on that task; they join its group.
     Returns {added: [{id, title, duplicate_of?}], gathering}."""
-    from . import config, sessions
+    from . import config, sessions, states
     if not isinstance(items, list) or not items:
         raise FuzzError("items is a list of {ask, due?, links?, context?}", "items")
     if len(items) > ADD_MAX:
         raise FuzzError(f"items: at most {ADD_MAX} at once", "items")
     clean = [_item(i, it) for i, it in enumerate(items)]
-    said = f"You added this from {sessions.label(core)}."
+    parent = None
+    if parent_task_id is not None:
+        parent = tasks.require(core, parent_task_id)
+        if parent["state"] not in states.LIVE:
+            raise FuzzError(f"Task {parent['id']} is {WHERE.get(parent['state'], parent['state'])}: a follow-up needs "
+                            "an open task, or none", "parent_task_id")
+    said = (f"You added this from {sessions.label(core)}, as a follow-up to “{parent['title']}”." if parent
+            else f"You added this from {sessions.label(core)}.")
     gather = config.gathers(core.config)   # as New task does (actions.capture)
     ids = []
     with core.tx("human"):   # one command, one undo group
         for it in clean:
-            ids.append(tasks.capture(core, it["ask"], due=it["due"], gather=gather, notes=it["context"], said=said))
+            tid = tasks.capture(core, it["ask"], due=it["due"], gather=gather, notes=it["context"], said=said)
+            if parent:
+                ch = events.Changes()
+                ch.task(tid, parent_id=parent["id"])
+                events.emit(core, "task.notes_saved", task_id=tid, changes=ch, data={"parent_id": parent["id"]})
+                if not tasks.require(core, tid).get("group_id"):
+                    groups.join_parent(core, tid, parent["id"])
+            ids.append(tid)
     for tid, it in zip(ids, clean):   # a link added is its own, not undoable, event: kept out of the group
         for title, link in it["links"]:
             tasks.add_link(core, tid, title, link, actor="human")
@@ -692,6 +707,79 @@ def read_task_source(core, task_id, source_id):
     with core.tx("fuzz:session"):
         events.emit(core, "source.read", task_id=task_id, data={"source_id": s["id"]})
     return _source_content(core, s)
+
+
+def update_task(core, task_id, ask=None, description=None):
+    """A task you're working on together turned out to be something else: rewrite what it asks for, its description
+    (the brief, Markdown), or both. Your own Claude's call. The old text stays in the event, for the log and Undo.
+    The title and the sources stay as they are. Returns {changed}."""
+    from . import sessions
+    t = _in_session(core, task_id)
+    f, changed = {}, []
+    if ask is not None:
+        ask = ask.strip()
+        if not ask:
+            raise FuzzError("ask is what the task asks for now, in a sentence or two", "ask")
+        if ask != (t.get("ask") or ""):
+            f["ask"] = ask
+            changed.append("ask")
+    if description is not None:
+        if len(description.encode()) > tasks.CONTEXT_MAX:
+            raise FuzzError(f"description is over {tasks.CONTEXT_MAX // 1024} KB; keep it short and link out",
+                            "description")
+        if (description.strip() or None) != (t.get("context_md") or None):
+            f["context_md"] = description.strip() or None
+            changed.append("description")
+    if ask is None and description is None:
+        raise FuzzError("Give ask, description, or both", "ask")
+    if not f:
+        return {"changed": []}
+    where = sessions.label(core)
+    said = {("ask",): f"Rewrote what this asks for, in {where}. It used to say: “{(t.get('ask') or t['title'])[:200]}”",
+            ("description",): f"Rewrote its description, in {where}.",
+            ("ask", "description"): f"Rewrote what this asks for and its description, in {where}. It used to ask: "
+                                    f"“{(t.get('ask') or t['title'])[:200]}”"}[tuple(changed)]
+    with core.tx("fuzz:session"):
+        ch = events.Changes()
+        ch.task(t["id"], session_at=core.now_iso(), **f)
+        events.emit(core, "task.edited", task_id=t["id"], changes=ch, log=("action", said), data={"changed": changed})
+    return {"changed": changed}
+
+
+def _file_name(name):
+    name = (name or "").strip()
+    if not name or name.startswith(".") or "/" in name or "\\" in name or name in ("..",) or len(name) > 120:
+        raise FuzzError("name is a plain file name, like “Pricing options.md”: no folders", "name")
+    return name
+
+
+def save_file(core, task_id, name, text=None, from_path=None):
+    """Keep a file with a task you're working on together, in its folder in the person's Fuzz folder: write text,
+    or copy a file you made (from_path). Same name again: overwritten. Returns {path}."""
+    import os
+    import shutil
+    _in_session(core, task_id)
+    name = _file_name(name)
+    if (text is None) == (from_path is None):
+        raise FuzzError("Give text or from_path, not both", "text")
+    if not outputs.folder(core):
+        raise FuzzError("The person hasn't picked a Fuzz folder yet (Settings). Tell them where you saved it "
+                        "instead.", "name", 409)
+    src = None
+    if from_path is not None:
+        src = os.path.abspath(os.path.expanduser(from_path))
+        if not os.path.isfile(src):
+            raise FuzzError(f"No file at {from_path}", "from_path", 404)
+    d = outputs.task_dir(core, task_id, create=True)
+    path = os.path.join(d, name)
+    if src:
+        if os.path.abspath(path) != src:
+            shutil.copyfile(src, path)
+    else:
+        with open(path, "w") as f:
+            f.write(text)
+    outputs.record(core, task_id, actor="fuzz:session")
+    return {"path": path}
 
 
 # ---------------------------------------------------------------- sender
@@ -1012,9 +1100,11 @@ def report_calendar(core, slots, holds=None, one_on_ones=None):
 EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples")
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")
-SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
+SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session",
+          "update_task", "save_file")
 RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
-          "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
+          "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session",
+          "update_task", "save_file")
 ASK = ("whoami", "who_is", "what_is", "why", "search_memory", "answer_ask")   # headless: no correct
 SPLIT = ("whoami", "get_dump", "submit_split")
 ROLES = {"split": SPLIT, "executor": EXECUTOR, "extractor": EXTRACTOR, "sender": SENDER, "session": SESSION, "recall": RECALL, "ask": ASK}

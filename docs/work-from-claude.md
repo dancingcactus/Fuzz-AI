@@ -275,7 +275,7 @@ R4 `start_task`, R5 the lease rule, R6 the session tools with `task_id`, R9 `end
 - The "Keep Fuzz up to date" instructions are in the recall skill (`recall-0.5`). `sessions.INSTRUCTIONS`
   stays for Work in Claude's own server until slice 5.
 
-### 3. Edits and follow-ups
+### 3. Edits and follow-ups (built 2026-12-17)
 
 R7 follow-ups (`add_tasks` with a parent), R7a `update_task`, R8 saving a file into the output folder.
 
@@ -284,6 +284,17 @@ R7 follow-ups (`add_tasks` with a parent), R7a `update_task`, R8 saving a file i
   `task.retitled`). So the new event joins that list.
 - A follow-up is `add_tasks` with `parent_task_id`, so it joins the task's group.
 - Tests: the old text kept in the log, Undo putting it back, a follow-up caught as a duplicate.
+
+**As built:**
+
+- `fuzz-recall` has 19 tools. `update_task(task_id, ask?, description?)` writes `task.edited` (new, in
+  `AI_UNDOABLE`), and the log quotes the old ask. Only for a task in a session; the title stays.
+- `add_tasks(items, parent_task_id?)`: follow-ups get `parent_id` and join the parent's group
+  (`groups.join_parent`), in the same Undo as the capture. The parent must be open.
+- R8 is `save_file(task_id, name, text? | from_path?)`. It writes or copies the file into the task's
+  folder (`outputs.task_dir`) and records it, so the card links to it. With no Fuzz folder set, it
+  says so. Plain file names only.
+- Skill `recall-0.6`.
 
 ### 4. Your decisions
 

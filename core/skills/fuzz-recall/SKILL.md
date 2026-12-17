@@ -1,7 +1,7 @@
 ---
 name: fuzz-recall
 description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project - and look up or add the person's Fuzz tasks. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?", "what do we know about the Q2 launch?", "what's on my Fuzz list about the offsite?", "what should I do next?", "what was I in the middle of?", "let's work on the offsite budget" or "add that to Fuzz".
-prompt_version: recall-0.5
+prompt_version: recall-0.6
 ---
 
 # Fuzz recall
@@ -11,7 +11,7 @@ built from the person's email, Slack, meetings and the org directory. It keeps s
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.5`).
+1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.6`).
 2. Pick the tool for the question:
    - a person ("who is…", "what did I promise…", "who's my contact at Acme?") → `who_is`
    - a word, acronym, tool or company → `what_is`
@@ -74,6 +74,12 @@ When the person wants to work on a task with you ("let's do the offsite budget",
 2. **Tell them in a few lines** what you think the next step is, then do the work with them.
 3. **Keep Fuzz current** as you go: `log_progress` at each real milestone (a decision, a draft written, a file
    saved, an answer found), and `set_next_step` whenever the next step changes. Not every message: milestones.
+   - **It turned out to be something else?** `update_task` rewrites what it asks for and its description.
+     That's your call, but say what you changed. The old text stays in Fuzz, with Undo.
+   - **Something to keep** (a draft doc, a table, notes)? `save_file` puts it in the task's folder, and the
+     card links to it. Write `text`, or copy a file you made with `from_path`.
+   - **A follow-up turned up?** Offer to add it. On their yes, `add_tasks` with `parent_task_id`, so it
+     joins this task's group.
 4. **Before they finish, `end_session`**: done, pause (with a time to come back if they give one), fuzz (Fuzz
    takes the next step on its own: say what it is) or waiting (on a person). Ask which, if it isn't clear. If they
    just leave, the task comes back to their triage after a day with the last next step, and nothing is lost.

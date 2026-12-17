@@ -4,7 +4,7 @@ import unittest
 
 from helpers import CoreCase
 
-from fuzz import actions, cards, config, scheduler, tasks, timeres, tools
+from fuzz import actions, cards, config, outputs, scheduler, tasks, timeres, tools
 from fuzz.db import FuzzError
 from test_dupes import TICKET, slack
 
@@ -280,6 +280,90 @@ class Working(CoreCase):
         self.clock.advance(hours=25)
         self.assertEqual(sessions.quiet(self.core), 1)
         self.assertEqual(self.state(), "triage")
+
+
+class Editing(CoreCase):
+    """Slice 3: rewriting the ask and description, follow-ups, and files."""
+
+    def setUp(self):
+        super().setUp()
+        cfg = self.core.config
+        cfg["gather"]["enabled"] = False
+        self.core.save_config(cfg)
+        self.tid = tasks.capture(self.core, "Decide the pricing page copy")
+        tools.start_task(self.core, self.tid)
+
+    def log(self, tid=None):
+        return [x["text"] for x in tasks.events.task_log(self.core, tid or self.tid)]
+
+    def test_rewrite_the_ask_keeping_the_old_text_with_undo(self):
+        out = tools.update_task(self.core, self.tid, ask="Pick between the two pricing page layouts")
+        self.assertEqual(out["changed"], ["ask"])
+        t = self.task(self.tid)
+        self.assertEqual((t["ask"], t["title"]), ("Pick between the two pricing page layouts", "Decide the pricing page copy"))
+        self.assertIn("It used to say: “Decide the pricing page copy”", self.log()[0])
+        actions.undo(self.core)
+        self.assertEqual(self.task(self.tid)["ask"], "Decide the pricing page copy")
+
+    def test_rewrite_the_description(self):
+        out = tools.update_task(self.core, self.tid, description="## Options\n- Layout A\n- Layout B")
+        self.assertEqual(out["changed"], ["description"])
+        self.assertEqual(self.task(self.tid)["context_md"], "## Options\n- Layout A\n- Layout B")
+        self.assertEqual(tools.update_task(self.core, self.tid, description="## Options\n- Layout A\n- Layout B"),
+                         {"changed": []}, "the same text again changes nothing")
+
+    def test_edits_only_in_a_session_and_errors_name_the_field(self):
+        other = tasks.capture(self.core, "Chase the contract")
+        with self.assertRaises(FuzzError) as e:
+            tools.update_task(self.core, other, ask="Something else")
+        self.assertEqual(e.exception.status, 409)
+        for kw, field in (({}, "ask"), ({"ask": " "}, "ask"), ({"description": "x" * 20000}, "description")):
+            with self.assertRaises(FuzzError, msg=field) as e:
+                tools.update_task(self.core, self.tid, **kw)
+            self.assertEqual(e.exception.field, field)
+
+    def test_a_follow_up_joins_the_tasks_group(self):
+        out = tools.add_tasks(self.core, [{"ask": "Ask Sam for the new prices"}], parent_task_id=self.tid)
+        new = self.task(out["added"][0]["id"])
+        self.assertEqual(new["parent_id"], self.tid)
+        self.assertIsNotNone(new["group_id"])
+        self.assertEqual(self.task(self.tid)["group_id"], new["group_id"])
+        self.assertIn("as a follow-up to “Decide the pricing page copy”", " ".join(self.log(new["id"])))
+        actions.undo(self.core)
+        self.assertEqual(self.task(new["id"])["state"], "letgo", "one Undo takes it back")
+
+    def test_a_follow_up_needs_an_open_parent(self):
+        tools.session_end(self.core, self.tid, "done", "Picked one.")
+        with self.assertRaises(FuzzError) as e:
+            tools.add_tasks(self.core, [{"ask": "x"}], parent_task_id=self.tid)
+        self.assertEqual(e.exception.field, "parent_task_id")
+
+    def test_save_a_file_in_the_tasks_folder(self):
+        import os
+        import tempfile
+        with self.assertRaises(FuzzError) as e:
+            tools.save_file(self.core, self.tid, "Options.md", text="# Options")
+        self.assertIn("Fuzz folder", str(e.exception))
+        root = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, root, True)
+        cfg = self.core.config
+        cfg["output"] = {"folder": root}
+        self.core.save_config(cfg)
+        path = tools.save_file(self.core, self.tid, "Options.md", text="# Options")["path"]
+        self.assertEqual(open(path).read(), "# Options")
+        made = os.path.join(root, "made-elsewhere.csv")
+        with open(made, "w") as f:
+            f.write("a,b\n")
+        copied = tools.save_file(self.core, self.tid, "Prices.csv", from_path=made)["path"]
+        self.assertEqual(open(copied).read(), "a,b\n")
+        names = sorted(x["name"] for x in outputs.listing(self.core, self.tid))
+        self.assertEqual(names, ["Options.md", "Prices.csv"], "the card links to both")
+        for kw, field in (({"name": "../x.md", "text": "x"}, "name"), ({"name": ".hidden", "text": "x"}, "name"),
+                          ({"name": "x.md"}, "text"), ({"name": "x.md", "text": "a", "from_path": made}, "text"),
+                          ({"name": "x.md", "from_path": "/no/such/file"}, "from_path")):
+            with self.assertRaises(FuzzError, msg=kw) as e:
+                tools.save_file(self.core, self.tid, **kw)
+            self.assertEqual(e.exception.field, field)
 
 
 def json_text(x):
