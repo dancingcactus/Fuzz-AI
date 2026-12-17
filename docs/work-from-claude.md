@@ -174,6 +174,86 @@ with you in it is different: you're there to say it. So these moves are yours, m
   - **To check first:** Copilot. Its per-run config flag is still marked "to confirm"
     (`core/fuzz/adapters/copilot.py`), and its headless runs may rely on the user-level copies.
 
+## Build plan
+
+Seven slices, each shippable alone, each with its tests in `core/tests/`. Every slice adds to the
+`fuzz-recall` server (`RECALL` in `core/fuzz/tools.py`, `build` in `core/fuzz/mcp_server.py`) and to
+its instructions (`core/skills/fuzz-recall/SKILL.md`). None of them is a flow that teaches, so none
+needs a storyboard. The intro does (see [Still open](#still-open)).
+
+**Before slice 1:** keep the name `fuzz-recall`. Renaming changes every tool's name and breaks the
+allow rules people already have. Revisit only if the name confuses people.
+
+### 1. Find (read only)
+
+R1 `find_tasks`, R2 `whats_next`, R3 `my_sessions`.
+
+- Reuses triage's order and focus for `whats_next`. Each result says when Fuzz is working on the task
+  (a live lease), and `whats_next` skips those tasks.
+- Results stay small: id, title, state, next step, due in human time.
+- Tests: the role's tool list (`test_mcp.py`), search by words and by state, the order matching
+  triage's, a leased task flagged and skipped.
+
+### 2. Take it on, work, hand back
+
+R4 `start_task`, R5 the lease rule, R6 the session tools with `task_id`, R9 `end_session`.
+
+- `start_task` checks the lease and moves the task into `session` in one transaction, and refuses with
+  Fuzz's latest "Done so far" line while a lease is live.
+- R6 and R9 call the existing `tools.session_*` functions, which already take `task_id`. The
+  `_in_session` guard stays as it is.
+- The "Keep Fuzz up to date" instructions move from `sessions.INSTRUCTIONS` into the recall skill.
+- A task started from Claude has no window script, so nothing calls `session-closed`. It records no
+  launch token, and the 24-hour quiet rule brings it back.
+- Tests: start, refused under a live lease, allowed once the lease runs out, a draft waiting for your OK
+  shown in the brief, each of the four endings, hand to Fuzz starting Fuzz, the quiet rule.
+
+### 3. Edits and follow-ups
+
+R7 `create_task`, R7a `update_task`, R8 saving a file into the output folder.
+
+- `update_task` writes a new `task.ask_updated` event as `fuzz:session`. Undo covers only your own
+  moves plus a short list of Fuzz's (`AI_UNDOABLE` in `core/fuzz/events.py`, which already has
+  `task.retitled`). So the new event joins that list.
+- `create_task` goes through capture and matching like any other ask, with the task as its parent.
+- Tests: the old text kept in the log, Undo putting it back, a follow-up caught as a duplicate.
+
+### 4. Your decisions
+
+R10a `let_go`, R10b `set_due`.
+
+- Both are written as `human`, so they're undoable like a move in Fuzz. They work on any of your
+  tasks except one under a live lease.
+- `set_due` is a new move in the core (`tasks.set_due`, event `task.due_set`). The queue's deadline
+  order reads `due` already.
+- Tests: let go and undo, set and clear a due date and undo, both refused under a live lease, the queue
+  reordering on a new due date.
+
+### 5. Work in Claude on the same server
+
+- When `fuzz-recall` is registered for the engine, `sessions.script` writes no per-task server. The
+  prompt names the task ("Fuzz task 14, already open in a session: call get_task(14)").
+- When it isn't registered, today's per-task server stays: the fallback.
+- The launch token and `session-closed` still work as today, since Fuzz opens the window.
+- Tests: in `test_sessions.py`, both paths, for every adapter.
+
+### 6. Noticing a closed conversation (R11): probably not
+
+A Claude Code session-end hook knows the conversation's id, but Fuzz doesn't. The MCP server isn't
+told which conversation it's in, so a hook couldn't say which task to bring back. The 24-hour quiet
+rule covers it. Revisit only if tasks sit in `session` too long in practice. A shorter quiet time for
+tasks started from Claude is the cheap fix.
+
+### 7. Fewer Fuzz servers in your own Claude (R13)
+
+Stop registering `fuzz-executor`, `fuzz-extractor` and `fuzz-sender` at user level.
+
+- Claude Code's runs don't need them: each run gets its own config.
+- Copilot's runs pass a config file too (`RUN_CONFIG_FLAG` in `core/fuzz/adapters/copilot.py`), but
+  that flag is marked "to confirm". This slice waits for a check on a Mac with Copilot CLI: one
+  headless executor run with the user-level copy removed.
+- The uninstaller removes copies left by older installs.
+
 ## Still open
 
 1. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
