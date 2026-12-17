@@ -16,7 +16,7 @@ python3 -m http.server 8000
 Everything runs in the browser. Nothing is sent anywhere, and the data is invented. Only your theme,
 appearance and calm-mode choices are saved (in `localStorage`). **Settings › Demo › Reset demo data** starts over.
 
-**Use it for real:** see the install command in the [README](../README.md), and [`onboarding.md`](onboarding.md) for the first run. `FUZZ_REF=<branch>` installs a branch instead of `main`; run it again to update, and your data stays.
+**Use it for real:** see the install command in the [README](../README.md), and [`onboarding.md`](onboarding.md) for the first run. `FUZZ_REF=<branch>` installs a branch instead of `main`; run it again to update, and your data stays. An install records its build (how many commits `main` had, so it rises with every merge) in `BUILD.json`; Settings → Updates lists what landed on `main` since and updates in one click (`core/fuzz/updates.py`).
 
 ## What's in it
 

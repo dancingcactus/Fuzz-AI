@@ -197,7 +197,10 @@
       else if (latest && upd.behind === 0) news = '<p class="meta">That’s the latest.</p>';
       else if (latest) {
         var n = upd.landed == null ? upd.behind : upd.landed;   /* a merged PR is one change */
-        news = '<p><b>' + esc(buildName(latest)) + ' is out.</b>' + (n ? ' ' + n + (n === 1 ? ' change' : ' changes') + ' since yours:' : '') + '</p>' +
+        /* a build made from a branch can match main's number and still lack its changes */
+        var newer = !(here.build && latest.build <= here.build);
+        news = '<p><b>' + (newer ? esc(buildName(latest)) + ' is out.' : 'Main has changes yours doesn’t.') + '</b>' +
+          (n ? ' ' + n + (n === 1 ? ' change' : ' changes') + (newer ? ' since yours:' : ':') : '') + '</p>' +
           (upd.changes && upd.changes.length ? '<ul class="set-changes">' + upd.changes.map(function (c) {
             return '<li>' + esc(c.title) + ' <span class="meta">' + esc(day(c.date)) + (c.pr ? ' · #' + c.pr : '') + '</span></li>';
           }).join('') + (n > upd.changes.length ? '<li class="meta">…and ' + (n - upd.changes.length) + ' more</li>' : '') + '</ul>' : '');
@@ -207,7 +210,7 @@
           (last.log ? '</p><details><summary class="meta">What it said</summary><pre class="set-log">' + esc(last.log) + '</pre></details>' : '</p>');
       var can = latest && upd.behind !== 0 && !upd.error && upd.can_update;
       var acts = (can ? '<button type="button" class="btn primary small" data-update="apply"' + (b ? ' disabled' : '') + '>' +
-          (b === 'apply' ? 'Updating…' : 'Update to ' + esc(buildName(latest))) + '</button>' : '') +
+          (b === 'apply' ? 'Updating…' : 'Update to ' + (here.build && latest.build <= here.build ? 'main’s ' : '') + esc(buildName(latest))) + '</button>' : '') +
         '<button type="button" class="btn small" data-update="check"' + (b ? ' disabled' : '') + '>' + (b === 'check' ? 'Checking…' : 'Check now') + '</button>';
       if (latest && upd.behind !== 0 && !upd.can_update && upd.why_not) news += '<p class="meta">I can’t update this one myself: ' + esc(upd.why_not) + '.</p>';
       body = on + news;
