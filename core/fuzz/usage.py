@@ -4,7 +4,8 @@ Each client says it differently, and they aren't added together:
 - Copilot ends a text run with a footer: "AI Credits 7.89 (42s)" and "Tokens ↑ 89.9k (61.6k cached, 22.2k
   written) • ↓ 510 (75 reasoning)". Credits are as the CLI reports them. The cached and written tokens are part of ↑.
 - Claude Code (with --output-format json or stream-json) ends with a result object: total_cost_usd and usage.
-  On a subscription the dollars are what the same tokens would cost on the API, not a bill.
+  On a subscription the dollars are what the same tokens would cost on the API, not a bill. Its modelUsage says
+  which models the run used and what each cost (a run can use more than one), kept as `models`.
 
 Tokens are kept the same way for both: `in` is every input token, `cached` and `written` are the part of it read
 from and written to the cache, `out` every output token, `reasoning` the part of it spent thinking.
@@ -85,12 +86,32 @@ def parse_claude(text):
                               ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
         cost = msg.get("total_cost_usd")
         ms = msg.get("duration_ms")
-        return {"source": "claude-code", "credits": None,
-                "cost_usd": float(cost) if cost is not None else None,
-                "seconds": int(round(ms / 1000)) if isinstance(ms, (int, float)) else None,
-                "in": fresh + read + wrote, "cached": read, "written": wrote,
-                "out": int(u.get("output_tokens") or 0), "reasoning": None}
+        out = {"source": "claude-code", "credits": None,
+               "cost_usd": float(cost) if cost is not None else None,
+               "seconds": int(round(ms / 1000)) if isinstance(ms, (int, float)) else None,
+               "in": fresh + read + wrote, "cached": read, "written": wrote,
+               "out": int(u.get("output_tokens") or 0), "reasoning": None}
+        models = _claude_models(msg.get("modelUsage"))
+        if models:
+            out["models"] = models
+        return out
     return None
+
+
+def _claude_models(mu):
+    """Claude Code's modelUsage -> {model: {cost_usd, in, cached, written, out}}, or None."""
+    if not isinstance(mu, dict):
+        return None
+    out = {}
+    for name, m in mu.items():
+        if not isinstance(m, dict):
+            continue
+        fresh, read, wrote = (int(m.get(k) or 0) for k in
+                              ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))
+        cost = m.get("costUSD")
+        out[name] = {"cost_usd": float(cost) if cost is not None else None, "in": fresh + read + wrote,
+                     "cached": read, "written": wrote, "out": int(m.get("outputTokens") or 0)}
+    return out or None
 
 
 PARSERS = {"copilot": parse_copilot, "claude-code": parse_claude}
@@ -153,6 +174,20 @@ def _add(acc, used):
             acc[k] += used[k]
 
 
+DEFAULT_MODEL = "default"   # the run named no model: the app chose its own
+
+
+def _add_models(acc, model, used):
+    """A run's share per model: the client's own per-model split when it gave one, else all of it under the
+    model the run was started with."""
+    parts = (used or {}).get("models") if used and not used.get("none") else None
+    if not parts:
+        _add(acc[model or DEFAULT_MODEL], used)
+        return
+    for name, part in parts.items():
+        _add(acc[name], part)
+
+
 def _round(acc):
     acc["credits"] = round(acc["credits"], 2)
     acc["cost_usd"] = round(acc["cost_usd"], 4)
@@ -173,6 +208,8 @@ def daily(core, days=30):
                     (core.user_id, iso(since)))
     by_day = defaultdict(lambda: defaultdict(lambda: {"total": _blank(), "roles": defaultdict(_blank)}))
     totals = defaultdict(_blank)
+    by_role = defaultdict(lambda: defaultdict(_blank))
+    by_model = defaultdict(lambda: defaultdict(_blank))
     for r in rows:
         d = parse_iso(r["started_at"]).astimezone(tz).date()
         if d < first:
@@ -182,13 +219,18 @@ def daily(core, days=30):
         _add(c["total"], used)
         _add(c["roles"][r["role"]], used)
         _add(totals[r["client"]], used)
+        _add(by_role[r["client"]][r["role"]], used)
+        _add_models(by_model[r["client"]], r["model"], used)
     out = []
     for i in range(days):
         d = (today - timedelta(days=i)).isoformat()
         clients = {k: {"total": _round(v["total"]), "roles": {rk: _round(rv) for rk, rv in v["roles"].items()}}
                    for k, v in by_day.get(d, {}).items()}
         out.append({"date": d, "clients": clients})
-    return {"days": out, "totals": {k: _round(v) for k, v in totals.items()}, "since": first.isoformat(),
+    breakdown = {c: {"roles": {k: _round(v) for k, v in by_role[c].items()},
+                     "models": {k: _round(v) for k, v in by_model[c].items()}} for c in totals}
+    return {"days": out, "totals": {k: _round(v) for k, v in totals.items()}, "breakdown": breakdown,
+            "since": first.isoformat(),
             "today": today.isoformat(), "tz": timeres.tz_name(core),
             "counts": "role runs only: evals, the focus pass and setup's connector discovery aren't counted"}
 

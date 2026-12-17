@@ -61,14 +61,24 @@ class Parsing(unittest.TestCase):
         lines = [json.dumps({"type": "system"}), json.dumps({"type": "assistant", "message": {}}), json.dumps(CLAUDE_RESULT)]
         self.assertEqual(usage.parse("claude-code", "\n".join(lines))["cost_usd"], 0.4213)
 
+    def test_claude_model_usage_is_kept_per_model(self):
+        r = dict(CLAUDE_RESULT, modelUsage={
+            "claude-sonnet-5-5": {"inputTokens": 100, "outputTokens": 800, "cacheReadInputTokens": 50000,
+                                  "cacheCreationInputTokens": 8000, "costUSD": 0.4},
+            "claude-haiku-5-5": {"inputTokens": 20, "outputTokens": 100, "costUSD": 0.0213}})
+        m = usage.parse("claude-code", json.dumps(r))["models"]
+        self.assertEqual(m["claude-sonnet-5-5"], {"cost_usd": 0.4, "in": 58100, "cached": 50000, "written": 8000, "out": 800})
+        self.assertEqual(m["claude-haiku-5-5"]["cost_usd"], 0.0213)
+        self.assertNotIn("models", usage.parse("claude-code", json.dumps(CLAUDE_RESULT)))
+
     def test_claude_plain_text_and_unknown_clients_say_nothing(self):
         self.assertIsNone(usage.parse("claude-code", "Done.\n"))
         self.assertIsNone(usage.parse("scripted", COPILOT_FOOTER))
 
 
 class Recorded(CoreCase):
-    def run_at(self, client, role="executor", transcript=None, finished=True):
-        rid = runs.start(self.core, role, client)
+    def run_at(self, client, role="executor", transcript=None, finished=True, model=None):
+        rid = runs.start(self.core, role, client, model)
         if transcript is not None:
             d = os.path.join(self.home, "runs", str(rid))
             os.makedirs(d, exist_ok=True)
@@ -115,6 +125,27 @@ class Recorded(CoreCase):
         self.assertEqual(out["days"][2]["clients"], {})                 # a day without runs is still there
         self.assertEqual(out["totals"]["copilot"]["credits"], 1195.04)  # credits and dollars stay apart
         self.assertNotIn("credits", [k for k, v in out["totals"]["claude-code"].items() if v])
+
+    def test_range_breakdown_by_role_and_model(self):
+        self.run_at("copilot", "extractor", COPILOT_FOOTER, model="gpt-5-mini")
+        self.run_at("copilot", "executor", COPILOT_FOOTER, model="claude-sonnet-5-5")
+        self.run_at("copilot", "executor", COPILOT_LONG)                       # the app's own default
+        split = dict(CLAUDE_RESULT, modelUsage={"claude-opus-5-5": {"inputTokens": 10, "outputTokens": 5, "costUSD": 0.4},
+                                                "claude-haiku-5-5": {"inputTokens": 3, "outputTokens": 1, "costUSD": 0.0213}})
+        self.run_at("claude-code", "executor", json.dumps(split), model="opus")
+        self.run_at("claude-code", "extractor", json.dumps(CLAUDE_RESULT), model="haiku")   # no split: its run's model
+        b = usage.daily(self.core, 7)["breakdown"]
+        cp = b["copilot"]
+        self.assertEqual(cp["roles"]["executor"]["credits"], 1187.15)
+        self.assertEqual(cp["roles"]["extractor"]["runs"], 1)
+        self.assertEqual(cp["models"]["gpt-5-mini"]["credits"], 7.89)
+        self.assertEqual(cp["models"][usage.DEFAULT_MODEL]["credits"], 1179.26)
+        cc = b["claude-code"]
+        self.assertEqual(cc["roles"]["executor"]["cost_usd"], 0.4213)
+        self.assertEqual(cc["models"]["claude-opus-5-5"]["cost_usd"], 0.4)
+        self.assertEqual(cc["models"]["claude-haiku-5-5"]["cost_usd"], 0.0213)
+        self.assertEqual(cc["models"]["haiku"]["cost_usd"], 0.4213)
+        self.assertNotIn("opus", cc["models"])
 
     def test_days_are_local(self):
         cfg = self.core.config
