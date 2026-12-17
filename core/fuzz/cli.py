@@ -56,7 +56,13 @@ def cmd_me(a):
             raise FuzzError("Pass --email, --name or --slack", "email")
         core.update_config(lambda cfg: update_me(cfg, **{a.op: vals}))
     cfg = core.config
-    _print({k: cfg["me"].get(k, []) for k in ME_KEYS})
+    out = {k: cfg["me"].get(k, []) for k in ME_KEYS}
+    if a.op != "show":
+        from . import me
+        closed = me.recheck(core, "human")   # replies Fuzz couldn't tell were yours until now
+        if closed:
+            out["closed"] = closed
+    _print(out)
 
 
 def cmd_user_add(a):
@@ -142,7 +148,7 @@ def _start(a, home, core, tok):
     url = f"http://127.0.0.1:{a.port}/?token={tok}"
     if not up:
         raise FuzzError(f"Fuzz didn't start within {a.wait} seconds. What it said is in {home}", "serve", 503)
-    print(f"Fuzz is running. Opening {url}", flush=True)
+    print(f"Fuzz is running at {url}" if a.no_open else f"Fuzz is running. Opening {url}", flush=True)
     if not a.no_open:
         webbrowser.open(url)
 
@@ -432,6 +438,13 @@ def _cmd_eval(a):
         from . import series_evals
         run = series_evals.run(core, sets=a.set, against=a.against, trying=a.trying)
         _print(series_evals.summary(core, run))
+        if not run["gate_ok"]:
+            sys.exit(1)
+        return
+    if a.op == "updates":   # a message outside its thread: dropped, or to the judge with its task; no model
+        from . import updates_evals
+        run = updates_evals.run(core, sets=a.set, against=a.against)
+        _print(updates_evals.summary(core, run))
         if not run["gate_ok"]:
             sys.exit(1)
         return
@@ -803,7 +816,7 @@ def parser():
     s = sub.add_parser("eval", help="evals: list cases, score them, compare two versions head to head, rebaseline after "
                                     "changing the cases, or show a run")
     s.add_argument("op", choices=["seed", "cases", "run", "compare", "rebaseline", "show", "spots", "dupes", "senders", "drafts", "executor",
-                                  "send", "recall", "dump", "series", "priority", "copy", "copies", "approve", "reject"])
+                                  "send", "recall", "dump", "series", "priority", "updates", "copy", "copies", "approve", "reject"])
     s.add_argument("--history", action="store_true",
                    help="drafts: score the drafts Fuzz already wrote against what you sent, instead of writing new ones")
     s.add_argument("--voice", action="store_true",

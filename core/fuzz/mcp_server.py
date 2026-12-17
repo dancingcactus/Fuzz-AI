@@ -430,6 +430,15 @@ def build(core, role, task_id=None):
             return _call(tools.submit_writing_samples, core, samples, no_more)
 
         @srv.tool()
+        def submit_me(profiles: list[dict[str, Any]] | None = None, cant_read: str | None = None) -> dict:
+            """Only when whoami gives me_wanted: who your connectors are signed in as. For each of slack_id and
+            email it lists, read the signed-in account's own profile (Slack: the profile tool with no user ID,
+            detailed, for its member ID) and pass {source: slack|email, name: the full name, slack_id?, email?}.
+            Fuzz adds it to the person's names, emails and Slack IDs when it's plainly them. No connector gives
+            a profile: pass cant_read with why."""
+            return _call(tools.submit_me, core, profiles, cant_read)
+
+        @srv.tool()
         def get_pending_judgments(page: int = 1) -> dict:
             """The shortlists you must judge, ten at a time: each ask with the tasks it might be. series_items (on
             every page) are clusters of tasks that may be one series, or forming series that stopped growing."""

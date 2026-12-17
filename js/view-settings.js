@@ -4,7 +4,8 @@
    About you        your other names, emails and Slack IDs (PUT /me)
    Who comes first  your manager and a few more people whose asks come first after anything urgent (PUT /vips)
    App              the app Fuzz works through: status, install, repair, switch (/engine); then, under a rule,
-                    how many tasks he works on at once, his slots (PUT /slots, 1 to 10)
+                    the model each role runs on in that app (PUT /engine/models), and how many tasks he works
+                    on at once, his slots (PUT /slots, 1 to 10)
    Working hours    when Fuzz reads for new asks (PUT /hours), the same choices as Fuzz's first question
    What Fuzz can …  one row per source, in plain words, with Reading and Sending switches; the tool-by-tool
                     list folds away under Details (PUT /setup/tools; List again runs discovery)
@@ -43,15 +44,16 @@
       return;
     }
     root.innerHTML = '<section class="settings">' + backHTML() + '<h1>Settings</h1><p class="meta" role="status">One moment…</p></section>';
-    load().then(paint, function (e) { if (root) root.querySelector('.meta').textContent = 'I couldn’t load your settings: ' + e.message; });
+    load().then(function () { paint(); loadUpdates(false); }, function (e) { if (root) root.querySelector('.meta').textContent = 'I couldn’t load your settings: ' + e.message; });
   };
   V.unmount = function () { document.removeEventListener('keydown', onEsc); clearTimeout(poll); root = null; picks = null; };
 
   function load() {
     return Promise.all([Live.me(), Live.engine(), Live.hours(), Live.setup(true), Live.slots().catch(function () { return null; }),
       Live.lessons().catch(function () { return null; }), Live.vips(), Live.voice(), Live.rhythm().catch(function () { return null; }),
-      (Live.peopleSettings ? Live.peopleSettings() : Promise.resolve(null)).catch(function () { return null; })]).then(function (r) {   /* a core from before lessons has no /lessons, nor VIPs, nor voice */
-      data = { me: r[0], engine: r[1], hours: r[2], setup: r[3], slots: r[4], lessons: r[5] ? r[5].lessons : null, vips: r[6], voice: r[7], rhythm: r[8], people: r[9] };
+      (Live.peopleSettings ? Live.peopleSettings() : Promise.resolve(null)).catch(function () { return null; }),
+      Live.models().catch(function () { return null; })]).then(function (r) {   /* a core from before lessons has no /lessons, nor VIPs, nor voice */
+      data = { me: r[0], engine: r[1], hours: r[2], setup: r[3], slots: r[4], lessons: r[5] ? r[5].lessons : null, vips: r[6], voice: r[7], rhythm: r[8], people: r[9], models: r[10] };
       return data;
     });
   }
@@ -66,13 +68,13 @@
     var y = window.scrollY;
     root.innerHTML = '<section class="settings" aria-labelledby="set-h">' + backHTML() + '<h1 id="set-h">Settings</h1>' +
       '<p class="meta">What I know about you, what I may do, and how I look. Each part saves on its own.</p>' +
-      meHTML() + vipsHTML() + appHTML() + hoursHTML() + rhythmHTML() + peopleHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
+      meHTML() + vipsHTML() + appHTML() + updatesHTML() + hoursHTML() + rhythmHTML() + peopleHTML() + sourcesHTML() + folderHTML() + learnedHTML() + voiceHTML() + lookHTML() + queueHTML() + practicesHTML() + againHTML() + '</section>';
     window.scrollTo(0, y);
   }
   /* Redraw one section, so what you're typing in another stays put; focus comes back to the same control */
   var FN = null;
   function repaint(id) {
-    FN = FN || { me: meHTML, vips: vipsHTML, app: appHTML, hours: hoursHTML, rhythm: rhythmHTML, people: peopleHTML, slots: slotsHTML, sources: sourcesHTML, folder: folderHTML, look: lookHTML, learned: learnedHTML, voice: voiceHTML };
+    FN = FN || { me: meHTML, vips: vipsHTML, app: appHTML, updates: updatesHTML, hours: hoursHTML, rhythm: rhythmHTML, people: peopleHTML, slots: slotsHTML, models: modelsHTML, sources: sourcesHTML, folder: folderHTML, look: lookHTML, learned: learnedHTML, voice: voiceHTML };
     var el = root && root.querySelector('#sec-' + id); if (!el) return;
     var a = document.activeElement, key = a && el.contains(a) ? ['id', 'data-src', 'data-tool', 'data-hmode', 'data-rbest', 'data-slots', 'data-app', 'data-list', 'data-choose', 'data-look-theme', 'data-look-mode', 'data-look-contrast'].map(function (k) { return a.getAttribute(k) ? '[' + k + '="' + a.getAttribute(k) + '"]' : ''; }).join('') : '';
     var grp = a && a.getAttribute && a.getAttribute('data-group');
@@ -129,7 +131,7 @@
     }).join('');
     return section('app', 'App', 'The app I do my work inside, with what you’ve connected there.', '<ul class="set-apps">' + rows + '</ul>' +
       '<div class="set-actions"><button type="button" class="btn small" data-app="check"' + (busy.check ? ' disabled' : '') + '>' + (busy.check ? 'Checking…' : 'Check again') + '</button><span class="meta set-said" id="said-app" role="status"></span></div>' +
-      (Live.on() ? '<p class="meta"><a href="#/usage">What my runs have used</a>: Copilot’s AI credits and Claude Code’s tokens, day by day.</p>' : '') + slotsHTML());
+      (Live.on() ? '<p class="meta"><a href="#/usage">What my runs have used</a>: Copilot’s AI credits and Claude Code’s tokens, day by day.</p>' : '') + modelsHTML() + slotsHTML());
   }
   /* Installing reloads launchd's jobs, `fuzz serve` among them: wait for a new server, or a quiet few seconds */
   function restarted(before) {
@@ -154,7 +156,7 @@
       busy['app-' + client] = 'Switching…'; repaint('app');
       return Live.chooseEngine(client).then(function () { return Live.engine(); }).then(function (r) {
         data.engine = r; delete busy['app-' + client]; return Live.setup(true);
-      }).then(function (s) { data.setup = s; repaint('app'); repaint('sources'); said('app', 'I’ll work through it from my next run.'); },
+      }).then(function (s) { data.setup = s; return Live.models().catch(function () { return data.models; }); }).then(function (mo) { data.models = mo; repaint('app'); repaint('sources'); said('app', 'I’ll work through it from my next run.'); },
         function (e) { delete busy['app-' + client]; repaint('app'); said('app', 'I couldn’t switch: ' + e.message); });
     }
     busy['app-' + client] = what === 'install' ? 'Setting up…' : 'Repairing…'; repaint('app');
@@ -167,6 +169,85 @@
       var c = r.clients.filter(function (x) { return x.client === client; })[0];
       said('app', c && c.summary === 'ready' ? 'Done. It’s ready.' : 'It still needs a fix: ' + ((c && c.first_fix) || 'it didn’t pass its check') + '.');
     }, function (e) { delete busy['app-' + client]; repaint('app'); said('app', 'That didn’t work: ' + e.message); });
+  }
+
+  /* ---------- Updates (core/fuzz/updates.py) ----------
+     A build is how many commits main had when it was made, so it goes up with every merge. The check asks GitHub
+     at most once an hour; Check now asks it again. Updating runs the installer for the new build in a process of
+     its own, which restarts the server; the page waits for that, then reloads to get the new page too. */
+  var upd = null;   /* GET /updates; {missing: true} on a core from before updates */
+  function loadUpdates(refresh) {
+    if (refresh) { busy.updates = 'check'; repaint('updates'); }
+    return Live.updates(refresh).then(function (r) { upd = r; }, function (e) { upd = e.status === 404 ? { missing: true } : { error: e.message }; })
+      .then(function () { delete busy.updates; repaint('updates'); if (refresh) said('updates', upd.error ? '' : 'Checked.'); });
+  }
+  function buildName(b) { return b && b.build ? 'build ' + b.build : 'an unknown build'; }
+  function day(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  function updatesHTML() {
+    var intro = 'Fuzz gets better as changes land on main. Each change makes a new build.';
+    if (!data.engine) return '';
+    if (upd && upd.missing) return '';
+    var b = busy.updates, body;
+    if (!upd) body = '<p class="meta" role="status">Checking for updates…</p>';
+    else {
+      var here = upd.installed || {}, latest = upd.latest, last = upd.last;
+      var on = '<p>You’re on <b>Fuzz ' + esc(here.version || '') + ' · ' + esc(buildName(here)) + '</b>' +
+        (here.installed_at ? ', installed ' + esc(day(here.installed_at)) : '') + (here.kind === 'git' ? ' (a git checkout)' : '') + '.</p>';
+      var news = '';
+      if (upd.error) news = '<p class="meta">' + esc(upd.error) + '. I’ll try again later.</p>';
+      else if (latest && upd.behind === 0) news = '<p class="meta">That’s the latest.</p>';
+      else if (latest) {
+        var n = upd.landed == null ? upd.behind : upd.landed;   /* a merged PR is one change */
+        /* a build made from a branch can match main's number and still lack its changes */
+        var newer = !(here.build && latest.build <= here.build);
+        news = '<p><b>' + (newer ? esc(buildName(latest)) + ' is out.' : 'Main has changes yours doesn’t.') + '</b>' +
+          (n ? ' ' + n + (n === 1 ? ' change' : ' changes') + (newer ? ' since yours:' : ':') : '') + '</p>' +
+          (upd.changes && upd.changes.length ? '<ul class="set-changes">' + upd.changes.map(function (c) {
+            return '<li>' + esc(c.title) + ' <span class="meta">' + esc(day(c.date)) + (c.pr ? ' · #' + c.pr : '') + '</span></li>';
+          }).join('') + (n > upd.changes.length ? '<li class="meta">…and ' + (n - upd.changes.length) + ' more</li>' : '') + '</ul>' : '');
+      }
+      if (last && last.state === 'failed' && (!latest || last.target === latest.commit))
+        news += '<p class="meta">The last update, to ' + esc(buildName(last)) + ', didn’t finish. You’re still on yours.' +
+          (last.log ? '</p><details><summary class="meta">What it said</summary><pre class="set-log">' + esc(last.log) + '</pre></details>' : '</p>');
+      var can = latest && upd.behind !== 0 && !upd.error && upd.can_update;
+      var acts = (can ? '<button type="button" class="btn primary small" data-update="apply"' + (b ? ' disabled' : '') + '>' +
+          (b === 'apply' ? 'Updating…' : 'Update to ' + (here.build && latest.build <= here.build ? 'main’s ' : '') + esc(buildName(latest))) + '</button>' : '') +
+        '<button type="button" class="btn small" data-update="check"' + (b ? ' disabled' : '') + '>' + (b === 'check' ? 'Checking…' : 'Check now') + '</button>';
+      if (latest && upd.behind !== 0 && !upd.can_update && upd.why_not) news += '<p class="meta">I can’t update this one myself: ' + esc(upd.why_not) + '.</p>';
+      body = on + news;
+      return section('updates', 'Updates', intro, body + '<div class="set-actions">' + acts + '<span class="meta set-said" id="said-updates" role="status"></span></div>');
+    }
+    return section('updates', 'Updates', intro, body);
+  }
+  function updateAction(what) {
+    if (what === 'check') return loadUpdates(true);
+    var latest = upd && upd.latest; if (!latest) return;
+    busy.updates = 'apply'; repaint('updates'); said('updates', 'Getting ' + buildName(latest) + '. I’ll restart when it’s in, and this page will reload.');
+    var before;
+    return Live.serverId().then(function (id) { before = id; return Live.applyUpdate(latest.commit, latest.build); })
+      .then(function () { return updated(before, latest.commit); })
+      .then(function () { location.reload(); }, function (e) {
+        delete busy.updates;
+        return Live.updates(false).then(function (r) { upd = r; }, function () {}).then(function () { repaint('updates'); said('updates', 'That didn’t work: ' + e.message); });
+      });
+  }
+  /* Done when a new server answers; failed if the update says so, or after five minutes of neither */
+  function updated(before, target) {
+    var start = Date.now(), n = 0;
+    return new Promise(function (done, fail) {
+      (function tick() {
+        Live.serverId().then(function (id) {
+          if (id && id !== before) return done();
+          if (Date.now() - start > 300000) return fail(new Error('it’s taking longer than it should. Check again in a minute'));
+          if (id && ++n % 4 === 0) return Live.updates(false).then(function (r) {
+            var l = r.last;
+            if (l && l.target === target && l.state === 'failed') { upd = r; return fail(new Error('the update stopped partway. You’re still on your build')); }
+            setTimeout(tick, 1000);
+          }, function () { setTimeout(tick, 1000); });
+          setTimeout(tick, 1000);
+        });
+      })();
+    });
   }
 
   /* ---------- Working hours ---------- */
@@ -208,6 +289,42 @@
     if (e.mode !== 'none' && e.until <= e.from) return Promise.reject(new Error('That ends before it starts. Pick an end time after the start.'));
     var body = e.mode === 'none' ? { hours: null, weekends: true } : { hours: [e.from, e.until], weekends: e.mode === 'everyday' };
     return Live.saveHours(body).then(function (h) { data.hours = h; hoursEdit = null; return 'Saved.'; });
+  }
+
+  /* ---------- Which model each role runs on, in the App section under a rule (#sec-models). Kept per app, so
+     switching apps goes back to that app's own choices. Empty is the default. ---------- */
+  var OTHER = '__other';
+  function modelsHTML() {
+    var m = data.models; if (!m || !m.client) return '';   /* a core from before /engine/models, or no app yet */
+    var app = (data.engine.clients.filter(function (c) { return c.client === m.client; })[0] || {}).label || m.client;
+    var known = m.suggest || [];
+    function name(x) { return m.client === 'claude-code' && /^[a-z]+$/.test(x) ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
+    return '<div class="set-sub" id="sec-models"><hr class="set-rule">' +
+      '<p class="meta" id="sec-models-h">The model I use for each kind of work in ' + esc(app) + '. Default is the one I recommend for that work' + (m['default'] ? ', unless you set one for every role' : '') + '.</p>' +
+      '<form data-form="models" aria-labelledby="sec-models-h">' + m.roles.map(function (r) {
+        var other = r.model && known.indexOf(r.model) < 0;
+        var dflt = r['default'] ? name(r['default']) : app + ' picks';
+        var opts = [['', 'Default (' + dflt + ')']].concat(known.map(function (x) { return [x, name(x) + (x === r.recommended ? ' (recommended)' : '')]; }), [[OTHER, 'Other…']]);
+        return '<div class="field"><label for="model-' + r.role + '">' + esc(r.label) + ' <span class="meta">(' + esc(r.role) + ')</span></label>' +
+          '<select id="model-' + r.role + '" data-model-role="' + r.role + '">' + opts.map(function (o) {
+            var on = other ? o[0] === OTHER : o[0] === r.model;
+            return '<option value="' + esc(o[0]) + '"' + (on ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+          }).join('') + '</select>' +
+          '<input id="model-other-' + r.role + '" type="text" autocomplete="off" spellcheck="false" aria-label="Model name for ' + esc(r.label.toLowerCase()) + '" placeholder="A model name, as ' + esc(app) + ' takes it" value="' + esc(other ? r.model : '') + '"' + (other ? '' : ' hidden') + '></div>';
+      }).join('') +
+      '<p class="meta">Takes effect from my next run of that kind.</p>' + saveBtn('models') + '</form></div>';
+  }
+  function pickedModel(role) {
+    var v = root.querySelector('#model-' + role).value;
+    return v === OTHER ? root.querySelector('#model-other-' + role).value.trim() : v;
+  }
+  function saveModels() {
+    var changed = data.models.roles.map(function (r) { return { role: r.role, model: pickedModel(r.role), was: r.model }; })
+      .filter(function (c) { return c.model !== c.was; });
+    if (!changed.length) return Promise.resolve('Nothing changed.');
+    return changed.reduce(function (p, c) {
+      return p.then(function () { return Live.saveModel(c.role, c.model); }).then(function (r) { data.models = r; });
+    }, Promise.resolve()).then(function () { return 'Saved.'; });
   }
 
   /* ---------- How many at once: Fuzz's slots, in the App section under a rule. Its own block (#sec-slots),
@@ -461,7 +578,7 @@
   }
 
   /* ---------- Events ---------- */
-  var SAVE = { me: saveMe, vips: saveVips, hours: saveHours, slots: saveSlots, sources: saveSources, folder: saveFolder };
+  var SAVE = { me: saveMe, vips: saveVips, hours: saveHours, slots: saveSlots, models: saveModels, sources: saveSources, folder: saveFolder };
   function onSubmit(e) {
     var f = e.target.dataset.form; if (!f) return;
     e.preventDefault();
@@ -473,6 +590,7 @@
   function onClick(e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.app) return appAction(b.dataset.app, b.dataset.client);
+    if (b.dataset.update) return updateAction(b.dataset.update);
     if (b.dataset.lesson) return lessonAction(b.dataset.lesson, parseInt(b.dataset.id, 10));
     if (b.dataset.voice) return voiceAction(b.dataset.voice);
     if (b.dataset.rbest) { var rb = b.dataset.rbest; return Live.rhythmSet(rb).then(function (r2) { data.rhythm = r2; repaint('rhythm'); }, function (err) { Say.tell('That didn’t save: ' + err.message, { stay: true }); }); }
@@ -497,6 +615,7 @@
       return Live.peopleSet({ read_transcripts: t.checked }).then(function (r) { data.people = r; repaint('people'); said('people', r.read_transcripts ? 'On. I’ll read the next one after it ends.' : 'Off. I’ll follow up from what you ticked.'); },
         function (err) { t.checked = !t.checked; said('people', 'That didn’t save: ' + err.message); });
     }
+    if (t.dataset.modelRole) { var o = root.querySelector('#model-other-' + t.dataset.modelRole); o.hidden = t.value !== OTHER; if (!o.hidden) o.focus(); return; }
     if (t.id === 'h-from') hoursEdit.from = parseFloat(t.value);
     else if (t.id === 'h-until') hoursEdit.until = parseFloat(t.value);
     else if (t.dataset.src !== undefined) setSource(parseInt(t.dataset.src, 10), t.dataset.group, t.checked);
