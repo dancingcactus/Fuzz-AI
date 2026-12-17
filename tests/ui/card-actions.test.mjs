@@ -49,6 +49,7 @@ const KINDS = [
   ['handback with answers', 'room'],
   ['handback with three answers', 'room', { quick: ['One', 'Two', 'Three'] }],
   ['result Fuzz found', 'naming', { stage: 'fresh', handedBack: true, result: true, quick: null }],
+  ['result with a follow-up Fuzz suggests', 'naming', { stage: 'fresh', handedBack: true, result: true, quick: ['Draft a note to Sam sharing this'] }],
   ['entity question', 'dana'],
   ['parked check-in', 'vendor', { putOff: false, review: true }],
   ['waiting check-in', 'vendor', { putOff: false, checkBack: true, waitingOn: 'Dana' }],
@@ -89,6 +90,15 @@ for (const [name, id, flags] of KINDS) {
     assert.deepEqual(r.violations, [], 'the component flagged nothing');
   });
 }
+
+test('a result keeps Send Fuzz further, with or without a follow-up Fuzz suggests', async () => {
+  for (const quick of [null, ['Draft a note to Sam sharing this'], ['One', 'Two']]) {
+    await show('naming', { stage: 'fresh', handedBack: true, result: true, quick });
+    const row = await page.locator('#card .card-actions > .ca-row [data-act="assign"]:not([role="menuitem"])').allTextContents();
+    assert.equal(row.length, 1, `Send Fuzz further is in the row (quick: ${JSON.stringify(quick)})`);
+    assert.match(row[0], /Send Fuzz further/);
+  }
+});
 
 test('a key means one verb across every card kind (rule 3)', async () => {
   const seen = {};

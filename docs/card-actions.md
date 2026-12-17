@@ -147,6 +147,7 @@ Each row is the full-width lead, then at most three sub-actions (rule 12).
 | Parked check-in | Bring it back | Keep it parked · Later ▾ · Done ▾ | When: Book time. Clear it: Let it go (L), Not mine |
 | Stale check-in | Hand it to Fuzz | Help me start · Later ▾ · Done ▾ | When: It still matters (K), Book time. Clear it: Let it go (L), Park it, Not mine |
 | Result Fuzz found | Done | Send Fuzz further · Later | Other ways |
+| Result with a follow-up Fuzz suggests | Done | The follow-up (other follow-ups behind its chevron) · Send Fuzz further · Later | Other ways |
 | Working card | Done | Hand it to Fuzz ▾ · Pause (Keep going takes its place at the end of a block) · Later ▾ | Who does it: I’ll do it, Work in Claude. When: Book the rest |
 | Big task | The suggested way to take it ▾ | The one alternative · Later ▾ · Done ▾ | Who does it and how: the other ways to take it, in the lead's chevron. Later keeps only the When items |
 
