@@ -67,8 +67,10 @@ that remembers the current task (breaks on resume).
   Claude can tell you why and offer something else. Nothing about the task changes.
 - **Fuzz is done** when the lease ends: the task is back in triage, waiting for your OK on a draft
   (`review`), handed back, or released. Any of these can be taken on.
-  - **A draft waiting for your OK:** the brief includes the draft. Approving it still happens in Fuzz,
-    through the approval gate (R10). Taking the task on doesn't approve or drop the draft.
+  - **A draft waiting for your OK: refused for now** (changed while building slice 2). The task state
+    machine (`core/fuzz/states.py`) has no move from `review` into a session, in the app either. `start_task`
+    says to approve or change the draft in Fuzz first. Allowing it means deciding what becomes of the
+    pending draft during the session. See [Still open](#still-open).
 - **Assigned but not started** (`queued` for Fuzz, no lease): you can take it. It leaves Fuzz's queue,
   as it would if you pressed Work in Claude.
 - **No race.** `start_task` checks the lease and moves the task into `session` in one transaction, so
@@ -242,7 +244,7 @@ things from any Claude conversation.
   triage's, a leased task flagged and skipped; one task and a batch added, a duplicate caught, one
   Undo taking back the whole batch, gathering on and off.
 
-### 2. Take it on, work, hand back
+### 2. Take it on, work, hand back (built 2026-12-17)
 
 R4 `start_task`, R5 the lease rule, R6 the session tools with `task_id`, R9 `end_session`.
 
@@ -255,6 +257,20 @@ R4 `start_task`, R5 the lease rule, R6 the session tools with `task_id`, R9 `end
   launch token, and the 24-hour quiet rule brings it back.
 - Tests: start, refused under a live lease, allowed once the lease runs out, a draft waiting for your OK
   shown in the brief, each of the four endings, hand to Fuzz starting Fuzz, the quiet rule.
+
+**As built:**
+
+- `fuzz-recall` has 17 tools. `get_task` and `read_source` work on any task, read only. `log_progress`,
+  `set_next_step`, `add_source` and `end_session` reuse the session functions, so they change only a task
+  in a session.
+- `start_task` takes a task from triage, queued or Focus time straight in. A waiting, parked or put-off
+  task goes by way of triage (`tasks.bring_back`, then `tasks.session`), since the state machine allows
+  no direct move. Both happen in one command, so one Undo puts it back where it was.
+- A working task whose lease ran out is released first (`scheduler.expire_leases`), then taken on.
+- Refused, with the reason in words: Fuzz working on it (its latest "Done so far" line), a draft waiting
+  for your OK, done, let go or merged.
+- The "Keep Fuzz up to date" instructions are in the recall skill (`recall-0.4`). `sessions.INSTRUCTIONS`
+  stays for Work in Claude's own server until slice 5.
 
 ### 3. Edits and follow-ups
 
@@ -304,5 +320,8 @@ Stop registering `fuzz-executor`, `fuzz-extractor` and `fuzz-sender` at user lev
 
 ## Still open
 
-1. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
+1. **A draft waiting for your OK.** Should `start_task` take on a task in `review`? If so, the draft
+   either stays pending (and the task returns to review after the session) or is dropped when you start.
+   Today it's refused, in Claude and in the app's Work in Claude alike.
+2. **Telling you about it.** If Fuzz tells you that you can now do this from Claude, that's a flow
    that teaches, so it goes through a storyboard (`docs/storyboarding.md`). The server itself doesn't.

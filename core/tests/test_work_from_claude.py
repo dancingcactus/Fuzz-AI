@@ -146,5 +146,114 @@ class Adding(CoreCase):
         self.assertEqual(tools.find_tasks(self.core)["tasks"], [], "nothing half-added")
 
 
+class Working(CoreCase):
+    """Slice 2: taking a task on, keeping it current and handing it back."""
+
+    def setUp(self):
+        super().setUp()
+        self.tid = tasks.capture(self.core, "Decide the pricing page copy")
+
+    def state(self, tid=None):
+        return self.task(tid or self.tid)["state"]
+
+    def log(self, tid=None):
+        return [x["text"] for x in tasks.events.task_log(self.core, tid or self.tid)]
+
+    def test_start_moves_it_into_a_session_with_its_brief(self):
+        out = tools.start_task(self.core, self.tid)
+        self.assertEqual((out["started"], out["title"], self.state()), (True, "Decide the pricing page copy", "session"))
+        t = self.task(self.tid)
+        self.assertIsNone(t["session_launch"], "no window of Fuzz's to watch")
+        self.assertTrue(any("working session with Claude" in x for x in self.log()), self.log())
+        self.assertEqual([x["id"] for x in tools.my_sessions(self.core)["tasks"]], [self.tid])
+        again = tools.start_task(self.core, self.tid)
+        self.assertFalse(again["started"])
+
+    def test_one_undo_puts_it_back(self):
+        tools.start_task(self.core, self.tid)
+        actions.undo(self.core)
+        self.assertEqual(self.state(), "triage")
+
+    def test_from_parked_waiting_or_put_off_by_way_of_triage(self):
+        tasks.park(self.core, self.tid)
+        tools.start_task(self.core, self.tid)
+        self.assertEqual(self.state(), "session")
+        actions.undo(self.core)
+        self.assertEqual(self.state(), "parked", "one Undo for the whole move")
+        other = tasks.capture(self.core, "Chase the contract")
+        tasks.wait(self.core, other, on="Sam")
+        tools.start_task(self.core, other)
+        self.assertEqual(self.state(other), "session")
+
+    def test_refused_while_fuzz_works_on_it_then_allowed(self):
+        tasks.assign(self.core, self.tid)
+        scheduler.claim_next(self.core)
+        tools.log_step(self.core, self.tid, "research", "Read the three competitor pricing pages.")
+        with self.assertRaises(FuzzError) as e:
+            tools.start_task(self.core, self.tid)
+        self.assertEqual(e.exception.status, 409)
+        self.assertIn("Read the three competitor pricing pages.", str(e.exception))
+        self.assertEqual(self.state(), "working", "a refusal changes nothing")
+        self.clock.advance(hours=6)   # the lease runs out
+        tools.start_task(self.core, self.tid)
+        self.assertEqual(self.state(), "session")
+
+    def test_refused_for_a_draft_waiting_for_your_ok_and_for_closed_tasks(self):
+        tasks.assign(self.core, self.tid)
+        scheduler.claim_next(self.core)
+        tools.save_draft(self.core, self.tid, "email.new", "dana@example.com", "Here's the copy.")
+        self.assertEqual(self.state(), "review")
+        with self.assertRaises(FuzzError) as e:
+            tools.start_task(self.core, self.tid)
+        self.assertIn("waiting for the person's OK", str(e.exception))
+        done = tasks.capture(self.core, "Old thing")
+        tasks.done(self.core, done)
+        with self.assertRaises(FuzzError) as e:
+            tools.start_task(self.core, done)
+        self.assertIn("Lineup", str(e.exception))
+
+    def test_keeping_it_current_only_in_a_session(self):
+        with self.assertRaises(FuzzError) as e:
+            tools.session_log(self.core, self.tid, "Picked option B")
+        self.assertEqual(e.exception.status, 409)
+        tools.start_task(self.core, self.tid)
+        tools.session_log(self.core, self.tid, "Picked option B")
+        tools.session_next_step(self.core, self.tid, "Write the headline")
+        tools.session_add_source(self.core, self.tid, "Pricing doc", "https://docs.example.com/pricing")
+        brief = tools.look_at_task(self.core, self.tid)
+        self.assertEqual(brief["next_step"], "Write the headline")
+        self.assertIn("Picked option B", self.log())
+
+    def test_reading_works_on_any_task(self):
+        other = tasks.capture(self.core, "Chase the contract")
+        tasks.add_link(self.core, other, "Contract", "https://docs.example.com/contract", actor="human")
+        brief = tools.look_at_task(self.core, other)
+        self.assertEqual((brief["title"], brief["where"]), ("Chase the contract", "in your triage"))
+        sid = self.core.one("SELECT id FROM sources WHERE task_id=? AND link IS NOT NULL", (other,))["id"]
+        self.assertIn("contract", json_text(tools.read_task_source(self.core, other, sid)).lower())
+        self.assertEqual(self.state(other), "triage", "reading changes nothing")
+
+    def test_handing_back(self):
+        tools.start_task(self.core, self.tid)
+        out = tools.session_end(self.core, self.tid, "fuzz", "Picked the layout.", next_step="Draft the headline options")
+        self.assertEqual(out["state"], "queued")
+        other = tasks.capture(self.core, "Chase the contract")
+        tools.start_task(self.core, other)
+        tools.session_end(self.core, other, "waiting", "Asked Sam for the redlines.", waiting_on="Sam")
+        self.assertEqual(self.state(other), "waiting")
+
+    def test_left_open_it_comes_back_after_a_quiet_day(self):
+        from fuzz import sessions
+        tools.start_task(self.core, self.tid)
+        self.clock.advance(hours=25)
+        self.assertEqual(sessions.quiet(self.core), 1)
+        self.assertEqual(self.state(), "triage")
+
+
+def json_text(x):
+    import json
+    return json.dumps(x)
+
+
 if __name__ == "__main__":
     unittest.main()

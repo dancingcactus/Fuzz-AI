@@ -1,7 +1,7 @@
 ---
 name: fuzz-recall
-description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project - and look up or add the person's Fuzz tasks. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?", "what do we know about the Q2 launch?", "what's on my Fuzz list about the offsite?", "what should I do next?", "what was I in the middle of?" or "add that to Fuzz".
-prompt_version: recall-0.3
+description: Answer from Fuzz's memory - who someone is, what an acronym or internal name means, what was decided and why, and what's known about a project - and look up or add the person's Fuzz tasks. Use when asked "who is Priya?", "what does ORN mean?", "why did we pick vendor B?", "what did I promise Sam?", "what do we know about the Q2 launch?", "what's on my Fuzz list about the offsite?", "what should I do next?", "what was I in the middle of?", "let's work on the offsite budget" or "add that to Fuzz".
+prompt_version: recall-0.4
 ---
 
 # Fuzz recall
@@ -11,7 +11,7 @@ built from the person's email, Slack, meetings and the org directory. It keeps s
 
 ## Steps
 
-1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.3`).
+1. **`whoami`**, passing this skill's `prompt_version` (`recall-0.4`).
 2. Pick the tool for the question:
    - a person ("who is…", "what did I promise…", "who's my contact at Acme?") → `who_is`
    - a word, acronym, tool or company → `what_is`
@@ -59,6 +59,24 @@ them.
 - **After adding**, say it in a line: "Added 3 to your Fuzz. They'll be in triage." With `gathering`, Fuzz looks
   each one up first. With `duplicate_of`, Fuzz thinks it's the same as that task and will ask them in triage.
   One Undo in Fuzz takes the whole batch back.
+
+## Working on a task together
+
+When the person wants to work on a task with you ("let's do the offsite budget", "pick up 14"):
+
+1. **`start_task`** with its id (find it first if they named it in words). It moves into a working session in
+   Fuzz, as Work in Claude does, and gives you the brief. Read sources with `read_source` when you need them.
+   - Refused while Fuzz is working on it: say what Fuzz is doing and offer another task. Refused for a draft
+     waiting for their OK: they approve or change it in Fuzz first. Don't try to get around a refusal.
+2. **Tell them in a few lines** what you think the next step is, then do the work with them.
+3. **Keep Fuzz current** as you go: `log_progress` at each real milestone (a decision, a draft written, a file
+   saved, an answer found), and `set_next_step` whenever the next step changes. Not every message: milestones.
+4. **Before they finish, `end_session`**: done, pause (with a time to come back if they give one), fuzz (Fuzz
+   takes the next step on its own: say what it is) or waiting (on a person). Ask which, if it isn't clear. If they
+   just leave, the task comes back to their triage after a day with the last next step, and nothing is lost.
+
+`get_task` and `read_source` work on any task, for looking. The other working tools change only a task that's
+open in a session.
 
 ## In the ask box
 

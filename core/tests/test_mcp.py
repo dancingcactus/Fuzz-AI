@@ -21,7 +21,8 @@ EXTRACTOR = {"whoami", "get_cursors", "submit_signals", "get_pending_judgments",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples",
              "submit_me"}
 RECALL = {"whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
-          "add_tasks"}
+          "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source",
+          "end_session"}
 ASK = {"whoami", "who_is", "what_is", "why", "search_memory", "answer_ask"}   # read-only: no correct, no tasks
 
 

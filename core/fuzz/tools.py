@@ -362,7 +362,8 @@ def _in_session(core, task_id):
     t = tasks.require(core, task_id)
     if t["state"] != "session":
         raise FuzzError(f"This task isn't open in a working session any more (it's {t['state']} in Fuzz). "
-                        "Tell the person: they can open it again from Fuzz.", "task_id", 409)
+                        "Tell the person: they can pick it up again from Fuzz, or with start_task where you have it.",
+                        "task_id", 409)
     return t
 
 
@@ -600,6 +601,80 @@ def add_tasks(core, items):
             row["duplicate_of"] = dup["b"]
         out.append(row)
     return {"added": out, "gathering": gather}
+
+
+# ---------------------------------------------------------------- your own Claude: taking a task on
+# start_task puts a task in a working session, as Work in Claude does. The session tools above (session_*) then
+# keep it current and end it; they change only a task in a session. Reading works on any task.
+
+FROM_TRIAGE = ("scheduled", "waiting", "parked")   # into a session by way of triage, as if you'd brought it back
+
+
+def _fuzz_doing(core, t):
+    """What Fuzz is doing, in its own latest line of "Done so far"."""
+    for x in events.task_log(core, t["id"], limit=20):
+        if x["actor"].startswith("fuzz"):
+            return x["text"]
+    return None
+
+
+def start_task(core, task_id):
+    """The person is working on it with you now: it moves into a working session, as Work in Claude does. Refused
+    while Fuzz is working on it (its lease is live), for a draft waiting for their OK, and for a closed task.
+    Returns the task's brief, as get_task does, with started (False when it was already in a session)."""
+    from . import sessions
+    t = tasks.require(core, task_id)
+    if t["state"] in ("working", "sending") and not fuzz_working(core, t):
+        scheduler.expire_leases(core)   # its lease ran out and the clock hasn't released it yet
+        t = tasks.require(core, task_id)
+    if fuzz_working(core, t):
+        doing = _fuzz_doing(core, t)
+        raise FuzzError("Fuzz is working on this right now" + (f" ({doing})" if doing else "")
+                        + ". It can be taken on once Fuzz is done. Pick something else for now.", "task_id", 409)
+    if t["state"] == "review":
+        raise FuzzError("A draft on this is waiting for the person's OK in Fuzz. They approve or change it there "
+                        "first; then it can be taken on.", "task_id", 409)
+    if t["state"] == "merged":
+        raise FuzzError(f"This was merged into task {t.get('merged_into') or 'another'}: take that one on instead.",
+                        "task_id", 409)
+    if t["state"] in ("done", "letgo"):
+        raise FuzzError(f"This is {WHERE[t['state']]} in Fuzz. If they want it back, they bring it back from "
+                        "Lineup first.", "task_id", 409)
+    started = t["state"] != "session"
+    if started:
+        with core.tx("human"):   # one command: one Undo puts it back where it was
+            if t["state"] in FROM_TRIAGE:
+                tasks.bring_back(core, t["id"], where="front", reason=f"You picked this up in {sessions.label(core)}.",
+                                 tags=())
+                if tasks.require(core, t["id"])["state"] != "triage":   # a draft came back for their OK instead
+                    raise FuzzError("A draft on this is waiting for the person's OK in Fuzz. They approve or change "
+                                    "it there first; then it can be taken on.", "task_id", 409)
+            tasks.session(core, t["id"])
+            ch = events.Changes()
+            # no launch token: no window of Fuzz's to watch, so the quiet rule brings it back if it's left open
+            ch.task(t["id"], session_launch=None, session_at=core.now_iso())
+            events.emit(core, "task.session_opened", task_id=t["id"], changes=ch,
+                        data={"client": sessions.client(core).name, "resumed": False, "from": "your own"})
+    return dict(session_get_task(core, t["id"]), started=started)
+
+
+def look_at_task(core, task_id):
+    """Any of the person's tasks, read only: its brief, sources (as ids) and recent log, and its next step."""
+    t = tasks.require(core, task_id)
+    out = dict(_task_brief(core, t), next_step=t.get("next_step"), where=WHERE.get(t["state"], t["state"]))
+    if fuzz_working(core, t):
+        out["fuzz_working"] = True
+    return out
+
+
+def read_task_source(core, task_id, source_id):
+    tasks.require(core, task_id)
+    s = core.one("SELECT * FROM sources WHERE id=? AND user_id=? AND task_id=?", (source_id, core.user_id, task_id))
+    if s is None:
+        raise FuzzError(f"Task {task_id} has no source {source_id}", "source_id", 404)
+    with core.tx("fuzz:session"):
+        events.emit(core, "source.read", task_id=task_id, data={"source_id": s["id"]})
+    return _source_content(core, s)
 
 
 # ---------------------------------------------------------------- sender
@@ -922,7 +997,7 @@ EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments",
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")
 SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
 RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
-          "add_tasks")
+          "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
 ASK = ("whoami", "who_is", "what_is", "why", "search_memory", "answer_ask")   # headless: no correct
 SPLIT = ("whoami", "get_dump", "submit_split")
 ROLES = {"split": SPLIT, "executor": EXECUTOR, "extractor": EXTRACTOR, "sender": SENDER, "session": SESSION, "recall": RECALL, "ask": ASK}
