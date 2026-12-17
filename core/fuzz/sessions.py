@@ -36,6 +36,34 @@ You have Fuzz's tools for this task (the fuzz-session server). Fuzz is where the
   If they just close the window, the task comes back to their triage with the last next step."""
 
 
+# The working tools a session started from Fuzz may use without asking, when it uses fuzz-recall (docs/work-from-claude.md).
+# Adding tasks, letting one go and due dates still ask: those are the person's decisions.
+WORKING_TOOLS = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session", "update_task",
+                 "save_file")
+
+
+def shared_instructions(task_id):
+    return f"""## Keep Fuzz up to date
+You have Fuzz's tools (the fuzz-recall server). This is Fuzz task {task_id}, already open in a working session,
+so there's no need for start_task. Fuzz is where the person tracks it, so:
+- Call get_task({task_id}) first: it has the latest log and next_step, which may be newer than this message.
+- Call log_progress at each real milestone (a decision, a draft written, a file saved, an answer found).
+- Call set_next_step whenever the next step changes, so the task shows where things stand.
+- Before the person wraps up, call end_session: done, pause (with a time to come back if they give one),
+  fuzz (Fuzz takes the next step on its own) or waiting (on a person). Ask them which, if it isn't clear.
+  If they just close the window, the task comes back to their triage with the last next step."""
+
+
+def uses_recall(core, ad=None):
+    """Whether this engine has fuzz-recall, installed by Fuzz for this store. Then a session uses it, and gets no
+    server of its own: one set of Fuzz's tools whether you start in Fuzz or in Claude. Otherwise (an install from
+    before fuzz-recall), the session's own per-task server, as before."""
+    from . import installer
+    ad = ad or client(core)
+    entry = installer.load_manifest(core).get(ad.name) or {}
+    return any(m.get("role") == "recall" for m in entry.get("mcp") or [])
+
+
 def client(core):
     """The engine's adapter. With no engine picked yet, Claude Code."""
     eng = core.config.get("engine") or {}
@@ -47,7 +75,7 @@ def label(core):
     return client(core).short
 
 
-def prompt(core, task_id):
+def prompt(core, task_id, shared=False):
     t = tasks.require(core, task_id)
     out = [f"I'm working on this task from my Fuzz queue (Fuzz task {t['id']}). Help me get it done.", "",
            f"# {t['title']}"]
@@ -73,12 +101,14 @@ def prompt(core, task_id):
     att = files.listing(core, t["id"]) + outputs.listing(core, t["id"])
     if att:
         out += ["", "## Files", *[f"- {f['name']}: {f['path']}" for f in att if f.get("path")]]
-    out += ["", INSTRUCTIONS, "", "Start by telling me, in a few lines, what you think the next step is."]
+    out += ["", shared_instructions(t["id"]) if shared else INSTRUCTIONS, "",
+            "Start by telling me, in a few lines, what you think the next step is."]
     return "\n".join(out)
 
 
-def resume_prompt(core, task_id):
-    return (f"I'm back on Fuzz task {task_id}. Call get_task for anything that changed since we stopped, then "
+def resume_prompt(core, task_id, shared=False):
+    call = f"get_task({task_id})" if shared else "get_task"
+    return (f"I'm back on Fuzz task {task_id}. Call {call} for anything that changed since we stopped, then "
             "tell me in a few lines where we are and the next step. Keep Fuzz up to date as before.")
 
 
@@ -104,11 +134,18 @@ def script(core, task_id, launch, session_id, resume=False):
     folder = os.path.join(core.home, "sessions", f"u{core.user_id}")
     os.makedirs(folder, exist_ok=True)
     base = os.path.join(folder, f"t{task_id}")
+    shared = uses_recall(core, ad)
     with open(base + ".md", "w") as f:
-        f.write(resume_prompt(core, task_id) if resume else prompt(core, task_id))
-    cfg = ad.write_run_config("session", None, base + ".mcp.json", core.home, core.user_id, task_id)
-    argv = ad.session_command(exe, "@PROMPT@", _dirs(core, task_id), mcp_config=cfg, session_id=session_id,
-                              resume=resume)
+        f.write(resume_prompt(core, task_id, shared) if resume else prompt(core, task_id, shared))
+    if shared:
+        if os.path.exists(base + ".mcp.json"):   # an older session's own server: this one doesn't load it
+            os.remove(base + ".mcp.json")
+        argv = ad.session_command(exe, "@PROMPT@", _dirs(core, task_id), session_id=session_id, resume=resume,
+                                  allow=ad.allow_names("recall", WORKING_TOOLS))
+    else:
+        cfg = ad.write_run_config("session", None, base + ".mcp.json", core.home, core.user_id, task_id)
+        argv = ad.session_command(exe, "@PROMPT@", _dirs(core, task_id), mcp_config=cfg, session_id=session_id,
+                                  resume=resume)
     cmd = " ".join('"$(cat ' + shlex.quote(base + ".md") + ')"' if a == "@PROMPT@" else shlex.quote(a) for a in argv)
     env = {"FUZZ_HOME": core.home, "FUZZ_USER": str(core.user_id), "PYTHONPATH": PKG_PARENT}
     closed = " ".join([*(f"{k}={shlex.quote(v)}" for k, v in env.items()), shlex.quote(sys.executable), "-m", "fuzz",

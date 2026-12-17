@@ -151,14 +151,16 @@ NOTE_MISSED = "You said Fuzz missed this. It's finding the message it came from.
 
 
 def capture(core, text, docs=None, actor="human", due=None, gather=False, uploading=False, missed=False,
-            deep_work=False):
+            deep_work=False, notes=None, said=None):
     """deep_work: typed in a Focus time session, so it goes straight into it, to work on now. Nothing to
     gather first (you're about to do it) and no card.
     gather: Fuzz looks the task up with its read-only tools before it reaches triage, so the card can
     show what it found. It waits as queued for Fuzz with the gather tag until then.
     missed: you say it reached you and Fuzz never made a task of it. Fuzz looks for the message whatever
     gathering is set to, and asks "Is it this one?" (missed.py).
-    uploading: the docs' files are on their way (files.attach), so Fuzz waits a little for them."""
+    uploading: the docs' files are on their way (files.attach), so Fuzz waits a little for them.
+    notes: a line of context to keep with it (from your own Claude: what the conversation knew).
+    said: the log line, in place of "You captured this task." (from your own Claude: where it came from)."""
     from . import files
     text = (text or "").strip()
     docs = [files.clean_name(d) for d in (docs or []) if d]
@@ -177,11 +179,11 @@ def capture(core, text, docs=None, actor="human", due=None, gather=False, upload
                 ask=text or None, owner="me", due=due, order_key=next_order(core),
                 variant_tags=(["gather"] if gather else []) + (["missed"] if missed else [])
                 + (["uploading"] if uploading and docs else []), created_at=now, state_changed_at=now,
-                **({"notes": NOTE_MISSED} if missed else {}),
+                **({"notes": NOTE_MISSED} if missed else {"notes": notes.strip()} if (notes or "").strip() else {}),
                 title_history=[], steps_used=0, attempts=0, deadline_level=0)
         events.emit(core, "task.captured", task_id=tid, changes=ch, data={"docs": docs, **({"missed": True} if missed else {})},
                     log=("status", NOTE_MISSED if missed else "You started this in Focus time." if deep_work
-                         else "You captured this task." if actor == "human" else "Fuzz captured this task."))
+                         else said or ("You captured this task." if actor == "human" else "Fuzz captured this task.")))
         for d in docs:   # each upload fills its row (files.attach)
             core.q("INSERT INTO sources (user_id, task_id, role, title) VALUES (?,?,?,?)",
                    (core.user_id, tid, "attachment", d))
@@ -523,6 +525,35 @@ def put_off_again(core, t):
     """You've given this task a new time often enough that its next return asks what's in the way."""
     n = (core.config.get("reschedule") or {}).get("ask_after") or 0
     return bool(n) and (t.get("reschedules") or 0) >= n
+
+
+def set_due(core, task_id, due, said, actor="human"):
+    """Your due date for a task, or none (due None). Its deadline level and time-sensitive tag move with it, in the
+    same event, so the queue reorders now and Undo puts all of it back."""
+    t = require(core, task_id)
+    if t["state"] in ("done", "letgo", "merged"):
+        raise FuzzError("This task is closed: a due date changes nothing", "task_id", 409)
+    if due == t.get("due"):
+        return None
+    with core.tx(actor):
+        ch = events.Changes()
+        lvl = due_level(core, dict(t, due=due))
+        tags = _tags(t, add=("time_sensitive",)) if lvl else _tags(t, remove=("time_sensitive",))
+        ch.task(t["id"], due=due, deadline_level=lvl, variant_tags=tags)
+        eid = events.emit(core, "task.due_set", task_id=t["id"], changes=ch, log=("status", said),
+                          data={"from": t.get("due"), "to": due})
+        cards.sync(core, t["id"])
+    return eid
+
+
+def back_for_ok(core, task_id, waiting_on=None):
+    """A working session ended on a task whose draft still waits for your OK: it comes back to review for it,
+    whatever the session's outcome, so the draft is never left behind."""
+    t = require(core, task_id)
+    f = {"waiting_on": waiting_on} if waiting_on else {}
+    return _one(core, "human", "task.came_back", t, "review",
+                ("status", "The draft is still waiting for your OK, so this is back for it."),
+                question=t.get("question") or "Is this draft okay?", order_key=next_order(core, "front"), **f)
 
 
 def bring_back(core, task_id, where="back", reason=None, type="task.came_back", actor="human", tags=("returning",),

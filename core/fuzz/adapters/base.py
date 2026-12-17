@@ -119,10 +119,15 @@ class Adapter:
         raise NotImplementedError
 
     # ---- working sessions, for Work in Claude / Work in Copilot
-    def session_command(self, exe, prompt, dirs=(), mcp_config=None, session_id=None, resume=False):
+    def session_command(self, exe, prompt, dirs=(), mcp_config=None, session_id=None, resume=False, allow=None):
         """An interactive session that starts on prompt, with dirs readable. exe: the client's path.
         mcp_config: Fuzz's session server for this task, loaded beside your own, its tools allowed without
-        asking. session_id: the conversation's id, new or (resume) one to pick up again."""
+        asking. allow: instead, tools of a Fuzz server you already have (fuzz-recall) allowed without asking,
+        named as allow_names gives them. session_id: the conversation's id, new or (resume) one to pick up again."""
+        raise NotImplementedError
+
+    def allow_names(self, role, tools):
+        """Tools of Fuzz's server for a role, as this client's allow flag names them."""
         raise NotImplementedError
 
     # ---- discovery, for `fuzz setup`

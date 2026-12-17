@@ -362,13 +362,30 @@ def _in_session(core, task_id):
     t = tasks.require(core, task_id)
     if t["state"] != "session":
         raise FuzzError(f"This task isn't open in a working session any more (it's {t['state']} in Fuzz). "
-                        "Tell the person: they can open it again from Fuzz.", "task_id", 409)
+                        "Tell the person: they can pick it up again from Fuzz, or with start_task where you have it.",
+                        "task_id", 409)
     return t
+
+
+def pending_draft(core, task_id):
+    """The draft on this task waiting for the person's OK, if any (calendar holds aside)."""
+    return core.one("SELECT * FROM drafts WHERE task_id=? AND user_id=? AND status='pending' "
+                    "AND kind NOT IN ('calendar_hold', 'calendar_remove') ORDER BY id DESC LIMIT 1",
+                    (task_id, core.user_id))
+
+
+def _with_draft(core, out, task_id):
+    d = pending_draft(core, task_id)
+    if d:
+        out["draft_waiting"] = {"kind": d["kind"], "to": d["target"], "body": (d["body"] or "")[:4000],
+                                "note": "Waiting for the person's OK in Fuzz. Approving, changing or sending it "
+                                        "happens there, not here."}
+    return out
 
 
 def session_get_task(core, task_id):
     t = _in_session(core, task_id)
-    return dict(_task_brief(core, t), next_step=t.get("next_step"))
+    return _with_draft(core, dict(_task_brief(core, t), next_step=t.get("next_step")), t["id"])
 
 
 def session_read_source(core, task_id, source_id):
@@ -441,9 +458,14 @@ def session_end(core, task_id, outcome, summary, next_step=None, come_back_at=No
                 session_at=core.now_iso())
         events.emit(core, "task.session_ended", task_id=t["id"], changes=ch,
                     log=("action", f"In {sessions.label(core)}: {summary[:500]}"), data={"outcome": outcome})
+    draft = pending_draft(core, t["id"])
+    if draft and outcome != "pause":   # the draft still waits for their OK: that comes first, whatever the outcome
+        tasks.back_for_ok(core, t["id"], waiting_on=(waiting_on or "").strip() or None)
+        return {"state": tasks.require(core, t["id"])["state"], "outcome": outcome, "draft_waiting": True,
+                "say": "The draft is still waiting for their OK, so the task is back in their triage for it."}
     if outcome == "done":
         tasks.done(core, t["id"])
-    elif outcome == "pause":
+    elif outcome == "pause":   # at its time it comes back for their OK, if a draft still waits (tasks.bring_back)
         tasks.schedule(core, t["id"], {"type": "exact", "at": at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
                        offered_only=False)
     elif outcome == "fuzz":
@@ -451,6 +473,355 @@ def session_end(core, task_id, outcome, summary, next_step=None, come_back_at=No
     else:
         tasks.wait(core, t["id"], on=waiting_on.strip())
     return {"state": tasks.require(core, t["id"])["state"], "outcome": outcome}
+
+
+# ---------------------------------------------------------------- your own Claude: finding and adding tasks
+# The fuzz-recall server, in the person's own Claude or Copilot (docs/work-from-claude.md). Reads return a few
+# short lines; adding goes the way New task does, as the person's own move.
+
+FIND_MAX = 5
+ADD_MAX = 20
+WHERE = {"triage": "in your triage", "queued": "with Fuzz, not started yet", "working": "Fuzz is working on it",
+         "review": "waiting for your OK", "sending": "being sent", "session": "open in a working session",
+         "deepwork": "in Focus time", "scheduled": "put off or booked", "waiting": "waiting on someone",
+         "parked": "parked", "done": "done", "letgo": "let go"}
+FINDABLE = tuple(s for s in WHERE)   # every state but merged
+
+
+def fuzz_working(core, t):
+    """Fuzz is actively on it: a live lease while it works or sends. A lease that ran out doesn't count."""
+    return (t["state"] in ("working", "sending") and bool(t.get("lease_owner"))
+            and (t.get("lease_until") or "") > core.now_iso())
+
+
+def _when(core, at):
+    """A time as Fuzz says it on its own ("Tomorrow at 4 PM"), never as a timestamp."""
+    return timeres.label(core, {"type": "exact", "at": at})
+
+
+def _short(core, t):
+    out = {"id": t["id"], "title": t["title"], "state": t["state"], "where": WHERE.get(t["state"], t["state"])}
+    if t.get("next_step"):
+        out["next_step"] = t["next_step"]
+    if t.get("due"):
+        out["due"] = _when(core, t["due"])
+    if t["state"] in ("scheduled", "parked") and t.get("schedule_fire_at"):
+        out["comes_back"] = _when(core, t["schedule_fire_at"])
+    if t["state"] == "waiting" and t.get("waiting_on"):
+        out["waiting_on"] = t["waiting_on"]
+    if fuzz_working(core, t):
+        out["fuzz_working"] = True
+    return out
+
+
+def _states(state):
+    if not state:
+        return [s for s in FINDABLE if s not in ("done", "letgo")]
+    wanted = [x.strip() for x in str(state).split(",") if x.strip()]
+    for x in wanted:
+        if x not in FINDABLE:
+            raise FuzzError(f"state is one or more of {', '.join(FINDABLE)}, separated by commas", "state")
+    return wanted
+
+
+def find_tasks(core, query=None, state=None, limit=FIND_MAX):
+    """The person's tasks whose words match, best match first, then in queue order. A few short lines each."""
+    from . import focus
+    rows = tasks.list_tasks(core, ",".join(_states(state)))
+    limit = max(1, min(int(limit or FIND_MAX), 20))
+    words = sorted(focus._words(query)) or [w for w in focus.norm(query).split() if w]
+    if words:
+        scored = []
+        for i, t in enumerate(rows):
+            hay = " ".join((t.get(k) or "") for k in ("title", "ask", "next_step", "summary", "notes", "context_md",
+                                                      "waiting_on")).lower()
+            n = sum(1 for w in words if w in hay)
+            if n:
+                scored.append((-n, i, t))
+        rows = [t for _, _, t in sorted(scored, key=lambda x: (x[0], x[1]))]
+    return {"tasks": [_short(core, t) for t in rows[:limit]], "more": max(0, len(rows) - limit)}
+
+
+def whats_next(core):
+    """The one task at the front of triage, in triage's own order (deadlines, focus, your energy), skipping any
+    Fuzz is working on. With nothing in triage, says so."""
+    from . import cards
+    for c, t in cards.queue(core):
+        if not t or fuzz_working(core, t):
+            continue
+        out = _short(core, t)
+        if c.get("prompt"):
+            out["question"] = c["prompt"]
+        return {"task": out}
+    return {"task": None, "say": "Nothing is waiting in your triage."}
+
+
+def my_sessions(core):
+    """Tasks open in a working session, most recently touched first, each with where it was left."""
+    rows = core.all("SELECT * FROM tasks WHERE user_id=? AND state='session' "
+                    "ORDER BY COALESCE(session_at, state_changed_at) DESC, id DESC", (core.user_id,))
+    return {"tasks": [dict(_short(core, t), since=_when(core, t.get("session_at") or t["state_changed_at"]))
+                      for t in rows]}
+
+
+def _links(i, links):
+    out = []
+    for j, x in enumerate(links or []):
+        title, link = (None, x) if isinstance(x, str) else ((x or {}).get("title"), (x or {}).get("link"))
+        link = (link or "").strip()
+        if not tasks.LINK_RE.match(link):
+            raise FuzzError(f"items[{i}].links[{j}] is a page's full http(s) address, or {{title, link}}",
+                            f"items[{i}].links[{j}]")
+        out.append(((title or "").strip() or None, link))
+    return out
+
+
+def _item(i, it):
+    if not isinstance(it, dict) or not (it.get("ask") or "").strip():
+        raise FuzzError(f"items[{i}].ask is the task, in the person's words", f"items[{i}].ask")
+    due = None
+    if it.get("due"):
+        try:
+            at = parse_iso(it["due"])
+        except (TypeError, ValueError):
+            at = None
+        if not at:
+            raise FuzzError(f"items[{i}].due is an ISO time with its UTC offset", f"items[{i}].due")
+        due = at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    context = (it.get("context") or "").strip()
+    if len(context) > 500:
+        raise FuzzError(f"items[{i}].context is a line or two, not the conversation", f"items[{i}].context")
+    return {"ask": it["ask"].strip(), "due": due, "context": context or None, "links": _links(i, it.get("links"))}
+
+
+def add_tasks(core, items, parent_task_id=None):
+    """New tasks, as if typed into New task: matched for duplicates, looked into by Fuzz first when gathering is on,
+    then in triage. Only on the person's word. All of them are one command, so one Undo takes them all back.
+    parent_task_id: follow-ups found while working on that task; they join its group.
+    Returns {added: [{id, title, duplicate_of?}], gathering}."""
+    from . import config, sessions, states
+    if not isinstance(items, list) or not items:
+        raise FuzzError("items is a list of {ask, due?, links?, context?}", "items")
+    if len(items) > ADD_MAX:
+        raise FuzzError(f"items: at most {ADD_MAX} at once", "items")
+    clean = [_item(i, it) for i, it in enumerate(items)]
+    parent = None
+    if parent_task_id is not None:
+        parent = tasks.require(core, parent_task_id)
+        if parent["state"] not in states.LIVE:
+            raise FuzzError(f"Task {parent['id']} is {WHERE.get(parent['state'], parent['state'])}: a follow-up needs "
+                            "an open task, or none", "parent_task_id")
+    said = (f"You added this from {sessions.label(core)}, as a follow-up to “{parent['title']}”." if parent
+            else f"You added this from {sessions.label(core)}.")
+    gather = config.gathers(core.config)   # as New task does (actions.capture)
+    ids = []
+    with core.tx("human"):   # one command, one undo group
+        for it in clean:
+            tid = tasks.capture(core, it["ask"], due=it["due"], gather=gather, notes=it["context"], said=said)
+            if parent:
+                ch = events.Changes()
+                ch.task(tid, parent_id=parent["id"])
+                events.emit(core, "task.notes_saved", task_id=tid, changes=ch, data={"parent_id": parent["id"]})
+                if not tasks.require(core, tid).get("group_id"):
+                    groups.join_parent(core, tid, parent["id"])
+            ids.append(tid)
+    for tid, it in zip(ids, clean):   # a link added is its own, not undoable, event: kept out of the group
+        for title, link in it["links"]:
+            tasks.add_link(core, tid, title, link, actor="human")
+    out = []
+    for tid in ids:
+        t = tasks.require(core, tid)
+        row = {"id": tid, "title": t["title"]}
+        dup = core.one("SELECT b FROM task_links WHERE a=? AND kind='possible_duplicate'", (tid,))
+        if dup:
+            row["duplicate_of"] = dup["b"]
+        out.append(row)
+    return {"added": out, "gathering": gather}
+
+
+# ---------------------------------------------------------------- your own Claude: taking a task on
+# start_task puts a task in a working session, as Work in Claude does. The session tools above (session_*) then
+# keep it current and end it; they change only a task in a session. Reading works on any task.
+
+FROM_TRIAGE = ("scheduled", "waiting", "parked")   # into a session by way of triage, as if you'd brought it back
+
+
+def _fuzz_doing(core, t):
+    """What Fuzz is doing, in its own latest line of "Done so far"."""
+    for x in events.task_log(core, t["id"], limit=20):
+        if x["actor"].startswith("fuzz"):
+            return x["text"]
+    return None
+
+
+def start_task(core, task_id):
+    """The person is working on it with you now: it moves into a working session, as Work in Claude does. Refused
+    while Fuzz is working on it (its lease is live) and for a closed task. A draft waiting for their OK stays
+    pending through the session, and the task comes back for their OK when it ends (session_end).
+    Returns the task's brief, as get_task does, with started (False when it was already in a session)."""
+    from . import sessions
+    t = tasks.require(core, task_id)
+    if t["state"] in ("working", "sending") and not fuzz_working(core, t):
+        scheduler.expire_leases(core)   # its lease ran out and the clock hasn't released it yet
+        t = tasks.require(core, task_id)
+    if fuzz_working(core, t):
+        doing = _fuzz_doing(core, t)
+        raise FuzzError("Fuzz is working on this right now" + (f" ({doing})" if doing else "")
+                        + ". It can be taken on once Fuzz is done. Pick something else for now.", "task_id", 409)
+    if t["state"] == "merged":
+        raise FuzzError(f"This was merged into task {t.get('merged_into') or 'another'}: take that one on instead.",
+                        "task_id", 409)
+    if t["state"] in ("done", "letgo"):
+        raise FuzzError(f"This is {WHERE[t['state']]} in Fuzz. If they want it back, they bring it back from "
+                        "Lineup first.", "task_id", 409)
+    started = t["state"] != "session"
+    if started:
+        with core.tx("human"):   # one command: one Undo puts it back where it was
+            if t["state"] in FROM_TRIAGE:
+                # to triage, or to review when a draft still waits for their OK: either moves on into the session
+                tasks.bring_back(core, t["id"], where="front", reason=f"You picked this up in {sessions.label(core)}.",
+                                 tags=())
+            tasks.session(core, t["id"])
+            ch = events.Changes()
+            # no launch token: no window of Fuzz's to watch, so the quiet rule brings it back if it's left open
+            ch.task(t["id"], session_launch=None, session_at=core.now_iso())
+            events.emit(core, "task.session_opened", task_id=t["id"], changes=ch,
+                        data={"client": sessions.client(core).name, "resumed": False, "from": "your own"})
+    return dict(session_get_task(core, t["id"]), started=started)
+
+
+def look_at_task(core, task_id):
+    """Any of the person's tasks, read only: its brief, sources (as ids) and recent log, and its next step."""
+    t = tasks.require(core, task_id)
+    out = dict(_task_brief(core, t), next_step=t.get("next_step"), where=WHERE.get(t["state"], t["state"]))
+    if fuzz_working(core, t):
+        out["fuzz_working"] = True
+    return _with_draft(core, out, t["id"])
+
+
+def read_task_source(core, task_id, source_id):
+    tasks.require(core, task_id)
+    s = core.one("SELECT * FROM sources WHERE id=? AND user_id=? AND task_id=?", (source_id, core.user_id, task_id))
+    if s is None:
+        raise FuzzError(f"Task {task_id} has no source {source_id}", "source_id", 404)
+    with core.tx("fuzz:session"):
+        events.emit(core, "source.read", task_id=task_id, data={"source_id": s["id"]})
+    return _source_content(core, s)
+
+
+def update_task(core, task_id, ask=None, description=None):
+    """A task you're working on together turned out to be something else: rewrite what it asks for, its description
+    (the brief, Markdown), or both. Your own Claude's call. The old text stays in the event, for the log and Undo.
+    The title and the sources stay as they are. Returns {changed}."""
+    from . import sessions
+    t = _in_session(core, task_id)
+    f, changed = {}, []
+    if ask is not None:
+        ask = ask.strip()
+        if not ask:
+            raise FuzzError("ask is what the task asks for now, in a sentence or two", "ask")
+        if ask != (t.get("ask") or ""):
+            f["ask"] = ask
+            changed.append("ask")
+    if description is not None:
+        if len(description.encode()) > tasks.CONTEXT_MAX:
+            raise FuzzError(f"description is over {tasks.CONTEXT_MAX // 1024} KB; keep it short and link out",
+                            "description")
+        if (description.strip() or None) != (t.get("context_md") or None):
+            f["context_md"] = description.strip() or None
+            changed.append("description")
+    if ask is None and description is None:
+        raise FuzzError("Give ask, description, or both", "ask")
+    if not f:
+        return {"changed": []}
+    where = sessions.label(core)
+    said = {("ask",): f"Rewrote what this asks for, in {where}. It used to say: “{(t.get('ask') or t['title'])[:200]}”",
+            ("description",): f"Rewrote its description, in {where}.",
+            ("ask", "description"): f"Rewrote what this asks for and its description, in {where}. It used to ask: "
+                                    f"“{(t.get('ask') or t['title'])[:200]}”"}[tuple(changed)]
+    with core.tx("fuzz:session"):
+        ch = events.Changes()
+        ch.task(t["id"], session_at=core.now_iso(), **f)
+        events.emit(core, "task.edited", task_id=t["id"], changes=ch, log=("action", said), data={"changed": changed})
+    return {"changed": changed}
+
+
+def _file_name(name):
+    name = (name or "").strip()
+    if not name or name.startswith(".") or "/" in name or "\\" in name or name in ("..",) or len(name) > 120:
+        raise FuzzError("name is a plain file name, like “Pricing options.md”: no folders", "name")
+    return name
+
+
+def save_file(core, task_id, name, text=None, from_path=None):
+    """Keep a file with a task you're working on together, in its folder in the person's Fuzz folder: write text,
+    or copy a file you made (from_path). Same name again: overwritten. Returns {path}."""
+    import os
+    import shutil
+    _in_session(core, task_id)
+    name = _file_name(name)
+    if (text is None) == (from_path is None):
+        raise FuzzError("Give text or from_path, not both", "text")
+    if not outputs.folder(core):
+        raise FuzzError("The person hasn't picked a Fuzz folder yet (Settings). Tell them where you saved it "
+                        "instead.", "name", 409)
+    src = None
+    if from_path is not None:
+        src = os.path.abspath(os.path.expanduser(from_path))
+        if not os.path.isfile(src):
+            raise FuzzError(f"No file at {from_path}", "from_path", 404)
+    d = outputs.task_dir(core, task_id, create=True)
+    path = os.path.join(d, name)
+    if src:
+        if os.path.abspath(path) != src:
+            shutil.copyfile(src, path)
+    else:
+        with open(path, "w") as f:
+            f.write(text)
+    outputs.record(core, task_id, actor="fuzz:session")
+    return {"path": path}
+
+
+# ---------------------------------------------------------------- your own Claude: your decisions, on your word
+# Letting a task go and its due date are the person's decisions. Their own Claude makes them only when they say so,
+# on any of their tasks, written as their own move, with Undo. Not while Fuzz is working on it.
+
+def _yours_to_change(core, task_id):
+    t = tasks.require(core, task_id)
+    if fuzz_working(core, t):
+        doing = _fuzz_doing(core, t)
+        raise FuzzError("Fuzz is working on this right now" + (f" ({doing})" if doing else "")
+                        + ". Once it's done, this can change.", "task_id", 409)
+    if t["state"] in ("done", "letgo", "merged"):
+        raise FuzzError(f"This is already {WHERE.get(t['state'], 'merged into another task')} in Fuzz.", "task_id", 409)
+    return t
+
+
+def let_task_go(core, task_id, why=None):
+    """The person said to let it go. Returns {state}."""
+    from . import sessions
+    t = _yours_to_change(core, task_id)
+    why = (why or "").strip()[:300]
+    said = f"You let this go, in {sessions.label(core)}." + (f" {why}" if why else "")
+    tasks.let_go(core, t["id"], why=said)
+    return {"state": tasks.require(core, t["id"])["state"]}
+
+
+def set_task_due(core, task_id, due=None):
+    """The person gave the task a due date, or said it has none (due empty). A bare date means 5 PM that day, their
+    time; a time without an offset is their time too. Returns {due} in their words."""
+    from . import sessions
+    t = _yours_to_change(core, task_id)
+    if (due or "").strip():
+        d = due.strip()
+        at = timeres.local_iso(core, d + "T17:00" if len(d) == 10 else d, "due")
+    else:
+        at = None
+    label = _when(core, at) if at else None
+    said = (f"You set it due {label[0].lower() + label[1:]}, in {sessions.label(core)}." if at
+            else f"You said this has no due date, in {sessions.label(core)}.")
+    tasks.set_due(core, t["id"], at, said)
+    return {"due": label}
 
 
 # ---------------------------------------------------------------- sender
@@ -769,10 +1140,12 @@ def report_calendar(core, slots, holds=None, one_on_ones=None):
         out["one_on_ones"] = things.report_one_on_ones(core, one_on_ones)
     return out
 EXTRACTOR = ("whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
-             "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples")
+             "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples", "submit_me")
 SENDER = ("whoami", "claim_next_send", "mark_sent", "send_failed")
 SESSION = ("get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session")
-RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct")
+RECALL = ("whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
+          "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source", "end_session",
+          "update_task", "save_file", "let_go", "set_due")
 ASK = ("whoami", "who_is", "what_is", "why", "search_memory", "answer_ask")   # headless: no correct
 SPLIT = ("whoami", "get_dump", "submit_split")
 ROLES = {"split": SPLIT, "executor": EXECUTOR, "extractor": EXTRACTOR, "sender": SENDER, "session": SESSION, "recall": RECALL, "ask": ASK}

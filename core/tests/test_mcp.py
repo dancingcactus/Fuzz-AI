@@ -20,8 +20,10 @@ EXECUTOR = {"whoami", "claim_next_task", "get_task", "read_source", "add_source"
 EXTRACTOR = {"whoami", "get_cursors", "submit_signals", "get_pending_judgments", "submit_verdicts", "get_lookups",
              "submit_facts", "submit_knowledge", "get_fact_pairs", "judge_fact_pairs", "submit_writing_samples",
              "submit_me"}
-RECALL = {"whoami", "who_is", "what_is", "why", "search_memory", "correct"}
-ASK = RECALL - {"correct"} | {"answer_ask"}
+RECALL = {"whoami", "who_is", "what_is", "why", "search_memory", "correct", "find_tasks", "whats_next", "my_sessions",
+          "add_tasks", "start_task", "get_task", "read_source", "log_progress", "set_next_step", "add_source",
+          "end_session", "update_task", "save_file", "let_go", "set_due"}
+ASK = {"whoami", "who_is", "what_is", "why", "search_memory", "answer_ask"}   # read-only: no correct, no tasks
 
 
 def run(coro):
@@ -45,6 +47,11 @@ class RoleScoping(CoreCase):
         self.assertEqual(run(tool_names(mcp_server.build(self.core, "extractor"))), EXTRACTOR)
         self.assertEqual(run(tool_names(mcp_server.build(self.core, "recall"))), RECALL)
         self.assertEqual(run(tool_names(mcp_server.build(self.core, "ask"))), ASK, "a headless ask can't correct")
+
+    def test_each_roles_list_names_the_tools_its_server_has(self):
+        for role, names in tools.ROLES.items():
+            srv = mcp_server.build(self.core, role, task_id=tasks.capture(self.core, "x") if role == "session" else None)
+            self.assertEqual(run(tool_names(srv)), set(names), role)
 
     def test_no_tool_reaches_outside(self):
         for name in EXECUTOR | EXTRACTOR:
