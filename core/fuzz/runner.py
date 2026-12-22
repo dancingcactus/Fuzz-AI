@@ -12,7 +12,7 @@ import subprocess
 import threading
 import time
 
-from . import adapters, config, files, outputs, runs, scheduler, usage
+from . import adapters, config, connectors, files, outputs, runs, scheduler, usage
 from .db import FuzzError
 from .roles import scripted
 
@@ -108,6 +108,8 @@ def _headless(core, adapter, role, rid, model, task_id, verbose, say, ask=None):
         os.makedirs(out, exist_ok=True)
     if role == "sender":   # the connector tools you allowed for sending, as this client names them
         send_tools = list(((core.config.get("send") or {}).get("tools") or {}).get(adapter.name) or [])
+        if send_tools:   # and, to find who a draft is to, the Slack searches you allowed for lookups
+            send_tools += [t for t in connectors.recipient_lookups(core, adapter.name) if t not in send_tools]
         files_dir = out    # it may attach what the executor saved there
     if role in ("executor", "extractor"):   # the ones you allowed for looking things up: Slack, mail, docs
         read_tools = list(((core.config.get("read") or {}).get("tools") or {}).get(adapter.name) or [])

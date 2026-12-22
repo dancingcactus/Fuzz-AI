@@ -589,7 +589,8 @@ are the same, so this costs nothing extra, but headless runs come first.
 - **Why a separate role.** The executor reads untrusted source material, so it never holds a send
   tool. The sender reads only drafts you approved. Its headless run loads your own MCP servers and
   connectors (the one run without `--strict-mcp-config`) but may call only Fuzz's sender tools and the
-  connector tools you list in `send.tools.<client>`. With none listed, every draft comes back unsent.
+  connector tools you list in `send.tools.<client>`, plus the Slack user and channel searches in
+  `read.tools`, to find the ID of who a draft is to. With no send tools listed, every draft comes back unsent.
 - **Never twice.** If a send run stops partway with the lease held, the task comes back to `review`
   asking you to check whether it went out. Fuzz never retries a send on its own.
 - **Undo** takes an approval back until the sender claims it. After `task.sent`, nothing can.

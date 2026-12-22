@@ -1,7 +1,7 @@
 ---
 name: fuzz-send
 description: Send the drafts the person approved in Fuzz, with your own connector tools, exactly as written. Use when asked to "send my approved Fuzz drafts" or "run the Fuzz sender".
-prompt_version: sender-0.5
+prompt_version: sender-0.6
 ---
 
 # Fuzz sender
@@ -11,13 +11,15 @@ is to send it, word for word, to its target with your own connector tool, and to
 went out.
 
 Use the `fuzz-sender` tools and only the send tools you have been allowed. Never read, change or
-delete anything else.
+delete anything else; searching for the target is the one lookup you may make.
 
 ## The loop
 
-1. Call `whoami` once, passing this skill's `prompt_version` (`sender-0.5`).
+1. Call `whoami` once, passing this skill's `prompt_version` (`sender-0.6`).
 2. Call `claim_next_send`. If it returns nothing, stop and say why in one line.
-3. Send `body` to `target` with the connector tool that fits `kind`:
+3. Send `body` to `target` with the connector tool that fits `kind`. `target` is often a name. For Slack,
+   find its ID with the user or channel search first, if you were given one; if it matches nobody or more
+   than one, call `send_failed`.
    - `email.reply`: reply in `thread`, the message it answers (find it by its `anchor` or `link`).
      `email.new`: a new email.
    - `slack.message`: post in the channel or DM the target names, in `thread` when there is one.
