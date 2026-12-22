@@ -250,6 +250,30 @@ test('Settings and New task follow the label pattern', async () => {
   assert.equal((await label()).text, 'New · Back to the Guide');
 });
 
+test('Esc on New goes back to the page it was opened from, also after capturing', async () => {
+  const at = (h) => page.waitForFunction((x) => location.hash === x && document.body.dataset.view === x.slice(2), h);   /* the page, not only its address */
+  await open('#/tasks');
+  await page.keyboard.press('n'); await at('#/capture');
+  await page.fill('#cap-text', 'Water the plants');
+  await page.keyboard.press('Control+Enter');
+  await page.waitForFunction(() => Store.queue().some(i => i.title === 'Water the plants'));
+  await page.keyboard.press('Escape'); await at('#/tasks');
+  /* Triage comes back to the same card */
+  await page.evaluate(() => App.navigate('#/triage')); await page.locator('#card h2').first().waitFor();
+  const card = await page.locator('#card h2').first().textContent();
+  await page.keyboard.press('n'); await at('#/capture');
+  await page.keyboard.press('Escape'); await at('#/triage');
+  await page.waitForFunction((t) => { const h = document.querySelector('#card h2'); return h && h.textContent === t; }, card);
+  /* New from Settings: back to Settings, and from there to where you were before both */
+  await page.evaluate(() => App.navigate('#/settings')); await at('#/settings');
+  await page.keyboard.press('n'); await at('#/capture');
+  await page.keyboard.press('Escape'); await at('#/settings');
+  await page.keyboard.press('Escape'); await at('#/triage');
+  /* opened directly: the Guide */
+  await page.goto('about:blank'); await open('#/capture');
+  await page.keyboard.press('Escape'); await at('#/guide');
+});
+
 test('Keys and help opens the page’s own key guide, or the short list', async () => {
   await open('#/guide');
   await page.click('#menubtn');

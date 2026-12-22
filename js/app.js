@@ -30,7 +30,9 @@
   var prefs = { theme: 'terracotta', mode: 'auto', contrast: 'standard', codeFont: 'jetbrains', calm: false };
   var current = null, currentName = null, currentKey = null, tempCalm = false, reduce = false, here = { name: 'guide', arg: null, params: {} };
   /* The theme on screen: your pick, or with Random, today's pick */
-  var shown = 'terracotta', backFrom = null;
+  var shown = 'terracotta';
+  /* Settings and New are side trips: the page each was opened from, so leaving goes back there */
+  var cameFrom = { settings: null, capture: null };
 
   function load() {
     try { var p = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (p) prefs = Object.assign(prefs, p); } catch (e) { /* storage can be blocked */ }
@@ -56,8 +58,8 @@
     tempCalm: function (on) { tempCalm = !!on; Fuzz.setCalm(prefs.calm || tempCalm || reduce); },
     prefs: function () { return prefs; },
     navigate: function (hash) { location.hash = hash; },
-    /* Leave Settings for whatever you were doing before it */
-    leaveSettings: function () { App.navigate(backFrom && backFrom !== '#/settings' ? backFrom : '#/guide'); },
+    /* Leave Settings or New for whatever you were doing before it; the Guide if it was opened directly */
+    goBack: function () { App.navigate(cameFrom[currentName] || '#/guide'); },
     refresh: function () {
       if (currentName === 'triage' && TriageView) TriageView.refresh();
       else if (current && ROUTES[currentName] && ROUTES[currentName].place === 'guide' && current.refresh) current.refresh();   /* keeps the pick and a link's time */
@@ -315,6 +317,15 @@
     var dw = DeepWork.label && DeepWork.label();
     return (ROUTES[name].place === 'guide' && dw && (dw.session || dw.wrap) ? 'Focus time' : ROUTES[name].title) + ' · Fuzz';
   }
+  /* Remember where Settings or New was opened from */
+  function noteOrigin(from) {
+    var to = parse(location.hash).name, was = parse(from).name;
+    if (!(to in cameFrom) || was === to) return;
+    /* Coming back from the other one (Settings, N, Esc) isn't a new visit: the two would send you round in a circle */
+    if (was in cameFrom && cameFrom[was] && parse(cameFrom[was]).name === to) return;
+    /* The Guide's own page, not a calendar link, which could start its work again; and never the finished onboarding */
+    cameFrom[to] = ROUTES[was].place === 'guide' || was === 'welcome' ? '#/guide' : from;
+  }
   function route(force) {
     var info = parse(location.hash), name = info.name, key = location.hash;
     if (!force && key === currentKey) return;
@@ -378,9 +389,7 @@
     Onboard.start().then(function (hash) {
       if (hash && location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
       window.addEventListener('hashchange', function (e) {
-        /* Remember where Settings was opened from, so leaving it goes back there */
-        var from = (e.oldURL || '').split('#')[1];
-        if (from && from.indexOf('/settings') !== 0) backFrom = '#' + from;
+        noteOrigin('#' + ((e.oldURL || '').split('#')[1] || ''));
         route(false);
       });
       route(true);

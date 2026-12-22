@@ -501,7 +501,7 @@
     if (startSeries) Fuzz.say('Say what the series is about. I’ll gather what goes with it, and you check it in Triage.', { type: false });
     unsub = Store.on(function () { paintList(); });
     timer = setInterval(paintList, 2000);
-    /* Esc goes back to Triage (an open popover takes Escape first, in app.js). */
+    /* Esc goes back to the page New was opened from (an open popover takes Escape first, in app.js). */
     escKey = function (e) {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
       e.preventDefault();
@@ -509,7 +509,7 @@
       if (plusOpen) { closePlus(true); return; }
       if (review) { backToWords(); return; }   /* back from Fuzz's split to your words */
       /* Escape stops listening first, keeping what was heard */
-      if (Dictate.active()) Dictate.stop(); else App.navigate(ob && ob.back && Onboard.active() ? ob.back : '#/guide');   /* back to the Guide, like the label says */
+      if (Dictate.active()) Dictate.stop(); else if (ob && ob.back && Onboard.active()) App.navigate(ob.back); else App.goBack();
     };
     document.addEventListener('keydown', escKey);
     if (!review) ta.focus();
