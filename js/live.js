@@ -940,6 +940,8 @@
     /* The Guide: what Fuzz did on its own while you were away (at least the last two hours) */
     awaySummary: function () { return api('GET', '/away'); },
     openSession: function (id) { var it = Store.item(id); return openSession(it).catch(function (e) { Say.tell('It didn’t open: ' + e.message); }); },
+    /* What's wrong with the card on screen, kept on this machine (js/feedback.js) */
+    cardFeedback: function (body) { return api('POST', '/card-feedback', body); },
     /* Who you are: every email, name and Slack ID that is yours, so Fuzz uses either account without asking */
     saveMe: function (body) { return api('PUT', '/me', body); },
     /* Settings (js/view-settings.js): who you are, the tools Fuzz may use, the folder it may write to */

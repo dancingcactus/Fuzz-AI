@@ -296,6 +296,7 @@ class App:
             ("POST", r"/groups/(\d+)/(rename|take_out|wrap|finish_later)", self.group_action),
             ("GET", r"/cards", self.list_cards),
             ("POST", r"/cards/(\d+)/answer", self.answer),
+            ("POST", r"/card-feedback", self.card_feedback),
             ("GET", r"/undo", self.undo_list),
             ("POST", r"/undo", self.undo),
             ("GET", r"/events", self.events_since),
@@ -1064,6 +1065,12 @@ class App:
         out, follow = actions.answer_card(core, int(m.group(1)), body["option"], body.get("value"))
         self.follow(core, follow)
         return out
+
+    def card_feedback(self, core, m, body, q):
+        """What's wrong with the card on screen, kept in the store's folder with its context (card_feedback.py)."""
+        from . import card_feedback
+        return card_feedback.save(core, body.get("text"), body.get("card_id"), body.get("task_id"), body.get("page"),
+                                  task_view)
 
     def undo_list(self, core, m, body, q):
         return {"recent": events.undo_list(core)}

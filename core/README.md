@@ -157,6 +157,7 @@ POST /tasks/{id}/files?name=…  (raw body)    DELETE /tasks/{id}/files/{source_
 GET  /files/{source_id}        GET  /artifacts           GET  /artifacts/{source_id}
 GET  /cards                    POST /cards/{id}/answer {option, value?}
 GET  /undo                     POST /undo {group?}       (each command undoes on its own; see Undo)
+POST /card-feedback {text, card_id?, task_id?, page?}   (kept in the store's folder; see Feedback on a card)
 POST /checkin {answer, follow_up?}
 GET  /events?after=N           GET  /events/stream       (server-sent events; ?token= for EventSource)
 POST /signals/at_desk          POST /tick
@@ -185,6 +186,7 @@ fuzz/cards.py       card kinds, one-card-per-task bookkeeping, queue order, the 
 fuzz/answers.py     answer(card, option, value): the "what each answer writes" table
 fuzz/actions.py     the commands every interface shares (answer a card, act on a task), with their follow-ups
 fuzz/followups.py   what a command starts once committed: executor and sender runs, the kickoff's discovery
+fuzz/card_feedback.py  what you said is wrong with a card, with its context, one private file each
 fuzz/checkins.py    check-in answers (the UI decides when to ask)
 fuzz/timeres.py     anchors, labels and the Schedule options
 fuzz/scheduler.py   claim, leases, step budget, handbacks, moments, the minute tick, wake
@@ -254,6 +256,23 @@ Every human command is one undo group. `POST /undo` reverses the newest, or the 
 alone. It's refused (409, with the reason in `error`) once a later event changed a field that decides
 what the command did: Fuzz claimed the task you assigned, the draft you approved went out, or you moved
 the task again (undo that first). `GET /undo` lists recent commands with `blocked` set to that reason.
+
+## Feedback on a card
+
+The feedback button in the header asks what's wrong with the card on screen and saves your words to
+`<store>/feedback/u<user>/`, one JSON file each, readable only by you. Beside them goes a copy of what was behind the
+card right then: the card and its task, the messages it came from, the matcher's decisions, the runs that touched it
+with the end of their transcripts, the queue, and what the page showed. Nothing is sent.
+
+```bash
+fuzz feedback                          # the open ones
+fuzz feedback show 3                   # one, with everything
+fuzz feedback done 3 --note "…"        # closed; deleted 90 days later
+```
+
+In Claude Code on your own machine, in this repo, `/card-feedback` works through them. These files hold real names and messages, so
+nothing from them goes in a commit, a test or an issue (see Keeping your store out of the repo). The same box can
+open a public GitHub issue instead, which carries only the page's details, and the demo always does that.
 
 ## Check-ins
 

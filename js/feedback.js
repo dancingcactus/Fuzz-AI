@@ -1,7 +1,10 @@
-/* The feedback button in the header: opens a new GitHub issue with what the page knows filled in (version, view,
-   the card on screen, live or demo, theme, screen, recent errors), so a note to self takes one click and a sentence.
-   Loaded first in <head> so it hears errors from the very start. The repo is public: nothing here carries task
-   text, only route names, ids, counts and settings. Query values are dropped (#/work?what=… can be a task title). */
+/* The feedback button in the header.
+   Live: a box to say what's wrong. It's saved on this machine with everything about the card on screen, for an AI to
+   work from later (POST /card-feedback, core/fuzz/card_feedback.py, `fuzz feedback`). Nothing is sent anywhere.
+   Demo, or "GitHub issue" in that box: a new GitHub issue with what the page knows filled in (version, view, the
+   card's kind, live or demo, theme, screen, recent errors). The repo is public: an issue never carries task text,
+   only route names, ids, counts and settings. Query values are dropped (#/work?what=… can be a task title).
+   Loaded first in <head> so it hears errors from the very start. */
 (function () {
   var REPO = 'https://github.com/dancingcactus/Fuzz-AI';
   var MAX_ERRORS = 5;
@@ -97,6 +100,53 @@
     return REPO + '/issues/new?title=' + encodeURIComponent('[' + c.title + '] ') + '&body=' + encodeURIComponent(body);
   }
 
+  /* What's on screen, private details and all: this only ever goes to the core on this machine. Read as the box
+     opens, so a refresh behind it can't swap the card you mean. */
+  function onScreen() {
+    var h = App.here() || {}, shown = null, it = null, view = document.getElementById('view');
+    try { shown = h.name === 'triage' && TriageView.shown(); } catch (e) { /* ignore */ }
+    if (shown) it = Store.item(shown.id);
+    else if (h.name === 'work' && h.arg) it = Store.item(h.arg);
+    var c = context();
+    return { item: it || null, card: !!shown, body: {
+      card_id: (it && it.cardId) || null, task_id: (it && it.kind === 'task' && it.coreId) || null,
+      page: { route: location.hash, details: c.lines, item: it || null, text: clip(view ? view.innerText : '', 20000) } } };
+  }
+
+  function openBox(btn) {
+    var s = onScreen(), esc = UI.esc, busy = false;
+    var d = UI.dialog('<form class="dlg-in" id="fb-form"><div class="dlg-top"><h2 id="fb-h">' + (s.card ? 'What’s wrong with this card?' : 'What’s wrong?') + '</h2>' +
+      '<button type="button" class="iconbtn" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      (s.item ? '<p class="dlg-what">“' + esc(s.item.title) + '”</p>' : '') +
+      '<div><label class="sr" for="fb-text">What’s wrong</label><textarea id="fb-text" rows="4" required aria-describedby="fb-where" placeholder="What’s off, and what you’d expect instead"></textarea></div>' +
+      '<p class="meta" id="fb-where">' + (s.item ? 'I’ll keep this with everything behind it: the messages, the draft and what I did. ' : 'I’ll keep this with what’s on the page. ') + 'It stays on this computer.</p>' +
+      '<p class="fb-err" id="fb-err" role="alert" hidden></p>' +
+      '<div class="dlg-actions"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-issue title="Opens GitHub with this page’s details and none of the card’s text">Public GitHub issue instead</button></div></form>',
+      { cls: 'fb-dlg', onClose: function () { btn.focus(); } });
+    d.setAttribute('aria-labelledby', 'fb-h');
+    var ta = d.querySelector('#fb-text'), err = d.querySelector('#fb-err'), save = d.querySelector('[type="submit"]');
+    ta.focus();
+    d.querySelector('[data-close]').onclick = function () { d.close(); };
+    d.querySelector('[data-issue]').onclick = function () { window.open(issueUrl(), '_blank', 'noopener'); d.close(); };
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); d.querySelector('form').requestSubmit(); }
+    });
+    d.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = ta.value.trim(); if (busy) return;
+      if (!text) { ta.value = ''; ta.reportValidity(); return; }
+      busy = true; save.disabled = true; err.hidden = true;
+      Live.cardFeedback(Object.assign({ text: text }, s.body)).then(function () {
+        d.close(); Say.tell('Got it. I saved that on this computer.');
+      }, function (x) {   /* the box stays, with what you typed */
+        busy = false; save.disabled = false; err.hidden = false;
+        err.textContent = x instanceof TypeError ? 'That didn’t save: Fuzz’s server isn’t answering. Check that Fuzz is running, then try again.'
+          : x.status === 404 ? 'That didn’t save: Fuzz’s server is older than this page. Restart Fuzz, then try again.'
+          : 'That didn’t save: ' + x.message;
+      });
+    });
+  }
+
   window.Feedback = {
     url: issueUrl,
     errors: function () { return errors.slice(); },
@@ -104,7 +154,9 @@
     bind: function (btn) {
       refresh();
       ['pointerenter', 'focus'].forEach(function (ev) { btn.addEventListener(ev, refresh); });
-      btn.addEventListener('click', function () { window.open(issueUrl(), '_blank', 'noopener'); });
+      btn.addEventListener('click', function () {
+        if (window.Live && Live.on()) openBox(btn); else window.open(issueUrl(), '_blank', 'noopener');
+      });
     }
   };
 })();
