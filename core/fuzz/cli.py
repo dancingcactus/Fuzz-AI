@@ -301,6 +301,18 @@ def cmd_checkin(a):
     _print(checkins.record(_core(a), a.answer, a.follow_up))
 
 
+def cmd_feedback(a):
+    """What you said is wrong with a card, from the feedback button (card_feedback.py). Private: it holds your
+    messages and names, so nothing from it belongs in the repo or an issue."""
+    from . import card_feedback
+    core = _core(a)
+    if a.what == "list":
+        return _print(card_feedback.listing(core, a.all))
+    if a.id is None:
+        raise FuzzError(f"fuzz feedback {a.what} <id>", "id")
+    _print(card_feedback.get(core, a.id) if a.what == "show" else card_feedback.done(core, a.id, a.note))
+
+
 def cmd_inspect(a):
     """The inspector's JSON (read-only), the same as GET /inspect/... ."""
     from .memory import inspect, recall
@@ -792,6 +804,13 @@ def parser():
     s.add_argument("answer", choices=["good", "okay", "tired", "overloaded"])
     s.add_argument("--follow-up", choices=["take_5", "hold_rest", "quick_first"])
     s.set_defaults(fn=cmd_checkin)
+
+    s = sub.add_parser("feedback", help="what you said is wrong with a card, with its context (JSON; stays on this machine)")
+    s.add_argument("what", nargs="?", default="list", choices=["list", "show", "done"])
+    s.add_argument("id", nargs="?", type=int)
+    s.add_argument("--all", action="store_true", help="list the done ones too")
+    s.add_argument("--note", help="with done: what was changed")
+    s.set_defaults(fn=cmd_feedback)
 
     s = sub.add_parser("inspect", help="memory's inspector, read-only: entities, facts, runs, files (JSON)")
     s.add_argument("what", choices=["overview", "entities", "entity", "fact", "why-not", "run", "knowledge", "decisions",

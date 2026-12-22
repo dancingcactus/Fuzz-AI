@@ -105,8 +105,8 @@
         '<div class="undowrap"><button type="button" class="themebtn undobtn" id="undobtn" aria-expanded="false" aria-controls="undopop" aria-haspopup="dialog" disabled>' +
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="lbl">Undo</span><span class="navcount" id="undocount"></span></button>' +
         '<div class="themepop undopop" id="undopop" role="dialog" aria-label="Recent actions" hidden></div></div>' +
-        /* Feedback: a new GitHub issue with this page's details filled in (js/feedback.js) */
-        '<button type="button" class="themebtn iconbtn fbbtn" id="fbbtn" aria-label="Report a problem or idea (opens GitHub)" title="Report a problem or idea: opens a GitHub issue with this page’s details">' + ICON.note + '</button>' +
+        /* Feedback: saved on this machine with the card's context; in the demo, a new GitHub issue (js/feedback.js) */
+        '<button type="button" class="themebtn iconbtn fbbtn" id="fbbtn" aria-label="Say what’s wrong" title="Say what’s wrong with this card or page">' + ICON.note + '</button>' +
         /* The menu: the same small round button Settings used to be, with Fuzz's head on it */
         '<div class="menuwrap"><button type="button" class="themebtn iconbtn" id="menubtn" aria-haspopup="menu" aria-expanded="false" aria-controls="navmenu" aria-label="Lineup, Series, Artifacts and Settings" title="Lineup, Series, Artifacts and Settings">' + ICON.fuzz + '</button>' +
         '<div class="navmenu" id="navmenu" role="menu" aria-label="Lineup, Series, Artifacts and Settings" hidden>' +

@@ -152,7 +152,7 @@ test('a calendar link inside its block starts Focus time by itself, with no tap,
   await p.close();
 });
 
-test('the feedback button opens a GitHub issue with the page’s details, and no query values', { skip: !HAVE_UV && 'needs uv' }, async () => {
+test('Public GitHub issue has the page’s details, and no query values', { skip: !HAVE_UV && 'needs uv' }, async () => {
   await page.evaluate(() => App.navigate('#/work?until=15:00&what=Secret%20task%20title'));
   /* a failed load with a token in its URL, and a logged header: neither may reach a public issue */
   await page.evaluate(() => new Promise(res => {
@@ -164,7 +164,8 @@ test('the feedback button opens a GitHub issue with the page’s details, and no
   await page.context().route('https://github.com/**', r => { opened(r.request().url()); r.abort(); });
   await page.locator('#fbbtn').hover();
   await page.waitForFunction(() => /server `/.test(decodeURIComponent(Feedback.url())), null, { timeout: 5000 });
-  const [popup] = await Promise.all([page.context().waitForEvent('page'), page.locator('#fbbtn').click()]);
+  await page.locator('#fbbtn').click();
+  const [popup] = await Promise.all([page.context().waitForEvent('page'), page.locator('.fb-dlg [data-issue]').click()]);
   const url = new URL(await asked);
   await popup.close();
   await page.context().unroute('https://github.com/**');
@@ -178,4 +179,33 @@ test('the feedback button opens a GitHub issue with the page’s details, and no
   assert.match(body, /failed to load .*\/files\/999\?…/);
   assert.match(body, /console: \[fuzz live\] call failed: Bearer …/);
   await page.evaluate(() => App.navigate('#/'));
+});
+
+test('the feedback button saves what’s wrong with the card on this machine, with its context', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  /* a browser of its own, past the first run, with a card nothing before it has touched */
+  await api('PUT', '/onboarding', { skipped: true });
+  await api('POST', '/tasks', { text: 'Compare the two venues' });
+  const ctx = await browser.newContext(), page = await ctx.newPage();
+  await page.goto(`${base}/?token=${tok}#/triage`);
+  await page.waitForFunction(() => window.Live && Live.on() && TriageView.shown());
+  const it = await page.evaluate(() => { const i = Store.item(TriageView.shown().id); return { title: i.title, cardId: i.cardId, coreId: i.coreId }; });
+  await page.locator('#fbbtn').click();
+  assert.match(await page.locator('.fb-dlg').textContent(), /What’s wrong with this card\?/);
+  assert.ok((await page.locator('.fb-dlg .dlg-what').textContent()).includes(it.title));
+  /* a failed save keeps the box and the words */
+  await page.route('**/card-feedback', r => r.abort());
+  await page.fill('#fb-text', 'Wrong due date');
+  await page.locator('.fb-dlg [type=submit]').click();
+  await page.locator('#fb-err:not([hidden])').waitFor();
+  assert.equal(await page.inputValue('#fb-text'), 'Wrong due date');
+  await page.unroute('**/card-feedback');
+  await page.locator('#fb-text').press('Control+Enter');
+  await page.locator('.fb-dlg').waitFor({ state: 'detached' });
+  const rec = JSON.parse(readFileSync(join(home, 'feedback', 'u1', '0001.json'), 'utf8'));
+  assert.equal(rec.text, 'Wrong due date');
+  assert.deepEqual([rec.card_id, rec.task_id], [it.cardId, it.coreId]);
+  assert.equal(rec.context.card.id, it.cardId);
+  assert.ok(rec.page.text.includes(it.title) && rec.page.item.title === it.title);
+  assert.ok(!JSON.stringify(rec).includes(tok));
+  await ctx.close();
 });

@@ -791,6 +791,9 @@ dialog.dlg::backdrop { background: color-mix(in srgb, var(--ink) 48%, transparen
 .draftbox textarea { background: var(--surface); }
 .draftbox h3 { color: var(--link); }
 .draftbox .meta { margin: 0; font-size: 13px; }
+dialog.fb-dlg { max-width: 520px; }
+.fb-dlg .meta, .fb-dlg .fb-err { margin: 0; line-height: 1.5; }
+.fb-dlg .fb-err { font-weight: 600; }
 .setup-dlg { max-width: 600px; }
 .setup-dlg .dlg-in section { gap: 12px; }
 .setup-dlg .meta { margin: 0; line-height: 1.5; }
