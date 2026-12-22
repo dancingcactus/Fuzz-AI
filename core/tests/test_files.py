@@ -7,12 +7,14 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import tempfile
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 from helpers import CoreCase
 
-from fuzz import adapters, cli, doctext, events, files, http_api, runner, tasks, tools
+from fuzz import adapters, cli, connectors, doctext, events, files, http_api, runner, tasks, tools
 from fuzz.db import FuzzError, connect
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
@@ -172,6 +174,20 @@ class HeadlessRuns(CoreCase):
         self.assertNotIn(send[0], ex, "only the sender gets send tools")
         cp = adapters.get("copilot").headless_command("sender", "/tmp/run.json", send_tools=["slack(send_message)"])
         self.assertEqual([cp[i + 1] for i, x in enumerate(cp) if x == "--allow-tool"], ["fuzz-sender", "slack(send_message)"])
+
+    def test_the_sender_also_gets_the_slack_searches_you_allowed_for_lookups(self):
+        core = SimpleNamespace(home=tempfile.mkdtemp(), config={"read": {"tools": {
+            "claude-code": ["mcp__claude_ai_Slack__slack_search_users", "mcp__claude_ai_Slack__slack_search_channels",
+                            "mcp__claude_ai_Slack__slack_read_channel", "mcp__claude_ai_slite_mcp_server__search-users"],
+            "copilot": ["Slack"]}}})
+        self.assertEqual(connectors.recipient_lookups(core, "claude-code"),
+                         ["mcp__claude_ai_Slack__slack_search_channels", "mcp__claude_ai_Slack__slack_search_users"],
+                         "only finding who it's to, nothing that reads messages")
+        self.assertEqual(connectors.recipient_lookups(core, "copilot"), [], "a whole server is never passed on")
+        with open(connectors.path(core), "w") as f:
+            json.dump({"copilot": {"tools": [{"allow": "Slack(search_users)", "kind": "lookup"},
+                                             {"allow": "Slack(send_message)", "kind": "send"}]}}, f)
+        self.assertEqual(connectors.recipient_lookups(core, "copilot"), ["Slack(search_users)"])
 
     def test_the_executor_may_call_only_the_lookup_tools_you_listed(self):
         read = ["mcp__claude_ai_Glean__search"]

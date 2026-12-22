@@ -39,6 +39,8 @@ SENDS_IN = re.compile(r"(^|[_\-.])(send|post|reply|forward|postmessage|chat_post
 DELETES = re.compile(r"(^|[_\-.])(delete|remove|trash|archive|purge|destroy)([_\-.]|$)", re.I)
 RUNS = re.compile(r"(^|[_\-.])(execute|exec|run|run_tool|call_function|do_action|invoke)([_\-.]|$)", re.I)
 WIKI = re.compile(r"wiki|confluence|(^|[\s_\-.])pages?([\s_\-.]|$)", re.I)
+# The searches that turn a draft's "Tiff Skinner" or "#offsite" into the ID a Slack post needs
+RECIPIENT = re.compile(r"slack.*search_(users|channels)\)?$", re.I)
 TOKENS_PER_TOOL = 180   # a tool's name, description and schema in every run's context, roughly
 
 
@@ -187,6 +189,16 @@ def view(core, client):
             "cost": {"tools": n, "tokens": n * TOKENS_PER_TOOL,
                      "note": f"About {n * TOKENS_PER_TOOL:,} more tokens in every executor run" if n else
                      "Only Fuzz's own tools: the cheapest runs"}}
+
+
+def recipient_lookups(core, client):
+    """The Slack user and channel searches among the lookup tools you allowed: the sender gets these too,
+    since a draft names who it's to and Slack wants an ID."""
+    read, _ = chosen(core, client)
+    found = (load(core).get(client) or {}).get("tools") or []   # an entry may allow a whole server
+    allowed = read + [t["allow"] for t in found
+                      if t.get("kind") == "lookup" and any(covers(p, t["allow"]) for p in read)]
+    return sorted({a for a in allowed if RECIPIENT.search(a)})
 
 
 def choose(core, client, read=None, send=None):
