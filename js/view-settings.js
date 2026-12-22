@@ -27,7 +27,7 @@
     if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
     var t = e.target;
     if (t && (t.tagName === 'INPUT' && t.type === 'text' || t.tagName === 'TEXTAREA')) { e.preventDefault(); t.blur(); var h = root && root.querySelector('h1'); if (h) h.focus({ preventScroll: true }); return; }
-    e.preventDefault(); App.leaveSettings();
+    e.preventDefault(); App.goBack();
   }
   function backHTML() { return '<button type="button" class="linkbtn set-back" data-back="1" aria-keyshortcuts="Escape"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back<kbd aria-hidden="true">Esc</kbd></button>'; }
 
@@ -599,7 +599,7 @@
     if (b.dataset.slots) { var n = (slotsEdit || data.slots.slots) + parseInt(b.dataset.slots, 10); slotsEdit = Math.max(1, Math.min(data.slots.max, n)); repaint('slots'); return; }
     if (b.dataset.list) return listAgain();
     if (b.dataset.choose) return chooseFolder();
-    if (b.dataset.back) return App.leaveSettings();
+    if (b.dataset.back) return App.goBack();
     if (b.dataset.again) return Onboard.again();
     if (b.dataset.queue === 'reset') return App.resetDemo();
     if (b.dataset.queue === 'switch') return Live.switchAccount();
