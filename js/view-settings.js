@@ -246,7 +246,9 @@
       var on = '<p>You’re on <b>Fuzz ' + esc(here.version || '') + ' · ' + esc(buildName(here)) + '</b>' +
         (here.installed_at ? ', installed ' + esc(day(here.installed_at)) : '') + (here.kind === 'git' ? ' (a git checkout)' : '') + '.</p>';
       var news = '';
-      if (upd.error) news = '<p class="meta">' + esc(upd.error) + '. I’ll try again later.</p>';
+      if (upd.error) news = '<p class="meta">' + esc(upd.error) + (upd.retry_at
+        ? '. Check again after ' + esc(new Date(upd.retry_at * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '.</p>'
+        : '. I’ll try again later.</p>');
       else if (latest && upd.behind === 0) news = '<p class="meta">That’s the latest.</p>';
       else if (latest) {
         var n = upd.landed == null ? upd.behind : upd.landed;   /* a merged PR is one change */

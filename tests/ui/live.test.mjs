@@ -33,6 +33,8 @@ before(async () => {
   browser = await chromium.launch();
   page = await browser.newPage();
   page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
+  /* Settings checks for updates: answer here, so test runs never spend this IP's GitHub limit */
+  await page.route(/\/updates(\?|$)/, r => r.fulfill({ json: { installed: { version: '0.0.0', kind: 'git', build: 1 }, latest: { commit: 'a'.repeat(40), build: 1 }, behind: 0, changes: [], error: null, can_update: true, last: null } }));
   await page.goto(`${base}/?token=${tok}#/triage`);
   await page.waitForFunction(() => window.Live && Live.on() && Store.queue().length >= 4, null, { timeout: 180000 });
 });

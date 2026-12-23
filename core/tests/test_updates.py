@@ -5,6 +5,8 @@ import os
 import tempfile
 import time
 import unittest
+import urllib.error
+from email.message import Message
 
 from helpers import CoreCase
 
@@ -113,6 +115,34 @@ class Check(Base):
         out = updates.check(self.root, self.home)
         self.assertIn("couldn’t reach GitHub", out["error"])
         self.assertEqual(out["installed"]["build"], 480)
+
+    def refused(self, code, **headers):
+        h = Message()
+        for k, v in headers.items():
+            h[k.replace("_", "-")] = v
+
+        def fetch(url, accept="", head=False):
+            raise urllib.error.HTTPError(url, code, "rate limit exceeded", h, None)
+        updates.fetch = fetch
+        return updates.check(self.root, self.home, refresh=True)
+
+    def test_a_used_up_limit_says_when_it_resets(self):
+        self.build_file()
+        out = self.refused(403, X_RateLimit_Remaining="0", X_RateLimit_Reset="1797985521")
+        self.assertIn("limit", out["error"])
+        self.assertEqual(out["retry_at"], 1797985521)
+
+    def test_a_retry_after_is_honoured(self):
+        self.build_file()
+        before = int(time.time())
+        out = self.refused(429, Retry_After="60")
+        self.assertTrue(before + 60 <= out["retry_at"] <= int(time.time()) + 60)
+
+    def test_another_refusal_is_not_called_a_limit(self):
+        self.build_file()
+        out = self.refused(403, X_RateLimit_Remaining="12")
+        self.assertIn("couldn’t reach GitHub", out["error"])
+        self.assertNotIn("retry_at", out)
 
     def test_a_build_with_no_link_header_is_build_one(self):
         updates.fetch = lambda url, accept="", head=False: ("", {})
