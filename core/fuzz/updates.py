@@ -26,7 +26,7 @@ BRANCH = "main"
 API = f"https://api.github.com/repos/{REPO}"
 RAW = f"https://raw.githubusercontent.com/{REPO}"
 BUILD_FILE = "BUILD.json"
-CHECK_EVERY = 3600      # GitHub allows 60 unauthenticated calls an hour; a check costs two
+CHECK_EVERY = 3600      # GitHub allows 60 unauthenticated calls an hour per IP; a check costs two to four
 MAX_CHANGES = 30
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
@@ -41,6 +41,20 @@ def fetch(url, accept="application/vnd.github+json", head=False):
                                  headers={"Accept": accept, "User-Agent": "fuzz-updater"})
     with urllib.request.urlopen(req, timeout=15) as r:
         return ("" if head else r.read().decode()), dict(r.headers)
+
+
+def limit_reset(e):
+    """When GitHub will answer again (epoch seconds), if it refused because of a rate limit; else None."""
+    if not isinstance(e, urllib.error.HTTPError) or e.code not in (403, 429) or e.headers is None:
+        return None
+    try:
+        if e.headers.get("Retry-After"):
+            return int(time.time()) + int(e.headers["Retry-After"])
+        if e.headers.get("X-RateLimit-Remaining") == "0":
+            return int(e.headers["X-RateLimit-Reset"])
+    except (KeyError, ValueError):
+        pass
+    return None
 
 
 def build_of(ref):
@@ -136,7 +150,11 @@ def check(root, home, refresh=False):
             out["landed"] = len(landed) if cmp.get("ahead_by", 0) <= len(cmp.get("commits") or []) else None
             out["changes"] = landed[:MAX_CHANGES]
     except (OSError, ValueError, urllib.error.URLError) as e:
-        out["error"] = f"I couldn’t reach GitHub ({getattr(e, 'reason', None) or e})"
+        reset = limit_reset(e)
+        if reset:   # the page says the time, in its own clock's format
+            out["error"], out["retry_at"] = "GitHub’s hourly limit on update checks is used up", reset
+        else:
+            out["error"] = f"I couldn’t reach GitHub ({getattr(e, 'reason', None) or e})"
         return dict(out, last=last_update(home))
     with _mu:
         _cache[key] = (time.time(), {k: v for k, v in out.items() if k != "installed"})
