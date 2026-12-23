@@ -219,6 +219,21 @@ class Rhythm(CoreCase):
         self.assertIsNone(self.plan_card(), "no card when you always allow it")
         self.assertTrue(r["proposed"] and r["proposed"]["applied"] > 0)
 
+    def test_ask_me_again_takes_always_back_and_the_next_week_is_a_card(self):
+        self.with_calendar_tool()
+        self.read_calendar()
+        rhythm.tick(self.core)
+        self.answer_best("morning")
+        answers.answer(self.core, self.plan_card()["id"], "always_allow")
+        self.assertEqual(booking.always(self.core), {"calendar": True})
+        coming = rhythm.view(self.core)["upcoming"]
+        self.assertEqual(booking.ask_again(self.core), {"calendar": False})
+        self.assertEqual(rhythm.view(self.core)["upcoming"], coming, "what is already on your calendar stays")
+        self.clock.advance(days=8)
+        self.read_calendar(free_week()[10:] + [{"start": "2026-11-09T09:00:00Z", "end": "2026-11-09T17:00:00Z"}])
+        rhythm.tick(self.core)
+        self.assertIsNotNone(self.plan_card(), "it asks again")
+
     # ---- two weeks stay scheduled, one week added each week
     def test_nothing_new_is_proposed_until_a_week_has_passed_and_never_moves_what_is_there(self):
         self.read_calendar()
@@ -439,6 +454,12 @@ class Api(Server):
         status, got = self.req("PUT", "/rhythm", {"best": "afternoon"})
         self.assertEqual((status, got["best"]), (200, "afternoon"))
         self.assertEqual(self.req("PUT", "/rhythm", {"best": "dawn"})[0], 400)
+
+    def test_always_is_only_ever_taken_away_here(self):
+        self.assertEqual(self.req("GET", "/always"), (200, {"calendar": False}))
+        self.assertEqual(self.req("PUT", "/always", {"calendar": True})[0], 400)
+        self.assertEqual(self.req("PUT", "/always", {})[0], 400)
+        self.assertEqual(self.req("PUT", "/always", {"calendar": False}), (200, {"calendar": False}))
 
     def test_seen_is_fine_with_nothing_to_say(self):
         self.assertEqual(self.req("POST", "/rhythm/seen", {}), (200, {"ok": True}))

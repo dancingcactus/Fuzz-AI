@@ -250,6 +250,30 @@ test('Settings and New task follow the label pattern', async () => {
   assert.equal((await label()).text, 'New · Back to the Guide');
 });
 
+test('Settings shows one room at a time, each with its own link; on a phone the list comes first', async () => {
+  const shown = () => page.$$eval('.set-room', els => els.filter(e => e.offsetParent).map(e => e.dataset.in));
+  await open('#/settings');
+  assert.deepEqual(await shown(), ['look']);   /* the demo has How I look, Under the hood and Help */
+  await page.click('.set-nav [data-room="help"]');
+  assert.equal(await page.evaluate(() => location.hash), '#/settings/help');
+  assert.deepEqual(await shown(), ['help']);
+  await page.evaluate(() => App.navigate('#/settings/nowhere"]'));
+  await page.waitForFunction(() => !document.querySelector('.settings.in-room'));
+  assert.deepEqual(await shown(), ['look']);
+  const was = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    assert.deepEqual(await shown(), []);
+    await page.click('.set-nav [data-room="hood"]');
+    assert.deepEqual(await shown(), ['hood']);
+    assert.equal(await page.locator('.set-nav').isVisible(), false);
+    await page.click('.set-all');
+    await page.locator('.set-nav').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.room), 'hood');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  } finally { await page.setViewportSize(was); }
+});
+
 test('Esc on New goes back to the page it was opened from, also after capturing', async () => {
   const at = (h) => page.waitForFunction((x) => location.hash === x && document.body.dataset.view === x.slice(2), h);   /* the page, not only its address */
   await open('#/tasks');

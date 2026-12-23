@@ -185,7 +185,7 @@ def run_minutes(cfg, role):
     return lim.get(role) or DEFAULTS["budget"]["run_minutes"].get(role) or 30
 
 
-# The roles that run on a model, in the order Settings › App lists them, with what each does in plain words.
+# The roles that run on a model, in the order Settings › Under the hood lists them, with what each does in plain words.
 MODEL_ROLES = (("executor", "Working on tasks"), ("extractor", "Reading your sources for new asks"),
                ("sender", "Sending what you approved"), ("ask", "Answering your questions"),
                ("split", "Sorting what you dump"))

@@ -289,6 +289,8 @@ class App:
             ("PUT", r"/rhythm", self.rhythm_put),
             ("POST", r"/rhythm/outcome", self.rhythm_outcome),
             ("POST", r"/rhythm/seen", self.rhythm_seen),
+            ("GET", r"/always", self.always_get),
+            ("PUT", r"/always", self.always_put),
             ("GET", r"/away", self.away_get),
             ("GET", r"/slots", self.slots_get),
             ("PUT", r"/slots", self.slots_put),
@@ -487,7 +489,7 @@ class App:
         if len(question) > 500:
             raise FuzzError("question is at most 500 characters", "question")
         if not config.role_engine(core.config, "ask")[0]:
-            raise FuzzError("Fuzz needs Claude Code or Copilot to answer. Set one up in Settings › Engine.", "engine", 409)
+            raise FuzzError("Fuzz needs Claude Code or Copilot to answer. Set one up in Settings › Under the hood.", "engine", 409)
         ask_id = recall.new_ask_id()
         engine.run_now(core, "ask", ask=(ask_id, question))
         return {"ask_id": ask_id}, 202
@@ -495,7 +497,7 @@ class App:
     # ---- Dump mode (dump.py, docs/dump-mode.md): the split is a short run; nothing is made until you keep it
     def _split_run(self, core, dump_id):
         if not config.role_engine(core.config, "split")[0]:
-            raise FuzzError("Fuzz needs Claude Code or Copilot to split a dump. Set one up in Settings › Engine.",
+            raise FuzzError("Fuzz needs Claude Code or Copilot to split a dump. Set one up in Settings › Under the hood.",
                             "engine", 409)
         engine.run_now(core, "split", ask=(str(dump_id), ""))
 
@@ -503,7 +505,7 @@ class App:
         """{text, deep_work?, review?}: keep the text and start the split. Poll GET /dumps/<id>. The items are made as
         soon as the split comes back (a best guess, one Undo takes them back), unless review is set: then it waits for you."""
         if not config.role_engine(core.config, "split")[0]:
-            raise FuzzError("Fuzz needs Claude Code or Copilot to split a dump. Set one up in Settings › Engine.",
+            raise FuzzError("Fuzz needs Claude Code or Copilot to split a dump. Set one up in Settings › Under the hood.",
                             "engine", 409)
         dump_id = dump.start(core, body.get("text"), deep_work=bool(body.get("deep_work")), review=bool(body.get("review")))
         if body.get("review"):
@@ -738,7 +740,7 @@ class App:
         return {"people": things.people_with_things(core)}
 
     def people_settings(self, core, m, body, q):
-        """Settings › People: whether Fuzz reads 1:1 transcripts from Google Meet."""
+        """Settings › What I can do: whether Fuzz reads 1:1 transcripts from Google Meet."""
         from . import things
         if body and "read_transcripts" in body:
             things.set_transcripts(core, bool(body["read_transcripts"]))
@@ -1252,6 +1254,18 @@ class App:
         from . import rhythm
         return rhythm.outcome(core, body.get("minutes"), bool(body.get("finished")))
 
+    def always_get(self, core, m, body, q):
+        """What you answered "always" to (Settings, What I can do)."""
+        from . import booking
+        return booking.always(core)
+
+    def always_put(self, core, m, body, q):
+        """{calendar: false}: ask me again. Saying always happens on a card, where you can see what it covers."""
+        from . import booking
+        if body.get("calendar") is not False:
+            raise FuzzError("calendar can only be set to false here; you say always on a card", "calendar")
+        return booking.ask_again(core)
+
     def away_get(self, core, m, body, q):
         """For the Guide: what Fuzz did on its own while you were away (at least the last two hours)."""
         from . import away
@@ -1297,7 +1311,7 @@ class App:
     MODEL_ALIASES = {"claude-code": ["opus", "sonnet", "haiku"]}
 
     def models_get(self, core, m, body, q):
-        """Settings › App's per-role model: for the app Fuzz works through, each role's model ("" is the
+        """Settings › Under the hood's per-role model: for the app Fuzz works through, each role's model ("" is the
         default: what config.role_default gives, "" being the app's own), and names to suggest."""
         cfg = core.config
         client = (cfg.get("engine") or {}).get("client")

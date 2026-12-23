@@ -49,7 +49,7 @@ test('live cards carry the core’s categories', { skip: !HAVE_UV && 'needs uv' 
 });
 
 test('Settings → Who comes first saves to the core', { skip: !HAVE_UV && 'needs uv' }, async () => {
-  await page.evaluate(() => App.navigate('#/settings'));
+  await page.evaluate(() => App.navigate('#/settings/know'));
   await page.locator('#vip-manager').waitFor({ timeout: 15000 });
   await page.fill('#vip-manager', 'Priya Raman');
   await page.fill('#vip-people', 'Marcus, elena@acme.example');
@@ -60,7 +60,7 @@ test('Settings → Who comes first saves to the core', { skip: !HAVE_UV && 'need
 });
 
 test('Settings → Focus time says what is tracked, and saves when you get things done to the core', { skip: !HAVE_UV && 'needs uv' }, async () => {
-  await page.evaluate(() => App.navigate('#/settings'));
+  await page.evaluate(() => App.navigate('#/settings'));   /* Your day is the first room */
   await page.locator('#sec-rhythm').waitFor({ timeout: 15000 });
   const text = await page.locator('#sec-rhythm').textContent();
   assert.match(text, /What I keep track of/);
@@ -72,11 +72,11 @@ test('Settings → Focus time says what is tracked, and saves when you get thing
   await page.evaluate(() => App.navigate('#/'));
 });
 
-test('Settings → App picks a model for each role, kept for that app', { skip: !HAVE_UV && 'needs uv' }, async () => {
+test('Settings → Under the hood picks a model for each role, kept for that app', { skip: !HAVE_UV && 'needs uv' }, async () => {
   const cfgPath = join(home, 'config.json'), was = readFileSync(cfgPath, 'utf8');
   writeFileSync(cfgPath, JSON.stringify({ ...JSON.parse(was), engine: { client: 'claude-code', model: null } }));
   try {
-    await page.evaluate(() => App.navigate('#/settings'));
+    await page.evaluate(() => App.navigate('#/settings/hood'));
     await page.locator('#model-extractor').waitFor({ timeout: 15000 });
     assert.match(await page.locator('#sec-models').textContent(), /Reading your sources for new asks/);
     assert.equal(await page.locator('#model-executor option[value="opus"]').textContent(), 'Opus (recommended)');
@@ -96,6 +96,56 @@ test('Settings → App picks a model for each role, kept for that app', { skip: 
     writeFileSync(cfgPath, was);
     await page.evaluate(() => App.navigate('#/'));
   }
+});
+
+test('Settings: moving between rooms keeps what you typed, and a pick of slots or transcripts saves at once', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  await page.evaluate(() => App.navigate('#/settings/know'));
+  await page.locator('#me-names').waitFor({ timeout: 15000 });
+  await page.fill('#me-names', 'Sam, half-typed');
+  await page.click('.set-nav [data-room="hood"]');
+  await page.locator('#sec-slots').waitFor();
+  assert.equal(await page.locator('#me-names').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'room-hood-h');
+  await page.click('#sec-slots [data-more]');
+  await page.click('#sec-slots [data-slots="6"]');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#said-slots').textContent));
+  assert.equal((await api('GET', '/slots')).slots, 6);
+  await page.click('#sec-slots [data-slots="2"]');
+  await page.waitForFunction(() => /up to 2/.test(document.querySelector('#said-slots').textContent));
+  await page.click('.set-nav [data-room="do"]');
+  await page.check('#set-transcripts');
+  await page.waitForFunction(() => /^On/.test(document.querySelector('#said-transcripts').textContent));
+  assert.deepEqual(await api('GET', '/people/settings'), { read_transcripts: true });
+  await page.uncheck('#set-transcripts');
+  await page.waitForFunction(() => /^Off/.test(document.querySelector('#said-transcripts').textContent));
+  await page.click('.set-nav [data-room="know"]');
+  assert.equal(await page.inputValue('#me-names'), 'Sam, half-typed');
+  await page.evaluate(() => App.navigate('#/'));
+  assert.deepEqual(page.errors, []);
+});
+
+test('Settings: what you said always to is listed, and Ask me again takes it back; a waiting lesson puts a dot on its room', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  const p = await browser.newPage();
+  const errors = []; p.on('pageerror', e => errors.push(e.message));
+  let always = true, waiting = 'proposed';
+  await p.route('**/always', r => { if (r.request().method() === 'PUT') { assert.deepEqual(r.request().postDataJSON(), { calendar: false }); always = false; } r.fulfill({ json: { calendar: always } }); });
+  await p.route('**/lessons', r => r.fulfill({ json: { lessons: [{ id: 1, kind: 'skip', surface: 'extract', rule: 'Build alerts aren’t asks', status: waiting }, { id: 2, kind: 'rule', surface: 'draft', rule: 'No sign-off in Slack', status: 'active' }] } }));
+  await p.route('**/lessons/1/use', r => { waiting = 'active'; r.fulfill({ json: {} }); });
+  await p.goto(`${base}/?token=${tok}#/settings/do`);
+  await p.locator('[data-always]').waitFor({ timeout: 30000 });
+  assert.match(await p.textContent('#sec-rhythm'), /You said always/);
+  await p.click('[data-always]');
+  await p.waitForFunction(() => /Nothing yet/.test(document.querySelector('#sec-always').textContent));
+  assert.match(await p.textContent('#sec-rhythm'), /Every one asks first/);
+  assert.equal(await p.locator('.set-nav .set-dot').count(), 1);
+  await p.click('.set-nav [data-room="know"]');
+  assert.equal(await p.locator('[data-in="know"] .set-sec').first().getAttribute('id'), 'sec-learned');   /* what waits comes first */
+  assert.match(await p.textContent('#sec-voice'), /No sign-off in Slack/);
+  assert.doesNotMatch(await p.textContent('#sec-learned'), /No sign-off in Slack/);
+  await p.click('#sec-learned [data-lesson="use"]');
+  await p.waitForFunction(() => !document.querySelector('.set-nav .set-dot'));
+  assert.deepEqual(errors, []);
+  await p.close();
 });
 
 test('a tired check-in holds the rest in the core, and a few more brings a stretch back', { skip: !HAVE_UV && 'needs uv' }, async () => {

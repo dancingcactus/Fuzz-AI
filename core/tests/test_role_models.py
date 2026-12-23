@@ -1,4 +1,4 @@
-"""A model per role, chosen in Settings › App: kept per app, so switching apps never hands one app another's model."""
+"""A model per role, chosen in Settings › Under the hood: kept per app, so switching apps never hands one app another's model."""
 
 from test_http import Server
 

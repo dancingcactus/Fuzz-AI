@@ -116,7 +116,7 @@ js/view-*.js        Triage, Lineup, New task
 js/onboarding.js    the first run and the setup cards (its order is core/fuzz/sitting.py)
 js/pointer.js       the ring and bubble Fuzz points with
 js/reveal.js        the slow reveal: offers and the later tips, after the first run
-js/view-settings.js Settings: about you, the app, working hours, what Fuzz can read, send and change, files, look
+js/view-settings.js Settings: six rooms (#/settings/<room>): your day, what I can do, what I know about you, look, under the hood, help
 js/notify.js        Fuzz speaks: notices and Undo (no toasts)
 js/feedback.js      the feedback button: saved on this machine with the card's context (live), or a GitHub issue
 js/progress.js      the segmented triage progress bar

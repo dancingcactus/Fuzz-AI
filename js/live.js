@@ -932,9 +932,12 @@
     /* How a Focus time session went, so the block it was in can be judged productive (core/fuzz/rhythm.py) */
     rhythm: function () { return api('GET', '/rhythm'); },
     rhythmSet: function (best) { return api('PUT', '/rhythm', { best: best }); },
-    /* Settings › People: whether Fuzz reads 1:1 transcripts (core/fuzz/things.py) */
+    /* Settings › What I can do: whether Fuzz reads 1:1 transcripts (core/fuzz/things.py) */
     peopleSettings: function () { return api('GET', '/people/settings'); },
     peopleSet: function (body) { return api('PUT', '/people/settings', body); },
+    /* What you answered "always" to; askAgain takes back your calendar's (core/fuzz/booking.py) */
+    always: function () { return api('GET', '/always'); },
+    askAgain: function () { return api('PUT', '/always', { calendar: false }); },
     rhythmSeen: function () { return api('POST', '/rhythm/seen', {}).catch(function () {}); },
     rhythmOutcome: function (minutes, finished) { return api('POST', '/rhythm/outcome', { minutes: minutes, finished: !!finished }); },
     /* The Guide: what Fuzz did on its own while you were away (at least the last two hours) */

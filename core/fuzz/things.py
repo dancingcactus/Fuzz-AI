@@ -777,7 +777,7 @@ def settings(core):
 
 
 def set_transcripts(core, on):
-    """Settings › People: on is the same grant as Yes, for my 1:1s; off revokes it. One already being read is
+    """Settings › What I can do: on is the same grant as Yes, for my 1:1s; off revokes it. One already being read is
     still read; the next isn't."""
     if on == _granted(core):
         return settings(core)

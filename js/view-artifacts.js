@@ -68,7 +68,7 @@
     if (failed) { root.innerHTML = head + '<p class="lempty">Fuzz couldn’t list your files: ' + esc(failed) + '</p>'; return; }
     if (!items) { root.innerHTML = head + '<p class="lempty">Looking in your Fuzz folder…</p>'; return; }
     if (folder === null && !items.length) {   /* Fuzz's memory still lists its Knowledge files without one */
-      root.innerHTML = head + '<div class="empty aempty"><p>Fuzz has nowhere to write files yet. Pick a folder and he’ll keep each task’s documents there.</p><a class="btn small linklike" href="#/settings">Pick a folder in Settings</a></div>';
+      root.innerHTML = head + '<div class="empty aempty"><p>Fuzz has nowhere to write files yet. Pick a folder and he’ll keep each task’s documents there.</p><a class="btn small linklike" href="#/settings/do">Pick a folder in Settings</a></div>';
       return;
     }
     if (!items.length) {
