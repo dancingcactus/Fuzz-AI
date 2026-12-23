@@ -253,9 +253,9 @@ works it out from what has happened (the first step still pending) and from the 
 - **Later tips** are said by Fuzz, once each, a moment after the card they belong to arrives, and only if you're still on it. The Undo tip
   now says Undo takes back what you did in Fuzz, not something already sent.
 - **Settings** (`#/settings`, `js/view-settings.js`, the gear in the header; Escape or Back returns to the page it was opened from)
-  replaces the four-step wizard with one page of sections, each saved on its own: About you; App; Working hours; What Fuzz can read, send
-  and change; Where Fuzz saves files; Look and feel; Your queue; and Show me around again. In the demo the page has only Look and feel, Demo
-  and the tour.
+  replaces the four-step wizard with six rooms, one on screen at a time, each with its own link: Your day (`#/settings/day`), What I
+  can do (`do`), What I know about you (`know`), How I look (`look`), Under the hood (`hood`) and Help (`help`, with the tips and Show me
+  around again). On a phone the list of rooms comes first. In the demo there's only How I look, Under the hood and Help.
 - **Tests.** `core/tests/test_first_sitting.py` (Triage time, Dump mode, the cards, saved steps; Undo takes all of Triage time back),
   `tests/ui/first-sitting.test.mjs` (the whole sitting in a browser against a real core, a no-op `claude`, both calendar paths, no dump
   tasks, the wait, Undo, reduced motion; closing and reopening at each step) and `tests/ui/onboarding.test.mjs` (the demo's shorter
@@ -266,7 +266,7 @@ Not built yet:
 - **Send tools when the first draft is approved.** Approving still works as before; the sender hands a draft back when no send tools are
   allowed. The guided setup in Settings picks them.
 - **Identity from a connector.** Other emails and Slack IDs are no longer asked up front, but nothing reads them from a connector yet, so
-  they still come from Settings › About you or `fuzz me add`.
+  they still come from Settings › What I know about you or `fuzz me add`.
 - **The rest of the slow reveal,** and the pointers for it: park, series, look-back, Dump again on an empty queue.
 - **A rapid-fire Dump variant, and the executor doing the split** (see below).
 - **Trying it with someone who has ADHD.** No one has tried the flow, and the tip wording hasn't been tried with real users.

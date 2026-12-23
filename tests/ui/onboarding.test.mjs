@@ -143,10 +143,10 @@ test('the slow reveal points at the park control after a few cards, and says why
   assert.equal(await page.locator('#parkbtn.onb-spot').count(), 1);
 });
 
-test('Settings has "What else can Fuzz do?" as a plain reference, with no badges or counts', async () => {
-  await at('dump', '#/settings');
+test('Settings › Help has the tips as a plain reference, with no badges or counts', async () => {
+  await at('dump', '#/settings/help');
   await page.evaluate(() => localStorage.setItem('fuzz.onboarding.v1', JSON.stringify({ step: 'done', done: true, needed: false, tips: [], setup: {} })));
-  await page.goto(`http://127.0.0.1:${PORT}/#/settings`);
+  await page.goto(`http://127.0.0.1:${PORT}/#/settings/help`);
   const sec = page.locator('#sec-practices');
   await sec.waitFor();
   assert.equal(await sec.locator('li').count(), 17);

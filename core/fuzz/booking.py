@@ -358,6 +358,29 @@ def answer_hold(core, card, option):
                     log=("status", f"You approved it. Fuzz will {what} your calendar."))
 
 
+# ---------------------------------------------------------------- what you answered "always" to (Settings, What I can do)
+
+def always(core):
+    """{calendar}: whether Fuzz adds holds, Focus time and Triage time to your own calendar without asking."""
+    from . import drafts
+    return {"calendar": drafts.has_grant(core, "calendar", "own")}
+
+
+def ask_again(core):
+    """Take back "always" for your own calendar: the next hold or plan is a card again. What is already on your
+    calendar, or on its way there, stays. Only a card gives it, so this only ever takes it away."""
+    from . import events
+    if always(core)["calendar"]:
+        with core.tx("human"):
+            ch = events.Changes()
+            for g in core.all("SELECT id FROM grants WHERE user_id=? AND scope='calendar' AND resource='own' AND kind!='revoked'",
+                              (core.user_id,)):
+                ch.grant(g["id"], kind="revoked")
+            events.emit(core, "permission.denied", changes=ch, data={"resource": "calendar:own", "on": False},
+                        log=("status", "I’ll ask before I add anything to your calendar."))
+    return always(core)
+
+
 # ---------------------------------------------------------------- before, during and after the block
 
 PREP = ("Your booked block starts soon. Turn what you found into a step-by-step checklist at the top of the "

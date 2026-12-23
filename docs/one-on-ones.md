@@ -182,7 +182,7 @@ other choices, so changing one is visibly a tap (storyboard round 2):
 Nothing goes to Dana from this card.
 
 **Recaps are a setting, off by default.** (Decided 2026-12-15, storyboard round 1.) With **Draft a recap
-after each 1:1** turned on in Settings › People, the card after the follow-up is a draft to Dana with what you
+after each 1:1** turned on in Settings › What I can do, the card after the follow-up is a draft to Dana with what you
 agreed, and it waits for your yes like any other draft. With it off, Fuzz doesn't offer one.
 
 **Without a recording** (none was made, it isn't ready within a day, or you haven't given Fuzz that
@@ -306,7 +306,8 @@ goes through a storyboard (`docs/storyboarding.md`) before it's built, not this 
   ▶ In the recording.
 - A thing at Next time three times: card `thing_stale` ("This has come up a few times. Still worth raising?":
   Keep raising it, Let it go, Not sure yet).
-- Settings › People: **Read 1:1 transcripts from Google Meet** (the same grant; off revokes it). The ask card
+- Settings › What I can do, **Meeting transcripts**: a row for Google Meet (the same grant; off revokes it). Another
+  source, such as Zoom or a folder, would be another row with a grant of its own. The ask card
   points there, not at Settings › Sources as frame r1-ask had it, since that's where the switch is (frame
   x-settings).
 - Tests: `AfterTheOneOnOne` in `core/tests/test_things.py`; the fourth test in `tests/ui/people.test.mjs`.

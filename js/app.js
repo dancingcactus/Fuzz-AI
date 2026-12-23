@@ -20,7 +20,7 @@
     settings: { view: window.SettingsView, title: 'Settings' },
     /* a debugging page, not in the menu: Settings, What I've learned, links to it */
     evals: { view: window.EvalsView, title: 'Evals' },
-    /* what the role runs used, per day: Settings › App links to it */
+    /* what the role runs used, per day: Settings › Under the hood links to it */
     usage: { view: window.UsageView, title: 'Usage' },
     labels: { view: window.LabelsView, title: 'Label cases' }
   };
@@ -335,6 +335,8 @@
     /* Between the Guide's own routes (the logo from a work link, one work link to another) the view stays mounted
        and takes in the new link; a deep link never ends a session that's running */
     if (!force && guideToGuide && current.arrive) { currentName = name; current.arrive(info); document.title = titleFor(name); paintLabel(); return; }
+    /* One room of Settings to another: the page stays, so what you've typed in the first one does too */
+    if (!force && name === currentName && name === 'settings') { current.arrive(info); return; }
     /* #/triage → #/triage?until=…: the same page, only the label changes */
     if (!force && name === currentName && name === 'triage') { paintLabel(); return; }
     if (current) current.unmount();

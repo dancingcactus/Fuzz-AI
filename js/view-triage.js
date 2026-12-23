@@ -918,7 +918,7 @@
     return '<dl class="perm"><dt>What I read</dt><dd>The transcript Google Meet saves to your Drive for a 1:1, only after it ends.</dd>' +
       '<dt>What I keep</dt><dd>A link to the moment each thing came up, and one line on it.</dd>' +
       '<dt>What I don’t</dt><dd>I don’t keep the transcript, and nothing goes to the other person.</dd></dl>' +
-      '<p class="meta">You can change this in Settings › People.</p>' +
+      '<p class="meta">You can change this in Settings › What I can do.</p>' +
       '<div id="actions">' + CardActions.render({ lead: { answer: { n: 1, dv: 'yes_all', label: 'Yes, for my 1:1s' } },
         row: [{ answer: { n: 2, dv: 'just_this', label: 'Just this one' } }, { answer: { n: 3, dv: 'not_now', label: 'Not now', also: 'S' } }] }) + '</div>';
   }
