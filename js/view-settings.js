@@ -9,7 +9,8 @@
                                  files (PUT /setup/folder)
    What I know about you (know)  Your names and accounts (PUT /me); Who comes first (PUT /vips); How you write (/voice),
                                  with the rules from drafts you edited; What I've learned about your asks (/lessons).
-                                 What waits for your OK comes first, and puts a dot on the room
+                                 What waits for your OK comes first, and puts a dot on the room. A link to memory's
+                                 inspector (#/inspect) comes last
    How I look (look)             Theme and light or dark; Easier on the eyes: contrast, Calm mode, code font (this browser's)
    Under the hood (hood)         The app Fuzz works through (/engine); how many tasks at once (PUT /slots); Models and usage
                                  (PUT /engine/models); Fuzz on this Mac: updates, refresh, switch account
@@ -43,7 +44,7 @@
     /* what waits for your OK comes first */
     { id: 'know', name: 'What I know about you', sub: 'Your accounts and people, how you write, what I’ve learned', secs: function () {
       var a = waits(askLessons()), w = waits(draftLessons());
-      return [].concat(a ? learnedHTML : [], w ? voiceHTML : [], meHTML, vipsHTML, w ? [] : voiceHTML, a ? [] : learnedHTML);
+      return [].concat(a ? learnedHTML : [], w ? voiceHTML : [], meHTML, vipsHTML, w ? [] : voiceHTML, a ? [] : learnedHTML, inspectHTML);
     } },
     { id: 'look', name: 'How I look', sub: 'Theme, contrast, calm mode', secs: function () { return [lookHTML, comfortHTML]; } },
     { id: 'hood', name: 'Under the hood', sub: 'App, models, updates, account', secs: function () { return [appHTML, slotsHTML, modelsHTML, macHTML]; } },
@@ -152,6 +153,9 @@
     if (!body.emails.length) delete body.emails;   /* the core keeps at least one */
     return Live.saveMe(body).then(function (r) { data.me = r; return 'Saved.'; });
   }
+
+  /* ---------- The way to memory's inspector (js/memory.js), last in the room ---------- */
+  function inspectHTML() { return '<p class="meta"><a href="#/inspect">Everything in my memory</a>: what I hold and why, for debugging.</p>'; }
 
   /* ---------- Who comes first (#9) ---------- */
   function vipsHTML() {

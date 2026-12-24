@@ -1,14 +1,13 @@
 /* Fuzz's memory in the app (docs/memory-layers.md):
    - Memory.askHTML / wireAsk: the ask box ("Who is Priya?"), answered by a headless read-only run, on the Artifacts
      page beside the Knowledge files and in the inspector.
-   - InspectView (#/inspect, only with ?lab): a read-only view of everything memory holds and why, for building and
+   - InspectView (#/inspect, linked from Settings › What I know about you): a read-only view of everything memory holds and why, for building and
      debugging it. Every panel can be copied as JSON for a bug report or a test fixture. Without the core it shows
      js/demo-memory.js, a snapshot of the core's inspector, and leaves out what a snapshot can't answer: the ask
      box, trust as of another date and editing a fact. */
 (function () {
   var esc = UI.esc;
   var M = {};
-  var LAB = /[?&]lab(=|&|$)/.test(location.search);
   var LEVEL = { confirmed: 'Confirmed', authoritative: 'Official', reported: 'Reported', inferred: 'Fuzz’s guess', stale: 'May be out of date' };
   var TONE = { confirmed: 'ok', authoritative: 'ok', reported: 'muted', inferred: 'warn', stale: 'danger' };
 
@@ -257,7 +256,7 @@
   V.mount = function (el) {
     root = document.createElement('section'); root.className = 'lineup inspector'; el.appendChild(root);
     if (!demo() && !(window.Live && Live.on())) {
-      root.innerHTML = '<div class="tasks-head"><h1>Inspector</h1></div><p class="lempty">The inspector shows your real memory. Open Fuzz from the link fuzz serve prints, with ?lab.</p>';
+      root.innerHTML = '<div class="tasks-head"><h1>Inspector</h1></div><p class="lempty">The inspector shows your real memory. Open Fuzz from the link fuzz serve prints.</p>';
       return;
     }
     root.addEventListener('click', onClick);
@@ -271,7 +270,6 @@
     root = null;
   };
 
-  M.lab = LAB;
   window.Memory = M;
   window.InspectView = V;
 })();

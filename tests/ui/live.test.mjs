@@ -261,3 +261,16 @@ test('the feedback button saves what’s wrong with the card on this machine, wi
   assert.ok(!JSON.stringify(rec).includes(tok));
   await ctx.close();
 });
+
+test('Settings → What I know about you ends with a link that opens the inspector, without ?lab', { skip: !HAVE_UV && 'needs uv' }, async () => {
+  await page.evaluate(() => App.navigate('#/settings/know'));
+  const link = page.locator('[data-in="know"] > :last-child a[href="#/inspect"]');
+  await link.waitFor({ timeout: 15000 });
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/know.png', fullPage: true });
+  await link.click();
+  await page.locator('.inspector #insp-counts > *').first().waitFor({ timeout: 10000 });
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/inspect.png' });
+  assert.equal(await page.locator('.inspector h1').textContent(), 'Inspector');
+  await page.evaluate(() => App.navigate('#/'));
+  assert.deepEqual(page.errors, []);
+});

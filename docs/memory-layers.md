@@ -255,10 +255,10 @@ It has Edit, which writes a fact with `how = edited`.
 ## The inspector (debugging)
 
 A read-only view of everything the memory layers hold and **why**, for building and debugging them. It's a
-developer tool, not part of the product, the way the Fuzz mood lab is.
+developer tool, not part of the product, like the Evals page.
 
-**Where.** A hidden route, `#/inspect`, that shows only when the app is opened with `?lab` in live mode
-(`http://127.0.0.1:8765/?lab&token=…#/inspect`). It's not in the nav. It uses the same token, theme and
+**Where.** `#/inspect`. It's not in the nav: a small link at the end of Settings › What I know about you opens
+it. It uses the same token, theme and
 code font as the rest of the app, and opens sources and `Knowledge/` files in `artifact.html`. A matching
 CLI, `fuzz inspect`, prints the same JSON from the same library functions, for the terminal and for tests.
 
@@ -305,7 +305,7 @@ Each step ends with:
 - the scripted loop working offline;
 - what it adds visible in the inspector.
 
-18. **The inspector, then facts and trust.** First the inspector (`#/inspect` behind `?lab`, the
+18. **The inspector, then facts and trust.** First the inspector (`#/inspect`, the
     `/inspect` endpoints and `fuzz inspect`) over today's entity tables. Then the `facts` table in `TABLES`, `entity.fact_added`, `fact_superseded`,
     `fact_confirmed` and `fact_edited` events, the allowlist, `trust()`, automatic conflict resolution,
     facts that follow a merge, and the event-based move of `definition`.
@@ -421,7 +421,7 @@ the design above:
 - **Not built yet:**
   - The real-model evals: the 20-question recall check and the extraction precision and recall set. Until they
     exist, keeping non-work details out of free-text `cares_about` rests on the skill prompt alone.
-  - A person or term sheet for ordinary use. Edit exists only in the `?lab` inspector; `GET /entities/{id}` is
+  - A person or term sheet for ordinary use. Edit exists only in the inspector; `GET /entities/{id}` is
     ready for a sheet.
   - The ask box in the small Fuzz on every page. It's on Artifacts and in the inspector for now.
   - Golden files. The People, Glossary and Decisions files are checked line by line instead.
