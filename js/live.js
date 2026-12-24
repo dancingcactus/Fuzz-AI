@@ -745,6 +745,10 @@
       gen++;
       return write(function () { return api('POST', path, body || {}); }).then(function (r) { soon(0); return offerSeriesUndo(r, undoLabel); });
     }
+    /* Fuzz's memory (js/memory.js): a fact you gave, or one you say is right (confirm) or wrong (reject; also: the
+       other sources of the same value, which go with it) */
+    S.factEdit = function (entityId, attr, value, undoLabel) { return thingsWrite('/entities/' + entityId + '/facts', { attr: attr, value: value }, undoLabel); };
+    S.factAction = function (fid, what, also, undoLabel) { return thingsWrite('/facts/' + fid + '/' + what, also && also.length ? { also: also } : {}, undoLabel); };
     /* The 1:1 card: keep (saved to discuss) or skip one Fuzz found */
     S.thingsFound = function (pid, key, keep, undoLabel) { return thingsWrite('/people/' + pid + '/found/' + encodeURIComponent(key) + '/' + (keep ? 'keep' : 'skip'), {}, undoLabel); };
     S.thingsAdd = function (pid, body, undoLabel) { return thingsWrite('/people/' + pid + '/things', body, undoLabel); };
@@ -1036,8 +1040,6 @@
        newer than its server just shows nothing there. */
     inspect: function (path) { return api('GET', '/inspect' + (path || '')); },
     entity: function (id) { return api('GET', '/entities/' + id); },
-    editFact: function (id, attr, value) { return api('POST', '/entities/' + id + '/facts', { attr: attr, value: value }); },
-    factAction: function (id, what) { return api('POST', '/facts/' + id + '/' + what, {}); },
     /* The ask box: the answer comes back on the event stream. Resolves to {text, sources}, or rejects. */
     ask: function (question) {
       return api('POST', '/ask', { question: question }).then(function (r) {

@@ -252,13 +252,27 @@ streams back through the event stream. The ask box lives in the small Fuzz on ev
 tab. `GET /entities/{id}` backs a person or term sheet that opens from a name on a card or in task detail.
 It has Edit, which writes a fact with `how = edited`.
 
-## The inspector (debugging)
+## The memory page (`#/inspect`)
 
-A read-only view of everything the memory layers hold and **why**, for building and debugging them. It's a
-developer tool, not part of the product, like the Evals page.
+**Fuzz's memory** started as a developer's inspector. Since 2026-12-24 it's a page for the person using Fuzz,
+in plain words (`docs/fuzz-tone.md`), and the inspector is what its **Show debugging details** switch adds.
 
-**Where.** `#/inspect`. It's not in the nav: a small link at the end of Settings › What I know about you opens
-it. It uses the same token, theme and
+- **Tabs:** People, Words and tools, Notes, Decisions, Files. Each has an address (`#/inspect/decisions`), and so
+  does each person or word (`#/inspect/12`), so Back works and names link to each other.
+- **A list, then one record.** People Fuzz knows something about come first, with their role beside the name.
+  **Worth checking** keeps only those whose sources disagree or may be out of date. On a phone it's one pane at a time.
+- **Each fact** says how sure Fuzz is (Confirmed by you, In their own words, Official, Not confirmed, My guess, May be
+  out of date) and where it came from. **That's right** confirms it. **Fix** replaces it (when only one value can
+  stand) or drops it, with every source that says the same. **Tell me something** adds one. Each is one change in the
+  header's Undo.
+- **Left out unless debugging:** record numbers, trust sums, merged records, series and areas, runs and events.
+
+### Debugging details
+
+A view of everything the memory layers hold and **why**, for building and debugging them.
+
+**Where.** The switch at the foot of `#/inspect`, kept in this browser. The page isn't in the nav: a link at the end
+of Settings › What I know about you opens it. It uses the same token, theme and
 code font as the rest of the app, and opens sources and `Knowledge/` files in `artifact.html`. A matching
 CLI, `fuzz inspect`, prints the same JSON from the same library functions, for the terminal and for tests.
 
@@ -352,6 +366,7 @@ UI checks go against the live server at `127.0.0.1`.
   - Every `/inspect` endpoint, including with `?at=`, leaves the event count and every table unchanged.
   - Each one is scoped to the user.
   - `fuzz inspect` and HTTP return the same JSON.
+  - The page itself: `tests/ui/memory.test.mjs`.
   - A drift guard: every memory table (`facts`, `knowledge`, `decision_log`, `memory_links`,
     `memory_files`, `fact_views`) has to show up in some inspector response for a fixture that fills it.
     A new table can't be left out without failing.
@@ -404,7 +419,7 @@ Steps 18 to 25 are built on the `memory-layers` branch. These are the places the
 the design above:
 
 - **Code:** `core/fuzz/memory/` (`trust`, `facts`, `mcards`, `knowledge`, `extract`, `briefs`, `recall`,
-  `inspect`), `core/skills/fuzz-recall/`, `js/memory.js` (ask box and inspector). Tests:
+  `inspect`), `core/skills/fuzz-recall/`, `js/memory.js` (ask box and memory page). Tests:
   `core/tests/test_memory.py`, with the first-week fixture in `core/tests/fixtures/memory_week1.json`.
 - **Derived tables**, kept out of replay: `sightings` (where each entity came up, for "last talked" and "where it
   came up"), `memory_refusals` (what the core refused, and why), `fact_views` and `memory_files`.
@@ -421,9 +436,9 @@ the design above:
 - **Not built yet:**
   - The real-model evals: the 20-question recall check and the extraction precision and recall set. Until they
     exist, keeping non-work details out of free-text `cares_about` rests on the skill prompt alone.
-  - A person or term sheet for ordinary use. Edit exists only in the inspector; `GET /entities/{id}` is
-    ready for a sheet.
-  - The ask box in the small Fuzz on every page. It's on Artifacts and in the inspector for now.
+  - A person or term sheet that opens from a name on a card. The memory page shows and edits facts;
+    `GET /entities/{id}` is ready for a sheet.
+  - The ask box in the small Fuzz on every page. It's on Artifacts and the memory page for now.
   - Golden files. The People, Glossary and Decisions files are checked line by line instead.
 - **Commands:**
   - `fuzz memory write|cards|people` runs those passes by hand.

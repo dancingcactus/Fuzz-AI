@@ -24,7 +24,7 @@
     usage: { view: window.UsageView, title: 'Usage' },
     labels: { view: window.LabelsView, title: 'Label cases' },
     /* everything memory holds, and why; not in the menu: Settings › What I know about you links to it */
-    inspect: { view: window.InspectView, title: 'Inspector' }
+    inspect: { view: window.InspectView, title: 'Fuzz’s memory' }
   };
   var PREF_KEY = 'fuzz.prefs.v1';
   var prefs = { theme: 'terracotta', mode: 'auto', contrast: 'standard', codeFont: 'jetbrains', calm: false };
@@ -206,7 +206,7 @@
   }
 
   /* ---------- The label: where you are, and the way back ---------- */
-  var PLACE = { triage: 'Triage', tasks: 'Lineup', series: 'Series', artifacts: 'Artifacts', capture: 'New', settings: 'Settings', inspect: 'Inspector', evals: 'Evals', usage: 'Usage', labels: 'Label cases' };
+  var PLACE = { triage: 'Triage', tasks: 'Lineup', series: 'Series', artifacts: 'Artifacts', capture: 'New', settings: 'Settings', inspect: 'Memory', evals: 'Evals', usage: 'Usage', labels: 'Label cases' };
   var BACK = 'Back to the Guide';
   /* "13:30" (a calendar link's until) as "1:30pm"; null when it isn't a time */
   function fmtUntil(hhmm) {
@@ -321,6 +321,8 @@
   function noteOrigin(from) {
     var to = parse(location.hash).name, was = parse(from).name;
     if (!(to in cameFrom) || was === to) return;
+    /* Fuzz's memory opens from Settings, so coming back from it isn't a new visit either */
+    if (was === 'inspect' && to === 'settings' && cameFrom.settings) return;
     /* Coming back from the other one (Settings, N, Esc) isn't a new visit: the two would send you round in a circle */
     if (was in cameFrom && cameFrom[was] && parse(cameFrom[was]).name === to) return;
     /* The Guide's own page, not a calendar link, which could start its work again; and never the finished onboarding */
@@ -336,7 +338,7 @@
        and takes in the new link; a deep link never ends a session that's running */
     if (!force && guideToGuide && current.arrive) { currentName = name; current.arrive(info); document.title = titleFor(name); paintLabel(); return; }
     /* One room of Settings to another: the page stays, so what you've typed in the first one does too */
-    if (!force && name === currentName && name === 'settings') { current.arrive(info); return; }
+    if (!force && name === currentName && (name === 'settings' || name === 'inspect')) { current.arrive(info); return; }   /* and one part of Fuzz's memory to another */
     /* #/triage → #/triage?until=…: the same page, only the label changes */
     if (!force && name === currentName && name === 'triage') { paintLabel(); return; }
     if (current) current.unmount();

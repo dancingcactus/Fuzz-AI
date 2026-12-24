@@ -122,6 +122,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -136,6 +137,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -150,6 +152,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -163,6 +166,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -176,6 +180,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -189,6 +194,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -202,6 +208,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -215,6 +222,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -228,6 +236,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -239,6 +248,7 @@ window.DemoMemory = {
    {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -256,6 +266,48 @@ window.DemoMemory = {
     "priya shah"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [
     {
@@ -319,7 +371,7 @@ window.DemoMemory = {
       "fact_id": 8,
       "how": "stated"
      },
-     "id": 16,
+     "id": 15,
      "run_id": 1,
      "ts": "2026-10-20T09:00:00Z",
      "type": "fact.added"
@@ -598,6 +650,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": "https://mail.example/m-2",
@@ -671,6 +724,48 @@ window.DemoMemory = {
     "patricia lee"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -706,6 +801,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -730,6 +826,24 @@ window.DemoMemory = {
     "acme.example"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "relationship",
+     "single": true
+    },
+    {
+     "attr": "contacts",
+     "single": false
+    },
+    {
+     "attr": "what_it_is",
+     "single": true
+    },
+    {
+     "attr": "owner",
+     "single": true
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -755,6 +869,7 @@ window.DemoMemory = {
    "knowledge": [],
    "mentions": [],
    "merged_in": [],
+   "series": null,
    "sightings": []
   },
   "3": {
@@ -763,6 +878,24 @@ window.DemoMemory = {
     "orn"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "what_it_is",
+     "single": true
+    },
+    {
+     "attr": "owner",
+     "single": true
+    },
+    {
+     "attr": "used_for",
+     "single": false
+    },
+    {
+     "attr": "definition",
+     "single": true
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -842,6 +975,7 @@ window.DemoMemory = {
    "knowledge": [],
    "mentions": [],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -867,6 +1001,48 @@ window.DemoMemory = {
     "dana reyes"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -902,6 +1078,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -934,6 +1111,20 @@ window.DemoMemory = {
     "qbr"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "definition",
+     "single": true
+    },
+    {
+     "attr": "stands_for",
+     "single": true
+    },
+    {
+     "attr": "used_for",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -1023,6 +1214,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -1048,11 +1240,53 @@ window.DemoMemory = {
     "marcus lee"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [
     {
      "answer": null,
      "created_at": "2026-10-20T09:00:00Z",
-     "id": 2,
+     "id": 3,
      "kind": "fact_conflict",
      "payload": {
       "attr": "role",
@@ -1125,7 +1359,7 @@ window.DemoMemory = {
       "fact_id": 9,
       "how": "stated"
      },
-     "id": 17,
+     "id": 16,
      "run_id": 1,
      "ts": "2026-10-20T09:00:00Z",
      "type": "fact.added"
@@ -1328,6 +1562,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -1369,6 +1604,48 @@ window.DemoMemory = {
     "sam ortiz"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -1404,6 +1681,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -1428,6 +1706,48 @@ window.DemoMemory = {
     "staff sync"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [],
    "entity": {
@@ -1458,6 +1778,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -1474,6 +1795,48 @@ window.DemoMemory = {
     "pat"
    ],
    "at": "2026-10-20T09:00:00+00:00",
+   "attrs": [
+    {
+     "attr": "role",
+     "single": true
+    },
+    {
+     "attr": "team",
+     "single": true
+    },
+    {
+     "attr": "company",
+     "single": true
+    },
+    {
+     "attr": "manager",
+     "single": true
+    },
+    {
+     "attr": "projects",
+     "single": false
+    },
+    {
+     "attr": "owns",
+     "single": false
+    },
+    {
+     "attr": "cares_about",
+     "single": false
+    },
+    {
+     "attr": "how_met",
+     "single": true
+    },
+    {
+     "attr": "works_hours",
+     "single": true
+    },
+    {
+     "attr": "prefers",
+     "single": false
+    }
+   ],
    "cards": [],
    "decisions": [
     {
@@ -1540,6 +1903,7 @@ window.DemoMemory = {
     }
    ],
    "merged_in": [],
+   "series": null,
    "sightings": [
     {
      "link": null,
@@ -1718,11 +2082,11 @@ window.DemoMemory = {
     },
     {
      "card_id": 2,
-     "kind": "fact_conflict"
+     "kind": "decision"
     },
     {
      "card_id": 3,
-     "kind": "decision"
+     "kind": "fact_conflict"
     }
    ],
    "held_by_cap": [
@@ -1758,6 +2122,11 @@ window.DemoMemory = {
    "run": {
     "client": "scripted",
     "detail": {
+     "fact_pairs": {
+      "different": 1,
+      "same": 0,
+      "skipped": 0
+     },
      "facts": {
       "facts": 2,
       "skipped": 0
@@ -1772,6 +2141,7 @@ window.DemoMemory = {
       "known_terms": 2,
       "links": 0,
       "people": 5,
+      "series": 0,
       "terms": 1,
       "things": 1,
       "threads": 0
@@ -1808,6 +2178,7 @@ window.DemoMemory = {
     "role": "extractor",
     "started_at": "2026-10-20T09:00:00Z",
     "trigger": "manual",
+    "usage": null,
     "user_id": 1
    },
    "signals": 6,
@@ -1975,6 +2346,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -1988,6 +2360,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2004,6 +2377,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2017,6 +2391,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2034,6 +2409,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2047,6 +2423,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2064,6 +2441,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2077,6 +2455,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -2093,6 +2472,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2106,6 +2486,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -2123,6 +2504,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2136,6 +2518,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -2152,6 +2535,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2165,6 +2549,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -2181,6 +2566,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2195,6 +2581,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -2211,6 +2598,7 @@ window.DemoMemory = {
    "a": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2225,6 +2613,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -2243,6 +2632,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2254,6 +2644,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2272,6 +2663,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2285,6 +2677,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2304,6 +2697,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2317,6 +2711,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2336,6 +2731,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2349,6 +2745,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -2367,6 +2764,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2380,6 +2778,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -2399,6 +2798,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2412,6 +2812,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -2430,6 +2831,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2443,6 +2845,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -2461,6 +2864,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2475,6 +2879,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -2493,6 +2898,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2507,6 +2913,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -2525,6 +2932,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2536,6 +2944,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2555,6 +2964,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2568,6 +2978,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2587,6 +2998,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2600,6 +3012,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2619,6 +3032,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2632,6 +3046,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -2651,6 +3066,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2664,6 +3080,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -2683,6 +3100,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2696,6 +3114,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -2715,6 +3134,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2728,6 +3148,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -2747,6 +3168,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2761,6 +3183,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -2780,6 +3203,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2794,6 +3218,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -2813,6 +3238,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2824,6 +3250,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -2843,6 +3270,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2856,6 +3284,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -2875,6 +3304,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2888,6 +3318,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -2907,6 +3338,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2920,6 +3352,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -2939,6 +3372,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2952,6 +3386,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -2971,6 +3406,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -2984,6 +3420,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3003,6 +3440,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -3016,6 +3454,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -3035,6 +3474,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -3049,6 +3489,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -3068,6 +3509,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -3082,6 +3524,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -3101,6 +3544,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3112,6 +3556,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -3130,6 +3575,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3143,6 +3589,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -3161,6 +3608,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3174,6 +3622,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -3193,6 +3642,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3206,6 +3656,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -3225,6 +3676,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3238,6 +3690,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3257,6 +3710,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3270,6 +3724,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3288,6 +3743,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3301,6 +3757,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -3319,6 +3776,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3333,6 +3791,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -3351,6 +3810,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3365,6 +3825,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -3383,6 +3844,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3394,6 +3856,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -3413,6 +3876,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3426,6 +3890,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -3445,6 +3910,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3458,6 +3924,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -3477,6 +3944,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3490,6 +3958,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -3509,6 +3978,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3522,6 +3992,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3541,6 +4012,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3554,6 +4026,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3573,6 +4046,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3586,6 +4060,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -3605,6 +4080,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3619,6 +4095,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -3638,6 +4115,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3652,6 +4130,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -3671,6 +4150,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3682,6 +4162,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -3700,6 +4181,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3713,6 +4195,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -3731,6 +4214,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3744,6 +4228,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -3763,6 +4248,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3776,6 +4262,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -3795,6 +4282,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3808,6 +4296,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -3826,6 +4315,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3839,6 +4329,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -3858,6 +4349,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3871,6 +4363,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -3889,6 +4382,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3903,6 +4397,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -3921,6 +4416,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -3935,6 +4431,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -3953,6 +4450,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -3964,6 +4462,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -3982,6 +4481,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -3995,6 +4495,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -4013,6 +4514,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4026,6 +4528,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -4045,6 +4548,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4058,6 +4562,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -4077,6 +4582,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4090,6 +4596,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -4108,6 +4615,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4121,6 +4629,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -4140,6 +4649,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4153,6 +4663,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -4171,6 +4682,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4185,6 +4697,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4203,6 +4716,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4217,6 +4731,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4236,6 +4751,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4247,6 +4763,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -4266,6 +4783,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4279,6 +4797,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -4298,6 +4817,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4311,6 +4831,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -4331,6 +4852,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4344,6 +4866,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -4364,6 +4887,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4377,6 +4901,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -4396,6 +4921,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4409,6 +4935,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -4429,6 +4956,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4442,6 +4970,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -4461,6 +4990,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4474,6 +5004,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4493,6 +5024,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",
@@ -4507,6 +5039,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4526,6 +5059,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4537,6 +5071,7 @@ window.DemoMemory = {
    "b": {
     "facts": 4,
     "flags": [],
+    "gist": "Billing lead",
     "id": 1,
     "mentions": 3,
     "name": "Priya Shah",
@@ -4556,6 +5091,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4569,6 +5105,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 10,
     "mentions": 1,
     "name": "Patricia Lee",
@@ -4588,6 +5125,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4601,6 +5139,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 2,
     "mentions": 0,
     "name": "acme.example",
@@ -4621,6 +5160,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4634,6 +5174,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "The nightly billing reconciliation job",
     "id": 3,
     "mentions": 0,
     "name": "ORN",
@@ -4654,6 +5195,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4667,6 +5209,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 4,
     "mentions": 1,
     "name": "Dana Reyes",
@@ -4686,6 +5229,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4699,6 +5243,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": "Quarterly business review",
     "id": 5,
     "mentions": 1,
     "name": "QBR",
@@ -4719,6 +5264,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4732,6 +5278,7 @@ window.DemoMemory = {
     "flags": [
      "disputed"
     ],
+    "gist": "Platform PM",
     "id": 6,
     "mentions": 1,
     "name": "Marcus Lee",
@@ -4751,6 +5298,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4764,6 +5312,7 @@ window.DemoMemory = {
     "flags": [
      "thin"
     ],
+    "gist": null,
     "id": 7,
     "mentions": 1,
     "name": "Sam Ortiz",
@@ -4783,6 +5332,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 9,
     "mentions": 1,
     "name": "Pat",
@@ -4797,6 +5347,7 @@ window.DemoMemory = {
      "provisional",
      "thin"
     ],
+    "gist": null,
     "id": 8,
     "mentions": 1,
     "name": "Staff sync",

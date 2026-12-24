@@ -472,13 +472,28 @@ class App:
     def entity_edit(self, core, m, body, q):
         """Edit on the sheet: you say what it is, a confirmed fact that Undo can take back."""
         from .memory import facts
+        since = _last_event_id(core)
         fid = facts.edit(core, facts.follow(core, int(m.group(1))), body.get("attr"), body.get("value"))
-        return {"fact_id": fid}, 201
+        return {"fact_id": fid, "undo_group": _undo_group_since(core, since)}, 201
 
     def fact_action(self, core, m, body, q):
         from .memory import facts
-        (facts.confirm if m.group(2) == "confirm" else facts.reject)(core, int(m.group(1)))
-        return {"fact_id": int(m.group(1)), "done": m.group(2)}
+        fid, since = int(m.group(1)), _last_event_id(core)
+        if m.group(2) == "confirm":
+            facts.confirm(core, fid)
+        else:
+            # also: other sources of the same value. All go in one step, so the value goes and one Undo brings it back
+            also = body.get("also") or []
+            if not isinstance(also, list) or not all(isinstance(x, int) for x in also):
+                raise FuzzError("also is a list of fact ids", "also")
+            f = facts.get(core, fid)
+            same = facts.closure(core, facts.follow(core, f["entity_id"]))
+            for x in also:
+                g = facts.get(core, x)
+                if g["entity_id"] not in same or g["attr"] != f["attr"] or facts.norm(g["value"]) != facts.norm(f["value"]):
+                    raise FuzzError(f"Fact {x} doesn't say the same thing as fact {fid}", "also")
+            facts.reject(core, fid, extra={x: {"status": "rejected"} for x in also if x != fid})
+        return {"fact_id": fid, "done": m.group(2), "undo_group": _undo_group_since(core, since)}
 
     def ask(self, core, m, body, q):
         """The ask box: a headless run of the read-only ask role answers, as memory.answered on the event stream."""
