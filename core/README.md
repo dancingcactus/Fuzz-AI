@@ -138,7 +138,7 @@ All three are thin layers over the same library, so they can't drift apart.
 - `fuzz mcp --role recall` (`who_is`, `what_is`, `why`, `search_memory`, `correct`) is
   installed into your own Claude Code or Copilot with the `fuzz-recall` skill. It has no launchd job.
 - `--role ask` is the same tools minus `correct`, plus `answer_ask`, for the app's ask box (`POST /ask`).
-- `GET /inspect/…` and `fuzz inspect …` are the read-only inspector. In the UI it's `#/inspect`, linked from Settings › What I know about you.
+- `GET /inspect/…` and `fuzz inspect …` are the read-only inspector. In the UI they're behind Fuzz's memory (`#/inspect`), linked from Settings › What I know about you.
 - The people map, the glossary and the decisions are written to `Knowledge/` in the output
   folder (or `knowledge/` in the store). They show under Artifacts as `k<id>`.
 

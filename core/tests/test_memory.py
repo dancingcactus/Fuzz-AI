@@ -708,6 +708,13 @@ class Inspector(MemoryCase):
             inspect.files_state(self.core)
         self.assertEqual(self.state(), before)
 
+    def test_the_page_gets_a_gist_and_what_each_type_may_hold(self):
+        rows = {e["name"]: e for e in inspect.entities_list(self.core)["entities"]}
+        self.assertEqual((rows["Priya Shah"]["gist"], rows["Pat"]["gist"]), ("Billing lead", None))
+        attrs = {a["attr"]: a["single"] for a in inspect.entity_detail(self.core, rows["Priya Shah"]["id"])["attrs"]}
+        self.assertEqual(tuple(attrs), facts.ALLOWED["person"])
+        self.assertEqual((attrs["role"], attrs["owns"]), (True, False))
+
     def test_time_travel_shows_staleness(self):
         priya = recall.find(self.core, "priya shah")[0]
         later = inspect.entity_detail(self.core, priya, "2027-06-01T00:00:00Z")
@@ -828,6 +835,22 @@ class Http(MemoryCase):
                      "/inspect/runs", "/inspect/files", f"/inspect/why_not?a={priya}&b={priya}"):
             self.assertEqual(self.req("GET", path)[0], 200, path)
         self.assertEqual(len(self.req("GET", "/inspect/entities?state=disputed")[1]["entities"]), 1)
+
+    def test_reject_drops_every_source_of_the_value_in_one_undo(self):
+        priya = recall.find(self.core, "priya shah")[0]
+        a, _ = facts.add(self.core, priya, "projects", "Atlas", source_kind="email", source_ref="email:x1")
+        b, _ = facts.add(self.core, priya, "projects", "atlas", source_kind="slack", source_ref="slack:x2")
+        other, _ = facts.add(self.core, priya, "projects", "Beacon", source_kind="slack", source_ref="slack:x3")
+        said = lambda: [f["value"].lower() for f in facts.for_entity(self.core, priya) if f["attr"] == "projects"]   # noqa: E731
+        status, err = self.req("POST", f"/facts/{a}/reject", {"also": [other]})
+        self.assertEqual((status, err["field"]), (400, "also"), "only the same value goes with it")
+        self.assertEqual(self.req("POST", f"/facts/{a}/reject", {"also": "x"})[0], 400)
+        self.assertEqual(sorted(said()), ["atlas", "beacon"])
+        status, out = self.req("POST", f"/facts/{a}/reject", {"also": [b]})
+        self.assertEqual(status, 200)
+        self.assertEqual(said(), ["beacon"])
+        self.assertEqual(self.req("POST", "/undo", {"group": out["undo_group"]})[0], 200)
+        self.assertEqual(sorted(said()), ["atlas", "beacon"])
 
     def test_sheet_edit_and_ask(self):
         priya = recall.find(self.core, "priya shah")[0]

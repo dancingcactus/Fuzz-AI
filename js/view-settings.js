@@ -154,8 +154,8 @@
     return Live.saveMe(body).then(function (r) { data.me = r; return 'Saved.'; });
   }
 
-  /* ---------- The way to memory's inspector (js/memory.js), last in the room ---------- */
-  function inspectHTML() { return '<p class="meta"><a href="#/inspect">Everything in my memory</a>: what I hold and why, for debugging.</p>'; }
+  /* ---------- The way to Fuzz's memory (js/memory.js), last in the room ---------- */
+  function inspectHTML() { return '<p class="meta"><a href="#/inspect">Everything in my memory</a>: the people, words and decisions I’ve picked up, and where each came from.</p>'; }
 
   /* ---------- Who comes first (#9) ---------- */
   function vipsHTML() {

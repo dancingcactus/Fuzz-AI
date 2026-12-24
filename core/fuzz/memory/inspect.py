@@ -10,6 +10,9 @@ from ..db import FuzzError, parse_iso
 from ..matching import entities, who
 from . import briefs, facts, knowledge, mcards
 
+# The one line a list shows beside a name: the first of these it has a current value for
+GIST = {"person": ("role", "team", "company")}
+GIST_OTHER = ("stands_for", "definition", "what_it_is", "relationship", "used_for")
 STATES = ("provisional", "stale", "disputed", "merged", "thin", "undefined")
 
 
@@ -31,6 +34,14 @@ def _aliases(core, eid):
     return [r["alias"] for r in core.all("SELECT alias FROM aliases WHERE entity_id=? ORDER BY alias", (eid,))]
 
 
+def _gist(etype, fs):
+    for attr in GIST.get(etype, GIST_OTHER):
+        f = next((f for f in fs if f["attr"] == attr and f["state"] == "winner"), None)
+        if f:
+            return f["value"]
+    return None
+
+
 def _row(core, e, now):
     fs = facts.for_entity(core, e["id"], now) if e["redirect_to"] is None else []
     n_sight = core.one("SELECT COUNT(DISTINCT signal_key) n FROM sightings WHERE user_id=? AND entity_id=?",
@@ -50,7 +61,8 @@ def _row(core, e, now):
     if e["type"] in ("term", "tool") and not any(f["attr"] in ("definition", "what_it_is") for f in fs):
         flags.append("undefined")
     return {"id": e["id"], "type": e["type"], "name": entities.display_name(core.conn, e), "provisional": bool(e["provisional"]),
-            "redirect_to": e["redirect_to"], "facts": len(fs), "sightings": n_sight, "mentions": n_ment, "flags": flags}
+            "redirect_to": e["redirect_to"], "facts": len(fs), "gist": _gist(e["type"], fs),
+            "sightings": n_sight, "mentions": n_ment, "flags": flags}
 
 
 def entities_list(core, type=None, q=None, state=None, at=None, limit=500):
@@ -126,6 +138,8 @@ def entity_detail(core, eid, at=None):
                                    (core.user_id, srow["id"]))
         srow["tasks"] = core.one("SELECT COUNT(*) n FROM tasks WHERE user_id=? AND series_id=?", (core.user_id, srow["id"]))["n"]
     return {"entity": dict(e, display_name=entities.display_name(core.conn, e)), "follows_to": _chain(core, eid),
+            # what this type may hold, for the page's Fix and Add forms; single: a new value replaces the old one
+            "attrs": [{"attr": a, "single": facts.single(e["type"], a)} for a in facts.ALLOWED.get(e["type"], ())],
             "series": srow,
             "merged_in": merged_in, "aliases": _aliases(core, eid), "identifiers": _ident(core, eid),
             "entity_links": links, "facts": all_facts, "mentions": mentions, "sightings": sightings,
