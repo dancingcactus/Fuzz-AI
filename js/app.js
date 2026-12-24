@@ -22,10 +22,10 @@
     evals: { view: window.EvalsView, title: 'Evals' },
     /* what the role runs used, per day: Settings › Under the hood links to it */
     usage: { view: window.UsageView, title: 'Usage' },
-    labels: { view: window.LabelsView, title: 'Label cases' }
+    labels: { view: window.LabelsView, title: 'Label cases' },
+    /* everything memory holds, and why; not in the menu: Settings › What I know about you links to it */
+    inspect: { view: window.InspectView, title: 'Inspector' }
   };
-  /* Memory's inspector is a developer tool, like the mood lab: only with ?lab, and not in the nav */
-  if (window.Memory && Memory.lab && window.InspectView) ROUTES.inspect = { view: window.InspectView, title: 'Inspector' };
   var PREF_KEY = 'fuzz.prefs.v1';
   var prefs = { theme: 'terracotta', mode: 'auto', contrast: 'standard', codeFont: 'jetbrains', calm: false };
   var current = null, currentName = null, currentKey = null, tempCalm = false, reduce = false, here = { name: 'guide', arg: null, params: {} };
