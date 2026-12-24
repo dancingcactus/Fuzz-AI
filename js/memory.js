@@ -83,7 +83,57 @@
 
   function q(o) { var p = Object.keys(o).filter(function (k) { return o[k]; }).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }); return p.length ? '?' + p.join('&') : ''; }
   function atIso() { return debug && at ? at + 'T12:00:00Z' : ''; }
-  function pillHTML(text, tone) { return '<span class="pill pill--' + tone + '">' + esc(text) + '</span>'; }
+  /* What each label means, shown when you point at it, tab to it or tap it */
+  var MEANS = {
+    'Confirmed by you': 'You told me this, or said it’s right. I trust it most.',
+    'In their own words': 'They said this themselves.',
+    'Official': 'This comes from your company directory.',
+    'Not confirmed': 'I read this in your messages or meetings, but you haven’t confirmed it.',
+    'My guess': 'Nobody said this outright. I worked it out, and I won’t act on it unless you confirm it.',
+    'My guess, not corrected so far': 'I worked this out. You’ve seen it on a few days without correcting it, so I trust it a little more.',
+    'May be out of date': 'I learned this a while ago, and things like this change. It may still be true.',
+    'Sources disagree': 'My sources told me different things, so I’m not sure which is right.',
+    'Decided': 'The person who made this call said so, or you told me it was decided.',
+    'Not sure it’s settled': 'It sounded like a decision, but I’m not sure it’s final.',
+    'Changed since': 'A later decision replaced this one.',
+    'Not a decision': 'You told me this wasn’t a decision.',
+    'Undone': 'This was taken back with Undo.',
+    'Worth checking': 'Shows only the ones where my sources disagree, or that may be out of date.'
+  };
+  /* inLink: a label inside a row you click can't be a button too, so there it only answers the mouse */
+  function pillHTML(text, tone, inLink) {
+    var tag = inLink || !MEANS[text] ? 'span' : 'button';
+    return '<' + tag + (tag === 'button' ? ' type="button"' : '') + ' class="pill pill--' + tone + '"' + (MEANS[text] ? ' data-means="' + esc(text) + '"' : '') + '>' + esc(text) + '</' + tag + '>';
+  }
+  var tipFor = null;
+  function hideTip() {
+    var t = $('insp-tip'); if (t) t.remove();
+    if (tipFor) tipFor.removeAttribute('aria-describedby');
+    tipFor = null;
+  }
+  function showTip(el) {
+    if (el === tipFor && $('insp-tip')) return;
+    hideTip();
+    var t = document.createElement('div'); t.id = 'insp-tip'; t.className = 'insp-tip'; t.setAttribute('role', 'tooltip'); t.textContent = MEANS[el.dataset.means];
+    root.appendChild(t); tipFor = el; el.setAttribute('aria-describedby', 'insp-tip');
+    placeTip();
+  }
+  function placeTip() {
+    var t = $('insp-tip'); if (!t || !tipFor) return;
+    /* under the label, or above it when there's no room; always inside the window */
+    var r = tipFor.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight, wide = document.documentElement.clientWidth;
+    t.style.left = Math.max(8, Math.min(r.left, wide - w - 8)) + 'px';
+    t.style.top = (r.bottom + h + 8 > window.innerHeight ? r.top - h - 4 : r.bottom + 4) + 'px';
+  }
+  function onTip(e) {
+    var el = e.target.closest && e.target.closest('[data-means]');
+    if (el) showTip(el); else if (e.type !== 'focusin' && !(e.target.closest && e.target.closest('#insp-tip'))) hideTip();
+  }
+  /* A tap also sends the page a pointer arriving and leaving, so only a mouse's count: a tap's tip stays until the next */
+  function mouse(fn) { return function (e) { if (e.pointerType === 'mouse') fn(e); }; }
+  function onTipOut(e) { if (!e.relatedTarget || !root.contains(e.relatedTarget)) hideTip(); }
+  function onTipKey(e) { if (e.key === 'Escape' && tipFor) { hideTip(); e.preventDefault(); e.stopPropagation(); } }
+  var TIP_ON = [['pointerover', mouse(onTip)], ['focusin', onTip], ['click', onTip], ['pointerleave', mouse(onTipOut)], ['focusout', hideTip]];
   function copyBtn(key) { return debug ? '<button type="button" class="btn small" data-copy="' + key + '">Copy as JSON</button>' : ''; }
   function when(t) { return t ? esc(String(t).replace('T', ' ').replace(/(:\d\d)(\.\d+)?(Z|\+00:00)$/, '$1')) : ''; }
   /* Oct 19, with the year once it isn't this one */
@@ -121,7 +171,7 @@
     }, function () {});
     body();
   }
-  function setBody(html) { var b = $('insp-body'); if (b) b.innerHTML = html; }
+  function setBody(html) { hideTip(); var b = $('insp-body'); if (b) b.innerHTML = html; }
 
   function body() {
     if (isList()) return people();
@@ -164,6 +214,7 @@
   }
   function worth(e) { return e.flags.indexOf('disputed') > -1 || e.flags.indexOf('stale') > -1; }
   function paintList(all) {
+    hideTip();
     var box = $('insp-list'), old = box.querySelector('.insp-scroll'), top = old ? old.scrollTop : 0;
     if (!debug) all = all.filter(function (e) { return !e.redirect_to; });   /* merged: it's under the other name */
     var any = all.some(worth), rows = check && any ? all.filter(worth) : all;
@@ -173,7 +224,7 @@
       ? [['', rows.filter(function (e) { return e.facts; })], ['I don’t know much about them yet', rows.filter(function (e) { return !e.facts; })]]
       : GROUPS.concat(DEBUG_GROUPS).map(function (g) { return [g[1], rows.filter(function (e) { return e.type === g[0]; })]; });
     var none = query.trim() ? 'Nothing matches “' + query.trim() + '”.' : debug && state ? 'Nothing matches.' : tab === 'people' ? 'No one yet. People show up here as I read your messages and meetings.' : 'Nothing yet. Words and tools show up here as I read your messages and meetings.';
-    box.innerHTML = (any ? '<button type="button" class="seg insp-check" data-check aria-pressed="' + check + '">Worth checking</button>' : '') +
+    box.innerHTML = (any ? '<button type="button" class="seg insp-check" data-check data-means="Worth checking" aria-pressed="' + check + '">Worth checking</button>' : '') +
       (rows.length ? '<div class="insp-scroll">' + groups.map(function (g) {
         return g[1].length ? (g[0] ? '<h2 class="insp-group">' + g[0] + '</h2>' : '') + '<ul class="insp-list">' + g[1].map(rowHTML).join('') + '</ul>' : '';
       }).join('') + '</div>' : '<p class="lempty">' + esc(none) + '</p>') +
@@ -181,7 +232,7 @@
     var sc = box.querySelector('.insp-scroll'); if (sc) sc.scrollTop = top;
   }
   function rowHTML(e) {
-    var pills = (e.flags.indexOf('disputed') > -1 ? pillHTML('Sources disagree', 'warn') : '') + (e.flags.indexOf('stale') > -1 ? pillHTML('May be out of date', 'warn') : '');
+    var pills = (e.flags.indexOf('disputed') > -1 ? pillHTML('Sources disagree', 'warn', true) : '') + (e.flags.indexOf('stale') > -1 ? pillHTML('May be out of date', 'warn', true) : '');
     var sub = e.gist || (e.facts ? e.facts + (e.facts === 1 ? ' thing' : ' things') + ' I know' : e.type === 'person' && e.provisional ? 'Just a name so far' : e.sightings ? 'Came up ' + (e.sightings === 1 ? 'once' : e.sightings + ' times') : 'Nothing yet');
     return '<li><a class="insp-row" href="#/inspect/' + e.id + '" data-entity="' + e.id + '"' + (picked === e.id ? ' aria-current="true"' : '') + '><span class="insp-name">' + esc(e.name) + '</span>' +
       '<span class="insp-gist">' + esc(sub) + '</span>' + (pills ? '<span class="insp-flags">' + pills + '</span>' : '') +
@@ -203,6 +254,7 @@
   function backHTML() { return '<a class="linkbtn insp-back" href="#/inspect/' + tab + '">' + CHEVRON + (tab === 'people' ? 'Everyone' : 'All words and tools') + '</a>'; }
 
   function paintDetail() {
+    hideTip();
     var d = panels.entity, e = d.entity, el = $('insp-detail'); if (!el) return;
     var name = e.display_name, low = name.toLowerCase();
     var also = d.aliases.filter(function (a) { return low.indexOf(a.toLowerCase()) < 0; });
@@ -540,12 +592,16 @@
     root.addEventListener('input', onInput);
     root.addEventListener('change', onChange);
     root.addEventListener('keydown', onKey);
+    TIP_ON.forEach(function (x) { root.addEventListener(x[0], x[1]); });
+    document.addEventListener('keydown', onTipKey, true);
+    window.addEventListener('scroll', placeTip, true);
     M.wireAsk(root);
     unsub = Live.on() ? Live.onEvent(soon) : null;
     paint();
   };
   V.unmount = function () {
     if (unsub) unsub(); unsub = null; clearTimeout(timer); clearTimeout(soon.t);
+    hideTip(); document.removeEventListener('keydown', onTipKey, true); window.removeEventListener('scroll', placeTip, true);
     root = null; paintTexts = null; query = ''; check = false;
   };
 

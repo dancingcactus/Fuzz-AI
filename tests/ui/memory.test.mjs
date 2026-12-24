@@ -100,6 +100,42 @@ test('demo: search, Worth checking, and names link from a decision, with Back', 
   await done(page);
 });
 
+test('demo: labels say what they mean, by mouse, keyboard and tap', async () => {
+  const page = await open(demo + '#/inspect/1');
+  await page.locator('#insp-h').waitFor();
+  const tip = page.locator('#insp-tip'), guess = page.locator('.insp-card .pill', { hasText: 'My guess' });
+  await guess.hover();
+  assert.match(await tip.textContent(), /^Nobody said this outright/);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/tip.png' });
+  await tip.hover();   /* moving onto it keeps it, so it can be read zoomed in */
+  assert.equal(await tip.count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await tip.count(), 0);
+  await page.mouse.move(2, 400);
+  await guess.focus();
+  assert.equal(await guess.getAttribute('aria-describedby'), 'insp-tip');
+  await page.evaluate(() => document.activeElement.blur());
+  assert.equal(await tip.count(), 0);
+  await row(page, 'Marcus Lee').locator('.pill').hover();
+  assert.match(await tip.textContent(), /My sources told me different things/);
+  /* every label on every tab has a meaning */
+  for (const h of ['#/inspect/1', '#/inspect/6', '#/inspect/decisions']) {
+    await page.evaluate(x => App.navigate(x), h);
+    await page.locator('.insp-cards .pill').first().waitFor();
+    assert.equal(await page.locator('.inspector .pill:not([data-means])').count(), 0);
+  }
+  await done(page);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), phone = await ctx.newPage();
+  await phone.goto(demo + '#/inspect/1');
+  await phone.locator('.insp-card .pill', { hasText: 'In their own words' }).first().tap();
+  await phone.waitForTimeout(300);   /* and it stays once the finger is up */
+  const box = await phone.locator('#insp-tip').boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390);
+  await phone.locator('#insp-h').tap();
+  assert.equal(await phone.locator('#insp-tip').count(), 0);
+  await ctx.close();
+});
+
 test('demo: on a phone, the list or the person, never both', async () => {
   const page = await open(demo + '#/inspect', { width: 390, height: 844 });
   await row(page, 'Priya Shah').click();

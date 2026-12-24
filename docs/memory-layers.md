@@ -262,7 +262,8 @@ in plain words (`docs/fuzz-tone.md`), and the inspector is what its **Show debug
 - **A list, then one record.** People Fuzz knows something about come first, with their role beside the name.
   **Worth checking** keeps only those whose sources disagree or may be out of date. On a phone it's one pane at a time.
 - **Each fact** says how sure Fuzz is (Confirmed by you, In their own words, Official, Not confirmed, My guess, May be
-  out of date) and where it came from. **That's right** confirms it. **Fix** replaces it (when only one value can
+  out of date) and where it came from. Pointing at a label, tabbing to it or tapping it says what it means (`MEANS` in
+  `js/memory.js`; a new label needs a line there). **That's right** confirms it. **Fix** replaces it (when only one value can
   stand) or drops it, with every source that says the same. **Tell me something** adds one. Each is one change in the
   header's Undo.
 - **Left out unless debugging:** record numbers, trust sums, merged records, series and areas, runs and events.

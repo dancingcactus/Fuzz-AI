@@ -1354,6 +1354,11 @@ html[data-theme="technicolor"] .pwrap, html[data-theme="technicolor"] .fzmini { 
 /* The list on the left, the one you picked on the right; on a phone, one at a time */
 .insp-split { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .insp-side, #insp-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+/* A label's meaning: dark on light, like the usage chart's */
+.insp-tip { position: fixed; z-index: 45; width: max-content; max-width: min(280px, calc(100vw - 16px)); padding: 8px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.4; box-shadow: var(--shadow); }
+.inspector [data-means] { cursor: help; }
+.inspector .insp-check { cursor: pointer; }
+button.pill { font-family: inherit; line-height: inherit; }
 .insp-check { justify-self: start; min-height: 36px; font-size: 13px; }
 .insp-scroll { max-height: 70vh; overflow: auto; }
 .insp-group { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
