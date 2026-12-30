@@ -95,6 +95,10 @@ that those cards appear less and less, as Fuzz learns what to let go of itself.)
 **10. Hand-off first.** Fuzz does the work (principle 1). So where it applies, Hand it to Fuzz is the lead, or
 the first button in the row when something else leads, and the verbs that mean "I'll carry this" (Work in Claude, I'll do it) follow it.
 
+It is also the pressure valve: when a task has gone quiet or keeps coming back, the user can always pass it to Fuzz
+instead of deciding about it. So on those cards it is never in a menu. It leads on a stale card, and sits first in the
+row when Help me start leads (rule 14).
+
 **11. The answer is a result, not a spinner.** A press moves to the next card in the same beat, and Fuzz says
 in one line what he did. A card is never left in a half-pressed state.
 
@@ -277,6 +281,7 @@ Settled by the author, 2026-12-30:
 
 - **Four stacks** (rule 15) in place of the three themes: Decide, Work on it, Time, Status.
 - **Tell Fuzz is on every card and goes with the buttons,** because a card works like a form (rule 13).
+- **Hand it to Fuzz is the pressure valve,** so it stays the lead on a stale card (rule 10).
 - **Park it and Keep it parked are Status, not Time** (rule 15).
 - **A draft the user corrects can be sent.** A draft the user asks Fuzz to change comes back for approval (rule 13).
 
