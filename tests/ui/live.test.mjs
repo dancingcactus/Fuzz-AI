@@ -151,7 +151,9 @@ test('Settings: what you said always to is listed, and Ask me again takes it bac
 test('a tired check-in holds the rest in the core, and a few more brings a stretch back', { skip: !HAVE_UV && 'needs uv' }, async () => {
   await page.evaluate(() => Store.checkin('tired'));
   await page.waitForFunction(() => Store.queue().length === 0, null, { timeout: 10000 });
-  let cards = await api('GET', '/cards');
+  /* the page moves first and the core hears a moment later */
+  let cards;
+  for (let i = 0; i < 50; i++) { cards = await api('GET', '/cards'); if (cards.energy === 'tired') break; await new Promise(r => setTimeout(r, 100)); }
   assert.equal(cards.energy, 'tired');
   assert.equal(cards.cards.length, 0, 'plain cards wait for tomorrow');
   await page.evaluate(() => Store.more());

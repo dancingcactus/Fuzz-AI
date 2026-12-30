@@ -130,7 +130,7 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
      Book time aren't offered yet */
   assert.match(await page.locator('.card').first().textContent(), /Find 20 minutes for my daily triage/);
   assert.equal(await page.locator('.card [data-quick]').count(), 3, 'a few times to choose from');
-  assert.equal(await page.locator('.card .card-actions [data-quick]:visible').count(), 3, 'each time is a numbered button, none behind a menu');
+  assert.equal(await page.locator('.card .card-answers [data-quick]:visible').count(), 3, 'each time is a numbered button, none behind a menu');
   /* step 4's line on the Guide said what Triage is (checked in toTriageTime) */
   await page.locator('.onb-pointer').waitFor();
   assert.match(await page.locator('.onb-pointer').textContent(), /Pick a time/);

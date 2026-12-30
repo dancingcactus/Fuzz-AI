@@ -93,7 +93,8 @@ test('Fuzz’s spot checks draw like memory cards: the message, then what was th
   await show('c902');
   assert.match(await page.locator('#card .pquote').textContent(), /own the launch notes/);
   assert.equal(await page.locator('#card #spot-ask').count(), 1);
-  assert.match(await page.locator('#card [data-dv="nothing"]').getAttribute('class'), /primary/);
+  assert.equal(await page.locator('#card .card-answers [data-dv="nothing"]').getAttribute('data-num'), '1');
+  assert.equal(await page.locator('#card .primary, #card .ca-pick').count(), 0, 'checking his own work, Fuzz doesn’t lean');
   assert.match(await page.locator('#card [data-dv="had_ask"]').textContent(), /There was something/);
   await show('c903');
   assert.equal(await page.locator('#card [data-spotoff]').count(), 2);
@@ -101,7 +102,7 @@ test('Fuzz’s spot checks draw like memory cards: the message, then what was th
   assert.match(await page.locator('#card [data-dv="off"]').textContent(), /Something was off/);
 });
 
-test('no Find out: a task card has Done, Q does nothing, and What’s in the way? has four choices; 2 lays out the options', async () => {
+test('no Find out: a task card has Done, Q does nothing, and What’s in the way? has three answers; 2 lays out the options', async () => {
   const t = await page.evaluate(() => Store.get().queue.find(id => { const i = Store.item(id); return i && i.kind === 'task' && i.state === 'triage' && !i.doing && !i.result && !Store.isBig(i); }));
   await show(t);
   assert.equal(await page.locator('#card [data-act="findout"]').count(), 0);
@@ -111,8 +112,8 @@ test('no Find out: a task card has Done, Q does nothing, and What’s in the way
   assert.equal(await page.evaluate(() => Store.shown()), t);
   await page.evaluate((id) => { Store.item(id).inTheWay = true; App.refresh(); }, t);
   await page.locator('#way').waitFor();
-  const choices = await page.$$eval('.way [data-act]', els => els.map(e => [e.dataset.act, e.getAttribute('aria-keyshortcuts')]));
-  /* the same shape as every card: one lead, then three, and Not now is S (rule 6) */
+  const choices = await page.$$eval('#answers [data-act], .way .card-actions [data-act]', els => els.map(e => [e.dataset.act, e.getAttribute('aria-keyshortcuts')]));
+  /* the same shape as every card: answers in their own area, and Not now is S (rules 6 and 16) */
   assert.deepEqual(choices, [['way-big', '1'], ['way-decide', '2'], ['way-draft', '3'], ['way-notnow', 'S']]);
   await page.keyboard.press('2');
   await page.waitForFunction((id) => !Store.inQueue(id), t);
@@ -143,9 +144,10 @@ test('⌘ Enter in the box hands it to Fuzz with what you wrote', async () => {
 test('a question card answers its headline with numbered answers', async () => {
   await show('room');
   assert.match(await ask(), /big room on 3 or the quiet one on 5/);
-  assert.equal(await page.locator('.card-actions [data-quick]').count(), 2, 'the two answers: one leads, one shares the row');
-  assert.match(await page.locator('.card-actions > .ca-ans').getAttribute('class'), /primary/, 'answer 1 is the lead');
-  assert.equal(await page.locator('#card [data-act="assign"]').count(), 0, 'no second hand-off beside the answers');
+  assert.equal(await page.locator('.card-answers [data-quick]').count(), 2, 'the two answers have their own area');
+  assert.equal(await page.locator('.card-actions [data-quick], .card-actions .primary').count(), 0, 'no answer among the buttons, and nothing filled');
+  assert.match(await page.locator('.card-answers [data-num="1"]').textContent(), /Fuzz’s pick/);
+  assert.equal(await page.locator('.card-actions [data-act="assign"]').count(), 1, 'Hand it to Fuzz is there: you choose');
   await page.keyboard.press('2');
   await page.waitForFunction(() => !Store.inQueue('room'));
   assert.match(await page.evaluate(() => Store.item('room').instr), /quiet room on 5/);

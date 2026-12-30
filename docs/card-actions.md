@@ -1,8 +1,8 @@
 # Card actions: principles
 
 > **2026-12-30: four stacks, answers in their own area, and Tell Fuzz on every card.** Rule 15 now sorts every button into
-> Decide, Work on it, Time or Status, rule 16 is new, and rules 1 to 6, 9, 10, 12 and 13 changed to match. **The app has not caught up yet**: "Where the app is behind"
-> in Part 4 lists the differences.
+> Decide, Work on it, Time or Status, rule 16 is new, and rules 1 to 6, 9, 10, 12 and 13 changed to match. **The Triage cards follow them now**: "Where the app is behind"
+> in Part 4 lists what is left.
 
 > **2026-11-23: I'll do it (G) and Do it now are retired** (`docs/book-then-work.md`). There is no queue: a task that needs time
 > is booked or postponed, and a small one you do yourself is done, then marked Done. Rows below that name them are history.
@@ -12,7 +12,7 @@
 
 Status: **proposal, 2026-11-21, built on every Triage card** (Part 6) and checked by `tests/ui/card-actions.test.mjs`.
 Still to do, and not mine to do: the author's sign-off on the rules not marked as theirs, the author's approval of
-the new icons and of Keep going on N, and a review of Part 3 by someone qualified in ADHD. Rules 3, 9, 12, 14 and 15 and the Let it go and icon calls are the author's
+the new icons, and a review of Part 3 by someone qualified in ADHD. Rules 3, 9, 12, 14 and 15 and the Let it go and icon calls are the author's
 (2026-11-21). The rest is not yet signed off. Part 3 checks the rules against ADHD
 practice, and Part 4 lists where the current cards break them. These come from common executive-function
 traits and from reading the code, not from testing. Nobody with ADHD has tried them, and nobody qualified in
@@ -52,8 +52,8 @@ their own limit (rule 16) and don't count here, and neither does the Tell Fuzz b
 **3. A verb keeps its word, key and place.** If Later is S, and sits between Work on it and
 Status on one card, it is that on every card that has it. A card that needs a different meaning gets a different word and a
 different key. It never reuses one. The letter keys are the standing verbs: A hand off, C work in Claude,
-H help me start, S later, B book time, N keep going, Z pause, D done, K it still matters, L let it go, P park, W waiting,
-X not mine, O save for someone, E tell Fuzz.
+H help me start, S later, B book time, G keep going, Z pause, D done, K it still matters, L let it go, P park, W waiting,
+X not mine, O save for someone, E tell Fuzz. Three belong to check-ins: R bring it back, Y they got back to me, U nudge them.
 **Only the lead carries an icon.** The main button wears the icon of its verb (arrow for Hand it to Fuzz,
 check for Done), because it is the one thing every card asks the user to recognise at a glance. Sub-actions and
 menu items are words and a key hint only, which keeps the row quiet. A verb keeps the same icon whenever it
@@ -154,7 +154,7 @@ the user can guess what is inside before opening it.
 |---|---|---|---|
 | **Decide** (the lead) | What does Fuzz need from me? | The one move Fuzz suggests: an approval, a hand-off, or the button that sends in what was ticked or typed. A plain no to an offer sits beside it. Its menu holds only other ways to do that same thing. | Answers to a question (rule 16). Time and Status moves, unless one of them is what Fuzz suggests |
 | **Work on it** | How do I do this myself? | Work in Claude (C), Help me start (H), Start Focus time, and other systems as they come | Anything Fuzz does alone, except Hand it to Fuzz when it isn't the lead |
-| **Time** | When? | Later, Not sure yet, Not now, Check again later (all S), Book time (B), After the others, Keep going (N), Pause (Z) | Anything that says something new about the task |
+| **Time** | When? | Later, Not sure yet, Not now, Check again later (all S), Book time (B), After the others, Keep going (G), Pause (Z) | Anything that says something new about the task |
 | **Status** | Where does this stand? | Done (D), Waiting on someone (W), Park it (P), Not mine (X), It still matters (K), Keep it parked, Save for someone (O), Let it go (L) | Anything that only moves the date |
 
 - **Which stack?** Ask what changes when it is pressed. Waiting on someone does bring the card back later, but what
@@ -220,7 +220,7 @@ also have an answer area (rule 16).
 | Draft or page edit | Approve and send, or Send back to Fuzz (rule 13) | none | Not now | Done (the user sent it themselves) |
 | Permission | none: Allow once, Always allow and Don't allow are answers | none | Not sure yet | none |
 | Calendar hold or plan, or another offer | Add it ▾ (Always allow), with a plain no beside it, or Send back to Fuzz (rule 13) | none | Not now | none |
-| Result Fuzz found | Done | Send Fuzz further | Later | none (Done is the lead) |
+| Result Fuzz found | Done ▾ (Park it, Waiting on someone, Not mine, Save for someone). What Fuzz could do next, if anything, is an answer above | Send Fuzz further | Later | none (Done is the lead) |
 | Parked check-in | Bring it back | none | Later ▾ (Book time) | Keep it parked · Done ▾ (Let it go, Not mine) |
 | Stale or keeps coming back | Hand it to Fuzz, or Help me start (rule 14) | The other of the two ▾ (Start Focus time, Work in Claude) | Later ▾ (Book time) | Done ▾ (It still matters, Let it go, Park it, Not mine) |
 | Waiting on someone | They got back to me | Nudge them | Check again later | Done ▾ (Park it, Not mine, Let it go) |
@@ -288,25 +288,16 @@ rules 9 and 12.
 
 ### Where the app is behind (2026-12-30)
 
-The rules above changed on 2026-12-30 and the app has not been changed yet. Rows in the table above that say "Built" describe
-the rules as they were. Found by running every card in a browser:
+The rules changed on 2026-12-30, and the Triage cards were rebuilt to match the same day: answers in their own area, the
+four stacks, S and Tell Fuzz on every card, and a plain no beside every Not now. Rows in the table above that say "Built"
+describe the rules as they were. What is left:
 
-- **Rule 13, Tell Fuzz.** E does nothing on deliverable, series, memory, calendar, 1:1, setup and check-in cards. **Built 2026-12-30:** the draft table
-  (Send back to Fuzz, on the card and on the task's page), Not sure yet taking the note along, and Undo bringing back what was
-  typed (`tests/ui/drafts.test.mjs`).
-- **Rule 6, the way out.** Later is behind Book time's chevron on ordinary and answer cards. Not sure yet and Not now are numbered on
-  many question cards and inside another menu on three. S does nothing on 14 of the 64 cards checked. Setup and check-in cards use
-  Escape only. On the transcript, 1:1 follow-up, send-what's-waiting, calendar plan and hold cards, Not now or Skip is
-  really a no: the card doesn't come back, or not for a month. Each needs a plain No as well as a Not now. No card says that a third Not sure yet settles the question.
-- **Rule 16, answers.** Answers and buttons share one row, answer 1 is filled as the lead, and extra answers are in menus. A handback with
-  two or more answers has no Hand it to Fuzz.
-- **Rule 15, the stacks.** Keep it parked is a Time move in the code and comes before Later. Every Time menu is titled "Book time instead". It still matters is under Later. With two people, Done's menu has five items.
-- **Rule 15, Work on it.** Ordinary and time-sensitive cards have no Help me start. Start Focus time is only on the card for booked time
-  that has started, and has no key.
-- **Rule 3, keys.** N on "Booked time is over" also opens New, so one of the two needs to give way.
-- **`js/card-actions.js`** still has the themes `who`, `when` and `clear`, and draws a numbered answer as the lead.
-  `tests/ui/card-actions.test.mjs` checks both.
-- **Rule 3, words.** "Keep going" means running booked time longer. On a deliverable it now reads "Still going".
+- **Setup cards, the check-in and Fuzz's first permission question** keep their old layout: numbered buttons, and no Tell Fuzz box. They
+  teach the user, so they change through a storyboard (`docs/storyboarding.md`). S works on setup cards and the check-in now, and so
+  do the numbers on every setup card.
+- **Rule 13, Send back to Fuzz** covers drafts and page edits. On a calendar hold or plan, what is typed goes along as a note, but the
+  lead still says Add the hold: Fuzz can't rework one yet.
+- **Rule 3, keys.** Start Focus time, After the others, Keep it parked, Add to the reply and the plain no buttons have no key.
 
 ## Part 5. Decisions
 
@@ -340,10 +331,11 @@ change:
 
 1. **Icons.** Every verb that can lead has one, drawn in the stroke style of the arrow and the check (`ICON` in
    `js/card-actions.js`).
-2. **Keep going is N,** so K means only It still matters.
+2. **Keep going is G** (it was N, which also opens New), so K means only It still matters. The check-in leads lost their numbers
+   (rule 4) and got letters: R Bring it back, Y They got back to me, U Nudge them.
 3. **The review, deliverable, hold and part-of cards follow every rule.** They are tested with the rest: one
    fill, at most three in the row, icons only on the lead, a key meaning one verb, and a free way out on S (Not
-   sure yet on a question, Skip on a hold, Not now on a draft).
+   sure yet on a question, Not now on a hold or a draft).
 4. **Avoidance** (rule 14, audit 13): built, on the card’s own signals (`putOff`, `afterOthers`, `inTheWay`).
    Which of those the core sets, and after how many reschedules, is the core’s setting, not the card’s.
 
@@ -357,20 +349,26 @@ change:
 
 ```js
 CardActions.render({
-  lead: { verb: 'assign', menu: { theme: 'who', items: ['deepwork', 'donow'] } },
-  row:  [ 'claude',
-          { verb: 'schedule', menu: { theme: 'when', items: ['book', 'afterothers'] } },
-          { verb: 'done',     menu: { theme: 'clear', items: ['park', 'waiting', 'theirs'] } } ]
+  lead: 'assign',
+  row:  [ { verb: 'claude',   menu: { theme: 'work',   items: ['helpstart', 'startfocus'] } },
+          { verb: 'schedule', menu: { theme: 'time',   items: ['book', 'afterothers'] } },
+          { verb: 'done',     menu: { theme: 'status', items: ['park', 'waiting', 'theirs'] } } ]
 });
 ```
 
-A slot is a verb id, `{ verb, label?, menu? }`, or `{ answer: { n, label, small, quick | act } }` for a numbered
-answer. Only the lead gets an icon, or its number. `render()` records anything that breaks a rule in
-`CardActions.violations` (two fills, more than three sub-actions or four visible, a key that means two verbs,
-a menu of more than four items or of a mixed theme) and warns on the console. The layout is one block of CSS,
-`.card-actions`, replacing the per-card grid areas.
+A slot is a verb id or `{ verb, label?, menu?, act?, dv? }`. `dv` is an answer the core takes as it is. Only the lead gets
+an icon, and a card with answers can have no lead.
 
-`render()` also checks rule 5: no sub-action may come before one of an earlier theme. `tests/ui/card-actions.test.mjs` renders nineteen card kinds, and the setup cards, (the working, join, big, result, answer, entity, review, check-in and what’s-in-the-way cards, among others) and checks rules 1, 2/12, 3, 5, 6, 13 and 15 on each.
+- **`CardActions.answers(list, { line, label })`** lays out the answer area (rule 16), above the Tell Fuzz box. Each answer is
+  `{ label, small?, quick | act | dv, pick? }`, and the pick is moved to the front.
+
+Both record anything that breaks a rule in `CardActions.violations` and warn on the console: two fills, more than three
+sub-actions, a key that means two verbs, a menu of more than four items or of a mixed stack, stacks out of order (rule 5), an
+answer among the buttons, no visible S, more than six answers or more than one pick. The layout is one block of CSS,
+`.card-actions` and `.card-answers`.
+
+`tests/ui/card-actions.test.mjs` renders every kind in its `KINDS` list, and the setup cards, and checks rules 1 to 6, 12, 13, 15 and
+16 on each.
 
 ## How to use this
 

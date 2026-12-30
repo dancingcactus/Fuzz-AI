@@ -101,9 +101,10 @@
      (from Lineup there is often no card). */
   function decide(it, option, value, action, body) {
     var cardId = it.cardId, opts = it.cardOptions || [], tid = it.coreId;
+    var note = it.noteAlong; delete it.noteAlong;   /* a card about no task: what you typed for Fuzz goes with the answer */
     return function () {
       /* the last card of a group comes back with Fuzz's plan for it ("Got all 4. …"), for Triage to say */
-      if (cardId && opts.indexOf(option) > -1) return api('POST', '/cards/' + cardId + '/answer', value === undefined ? { option: option } : { option: option, value: value })
+      if (cardId && opts.indexOf(option) > -1) return api('POST', '/cards/' + cardId + '/answer', Object.assign({ option: option }, value === undefined ? {} : { value: value }, note ? { note: note } : {}))
         .then(function (r) { if (r && r.collected) collected = r.collected; return r; });
       if (!action) throw new Error('This card can’t do that any more. Refresh the page.');
       return api('POST', '/tasks/' + tid + '/' + action, body || {});
@@ -278,10 +279,10 @@
       nextCheck: t.state === 'waiting' && t.schedule_fire_at ? whenText(t.schedule_fire_at) : '',
       doneAgo: agoText(t.state_changed_at), parkedAgo: agoText(t.state_changed_at), changedAt: ts(t.state_changed_at) || 0,
       draft: draft ? draft.body : null, draftId: draft ? draft.id : null,
-      afterApprove: (c && c.after_approve) || null, prep: !!(draft && draft.kind === 'note' && draft.final === 0),
+      afterApprove: (c && c.after_approve) || null, guessed: draft && c && c.payload && (c.payload.guessed || []).length ? c.reason : null, prep: !!(draft && draft.kind === 'note' && draft.final === 0),
       sendTo: sendToOf(draft, t),
       steps: t.steps_used || 0, needsPermission: tags.indexOf('needs_permission') > -1,
-      cardId: c ? c.id : null, cardKind: c ? c.kind : null, cardOptions: c ? c.options : [],
+      cardId: c ? c.id : null, cardKind: c ? c.kind : null, cardOptions: c ? c.options : [], settles: c ? c.settles || null : null,
       scheduleOptions: c && c.schedule_options && c.schedule_options.length ? c.schedule_options : null,
       /* a late ask from a thread whose reply is waiting for your OK: it can join that reply */
       /* a thing to say to someone, not do: Fuzz suggests Save for Dana as the lead (docs/one-on-ones.md, 2) */
@@ -298,6 +299,7 @@
       /* booked time: in the block, at its end ("How far did you get?"), and a hold for your OK */
       booked: tags.indexOf('booked') > -1 && state === 'scheduled',
       block: tags.indexOf('block') > -1 && state === 'triage', blockEnd: tags.indexOf('block_end') > -1 && state === 'triage',
+      looksDone: tags.indexOf('looks_done') > -1 && state === 'triage', missedBlock: tags.indexOf('missed_block') > -1 && state === 'triage',
       holdPrompt: c && c.kind === 'hold' ? c.prompt : '', holdWhen: c && c.kind === 'hold' ? c.reason || '' : '',
       holdRemove: !!(c && c.kind === 'hold' && c.payload && c.payload.kind === 'calendar_remove'),
       /* its deliverable ("For …"), and a part_of card asking whether it belongs to one */
@@ -494,7 +496,7 @@
       /* "Same as an existing one" needs a picker this card doesn't have yet; Not sure yet is the way out */
       var opts = (c.options || []).filter(function (o) { return !(memory && o === 'same_as'); });
       items.push({ id: id, kind: 'deliv', cardKind: c.kind, cardId: c.id, cardOptions: opts, state: 'triage', memory: memory, series: series, rhythm: rhythm, oneOnOne: oneOnOne,
-        title: c.prompt, ask: c.prompt, incoming: c.reason || '', payload: c.payload || {}, suggested: c.suggested,
+        title: c.prompt, ask: c.prompt, incoming: c.reason || '', payload: c.payload || {}, suggested: c.suggested, settles: c.settles || null,
         source: check ? 'Fuzz’s spot check' : memory ? 'Fuzz’s memory' : series ? 'Your series' : rhythm ? 'Your Focus time' : oneOnOne ? (c.reason || 'Your 1:1') : 'Your deliverables', who: '', age: '', log: [], sources: [], people: [], context: [], conversation: [], code: [] });
       keep[id] = true;
     });
@@ -610,7 +612,7 @@
     wrap('deepWork', function (id) { return decide(S.item(id), null, undefined, 'deep_work'); });   /* the verb, never a card's answer: Focus time starts on it */
     wrap('deepWorkLeftOff', function (id, note) { var it = S.item(id); return it && function () { return api('POST', '/tasks/' + it.coreId + '/deep_work', { left_off: (note || '').trim() }); }; });
     /* Tell Fuzz: the note goes first, so it's in the notes when the choice after it lands */
-    wrap('tell', function (id, text) { var it = S.item(id); return it && it.coreId && (text || '').trim() ? function () { return api('POST', '/tasks/' + it.coreId + '/note', { text: text.trim() }); } : null; });
+    wrap('tell', function (id, text) { var it = S.item(id); if (it && !it.coreId && it.cardId) it.noteAlong = (text || '').trim(); return it && it.coreId && (text || '').trim() ? function () { return api('POST', '/tasks/' + it.coreId + '/note', { text: text.trim() }); } : null; });
     wrap('done', function (id) { return decide(S.item(id), 'done', undefined, 'done'); });
     wrap('markDone', function (id) { return decide(S.item(id), 'done', undefined, 'done'); });
     wrap('park', function (id) { return decide(S.item(id), 'park', undefined, 'park'); });
@@ -648,7 +650,8 @@
        core's queue, a draft you edited saved first. */
     wrap('toBack', function (id, text) {
       var it = S.item(id);
-      if (it && QUESTION[it.cardKind] && (it.cardOptions || []).indexOf('not_sure') > -1) return decide(it, 'not_sure');
+      var o = (it && it.cardOptions) || [], way = o.indexOf('not_sure') > -1 ? 'not_sure' : o.indexOf('later') > -1 ? 'later' : null;
+      if (it && QUESTION[it.cardKind] && way) return decide(it, way);
       return it && it.kind === 'task' && it.coreId ? then(editFirst(it, text), decide(it, null, undefined, 'back')) : null;
     });
     /* The group sheet: the core makes groups; renaming one, taking a task out and wrapping it up are yours */
@@ -793,7 +796,7 @@
       if (opt === 'mine' && it.asks) value = [].map.call(document.querySelectorAll('[data-ask]:checked'), function (b) { return +b.dataset.ask; });
       S.leave(id); it.state = 'resolved'; it.resolution = which;
       /* the onboarding's reading permissions finish in the core, which starts the first read itself */
-      if (opt && !quiet) { gen++; write(then(decide(it, opt, value), it.cardKind === 'permission' && !it.kickoffAsk ? resume(it, text) : null)); }
+      if (opt && !quiet) { gen++; write(then(decide(it, opt, value), it.cardKind === 'permission' && !it.kickoffAsk ? resume(it, opt === 'deny' ? '' : text) : null)); }
     };
     /* After a permission answer the task is Fuzz's again: what you typed goes with it, then Fuzz starts */
     function resume(it, text) {

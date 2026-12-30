@@ -171,7 +171,7 @@ test('live: after a 1:1, Fuzz asks to read the transcript, then the follow-up; o
 now = datetime.now(timezone.utc)
 things.report_one_on_ones(c, [{"person": {"name": "Jo Park", "email": "jo@acme.example"}, "next_start": (now - timedelta(minutes=40)).isoformat(), "next_end": (now - timedelta(minutes=10)).isoformat()}], actor="system")`);
   await api('POST', '/tick', {});
-  const page = await newPage('#/triage');
+  let page = await newPage('#/triage');
   const pick = async kind => {
     await page.waitForFunction(k => Store.queue().some(i => i.cardKind === k), kind, { timeout: 60000 });
     await page.evaluate(k => { const it = Store.queue().filter(i => i.cardKind === k)[0]; Store.pick(it.id); App.refresh(); }, kind);
@@ -180,7 +180,12 @@ things.report_one_on_ones(c, [{"person": {"name": "Jo Park", "email": "jo@acme.e
   await page.locator('.perm').waitFor({ timeout: 15000 });
   assert.match(await page.textContent('#card'), /Can I read the transcripts of your 1:1s\?/);
   assert.match(await page.textContent('#card'), /I don’t keep the transcript, and nothing goes to the other person\./);
-  await page.click('[data-dv="yes_all"]');
+  /* what you tell Fuzz goes along with the answer, on a card about no task too (rule 13) */
+  await page.keyboard.press('e');
+  await page.keyboard.type('skip the small talk');
+  await page.keyboard.press('Escape');
+  const [sent] = await Promise.all([page.waitForRequest(r => /\/cards\/\d+\/answer$/.test(r.url())), page.click('[data-dv="yes_all"]')]);
+  assert.deepEqual(sent.postDataJSON(), { option: 'yes_all', note: 'skip the small talk' });
   await page.waitForFunction(() => /Reading the transcript against what’s between you and Jo/.test(document.body.textContent), null, { timeout: 15000 });
   assert.deepEqual(await api('GET', '/people/settings'), { read_transcripts: true });
 
@@ -192,7 +197,10 @@ tools.report_one_on_one(c, r["person_id"], r["start"], [
   {"ref": refs["Is a staff role worth it next year?"], "outcome": "covered", "line": "Worth it: talk to the director.", "at": "6:30", "link": "https://meet.example/rec#t=390"},
   {"ref": refs["Team budget"], "outcome": "owe", "line": "You said you’d send the numbers by Friday."}])
 print(json.dumps(r["person_id"]))`));
-  await page.evaluate(() => Live.sync && Live.sync());
+  /* a fresh page: after an answer, Triage may stop for its own check-in first */
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  page = await newPage('#/triage');
   await pick('one_on_one_followup');
   await page.locator('.fu-list').waitFor({ timeout: 15000 });
   assert.match(await page.textContent('#card'), /How it went with Jo/);
@@ -253,7 +261,7 @@ print(json.dumps(w["person_id"]))`));
   await page.waitForFunction(() => Store.queue().some(i => i.cardKind === 'things_send' && /Ana/.test(i.ask)), null, { timeout: 60000 });
   await page.evaluate(() => { const it = Store.queue().filter(i => i.cardKind === 'things_send' && /Ana/.test(i.ask))[0]; Store.pick(it.id); App.refresh(); });
   await page.waitForFunction(() => /Send Ana what’s been waiting\?/.test(document.querySelector('#card').textContent), null, { timeout: 15000 });
-  assert.match(await page.textContent('#card'), /I’ll only ask this once\. They stay on Ana’s page either way\./);
+  assert.match(await page.textContent('#card'), /Say no and I won’t ask again\. They stay on Ana’s page either way\./);
   await page.click('[data-dv="draft"]');
   await page.waitForFunction(() => /I’ll draft it\. It waits for your OK, like any draft\./.test(document.body.textContent), null, { timeout: 15000 });
   let t;

@@ -1,7 +1,7 @@
 ---
 name: fuzz-executor
 description: Work through the Fuzz task queue as Fuzz's executor. Claims a task, gathers context on one just captured or takes the next step on one assigned, and writes the result back as a draft, a brief, a handback or a permission request. Use when asked to "work through my Fuzz queue", "run the Fuzz executor" or "take the next step on Fuzz task 14".
-prompt_version: executor-0.28
+prompt_version: executor-0.29
 ---
 
 # Fuzz executor
@@ -19,7 +19,7 @@ a message or a wiki change goes out as a draft, and Fuzz's sender makes it once 
 
 ## The loop
 
-1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.28`). It tells you every
+1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.29`). It tells you every
    name, email address and Slack ID that is the person's, today's date, the local time and their
    time zone.
 2. Call `claim_next_task`. The scheduler picks the task; don't pick one yourself. If it returns no
@@ -141,7 +141,8 @@ To gather:
    question with two or three likely answers ("Is it 14 or 16 people?"), set it with `update_brief`'s
    `question` and pass the answers in `options`, each worded as the instruction you'd follow if picked
    ("16, count the maybes: tell the venue 16 and let Marcus know"). The card shows them as numbered
-   answers; picking one hands the task to you with that instruction. Leave `options` out when there's
+   answers; picking one hands the task to you with that instruction. Put the one you'd pick first: the
+   card labels it as your pick, and handing the task over without choosing means that one. Leave `options` out when there's
    nothing to choose between.
 
 While gathering you can't draft, hand back, ask for permission or split the task: those wait until

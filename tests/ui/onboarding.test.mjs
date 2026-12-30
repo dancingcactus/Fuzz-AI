@@ -114,8 +114,8 @@ test('graduation: using Book time on your own means Fuzz never offers it, and th
   await page.goto(`http://127.0.0.1:${PORT}/#/triage`);
   await page.locator('#card [data-act]').first().waitFor();
   await page.evaluate(() => { Store.queue()[0].forceBig = true; App.navigate('#/guide'); App.navigate('#/triage'); });
-  await page.locator('.card [data-act="book"]').waitFor();
-  await page.locator('.card [data-act="book"]').click();
+  await page.locator('.card [data-act="book"]').waitFor({ state: 'attached' });
+  await page.evaluate(() => document.querySelector('.card [data-act="book"]').click());   /* it can be behind Later's chevron */
   assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('fuzz.onboarding.v1')).reveal.used)).includes('book'), 'you found it yourself');
   /* so it is never offered, even on another day */
   await page.evaluate(() => { Reveal._day(null); App.navigate('#/guide'); App.navigate('#/triage'); });
@@ -160,7 +160,7 @@ test('the slow reveal offers Book time once, on a big card, and says why', async
   await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('fuzz.onboarding.v1', JSON.stringify({ step: 'done', done: true, needed: false, tips: [], setup: {} })); } });
   await page.goto(`http://127.0.0.1:${PORT}/#/triage`);
   await page.locator('#card [data-act]').first().waitFor();
-  await page.evaluate(() => { Store.queue()[0].forceBig = true; App.navigate('#/guide'); App.navigate('#/triage'); });
+  await page.evaluate(() => { Store.queue()[0].forceBig = true; App.navigate('#/guide'); App.navigate('#/triage'); App.refresh(); });
   const ptr = page.locator('#onb-pointer');
   await ptr.waitFor();
   assert.match(await ptr.textContent(), /Give it a moment/);

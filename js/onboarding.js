@@ -974,7 +974,7 @@
         startPointing();   /* the sitting's pointers, and the slow reveal's offers after it */
         if (!active()) { chrome('done'); return null; }
         calm(true); chrome(st.step);
-        CardActions.hiding(function (verb) { return hidesLaterAndBook() && (verb === 'schedule' || verb === 'book'); });
+        CardActions.hiding(function (verb) { return hidesLaterAndBook() && ['schedule', 'book', 'helpstart', 'startfocus'].indexOf(verb) > -1; });   /* the sitting's cards as storyboarded: no way to work on it that it hasn't shown yet */
         var s = st.step;
         if (!Live.on()) {
           if (s === 'tour') { tourKind = 'guide'; tourAt = 0; setTimeout(tourShow, 600); return '#/guide'; }

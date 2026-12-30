@@ -47,7 +47,7 @@ async function showCard(item) {
   await page.locator('#card .card-actions').first().waitFor();
 }
 
-test('when do you usually get things done: four answers and a way to say not now, in your words', async () => {
+test('when do you usually get things done: four answers and a way to say not sure yet, in your words', async () => {
   await showCard({ id: 'rb', kind: 'deliv', rhythm: true, cardKind: 'rhythm_best', cardId: 1, title: 'When do you usually get things done?', ask: 'When do you usually get things done?',
     cardOptions: ['morning', 'afternoon', 'late', 'varies', 'not_now'], payload: {} });
   const text = await page.locator('#card').textContent();
@@ -56,26 +56,27 @@ test('when do you usually get things done: four answers and a way to say not now
   assert.match(text, /What I keep track of/, 'said when the question is asked, not only in Settings');
   assert.match(text, /not a mark against you/);
   assert.match(text, /nothing leaves this Mac/i);
-  for (const w of ['Mornings', 'After lunch', 'Late afternoon', 'It varies', 'Not now']) assert.match(text, new RegExp(w), w);
+  for (const w of ['Mornings', 'After lunch', 'Late afternoon', 'It varies', 'Not sure yet']) assert.match(text, new RegExp(w), w);
   assert.equal(await page.locator('#card .card-actions .ca-lead').count() + await page.locator('#card .card-actions > *').count() > 0, true);
 });
 
 test('the weekly plan lists what is coming up, and says when a day had no room, without blame', async () => {
   await showCard({ id: 'rp', kind: 'deliv', rhythm: true, cardKind: 'rhythm_plan', cardId: 2, title: 'Keep your Focus time and Triage time on your calendar?',
-    ask: 'Keep your Focus time and Triage time on your calendar?', cardOptions: ['approve', 'always_allow', 'skip'], suggested: 'approve',
+    ask: 'Keep your Focus time and Triage time on your calendar?', cardOptions: ['approve', 'always_allow', 'skip', 'later'], suggested: 'approve',
     payload: { via: 'calendar', lines: ['Tue 24 Nov 9:30–11:00: Focus time', 'Tue 24 Nov 14:00–14:30: Triage time'], skipped: ['2026-11-25'], slots: SLOTS } });
   const text = await page.locator('#card').textContent();
   assert.match(text, /Tue 24 Nov 9:30–11:00: Focus time/);
   assert.match(text, /No room for Triage time on one day\. I left those out rather than move it\./);
   assert.match(text, /Put these on my calendar/);
   assert.match(text, /Always allow for my calendar/);
-  assert.match(text, /Skip/);
+  assert.match(text, /Don’t add them/);
+  assert.match(text, /Not now/);
   assert.doesNotMatch(text, /missed|overdue|failed/i);
 });
 
 test('with no calendar tool the plan downloads as a calendar file, and the Triage habit is one repeating event', async () => {
   await showCard({ id: 'rp', kind: 'deliv', rhythm: true, cardKind: 'rhythm_plan', cardId: 2, title: 'Keep it?', ask: 'Keep it?',
-    cardOptions: ['approve', 'always_allow', 'skip'], suggested: 'approve',
+    cardOptions: ['approve', 'always_allow', 'skip', 'later'], suggested: 'approve',
     payload: { via: 'file', lines: ['a', 'b'], skipped: ['2026-11-27'], slots: SLOTS } });
   assert.match(await page.locator('#card').textContent(), /Download the calendar file/);
   assert.doesNotMatch(await page.locator('#card').textContent(), /Always allow/, 'it means nothing for a file you download');

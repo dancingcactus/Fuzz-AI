@@ -42,10 +42,10 @@ async function show(id, flags) {
 const row = () => page.locator('.comeback .card-actions [aria-keyshortcuts]').evaluateAll(bs => bs.map(b => b.getAttribute('aria-keyshortcuts')));
 
 for (const [name, id, flags, keys] of [
-  ['quiet for a while', 'naming', null, ['K', 'S', 'L']],
-  ['keeps coming back', 'vendor', null, ['K', 'S', 'L']],
-  ['back from Parked', 'vendor', { putOff: false, review: true }, ['S', 'L']],
-  ['waiting on someone', 'vendor', { putOff: false, checkBack: true, waitingOn: 'Dana' }, ['S', 'L']],
+  ['quiet for a while', 'naming', null, ['A', 'H', 'K', 'S', 'L']],
+  ['keeps coming back', 'vendor', null, ['H', 'A', 'K', 'S', 'L']],
+  ['back from Parked', 'vendor', { putOff: false, review: true }, ['R', 'S', 'L']],
+  ['waiting on someone', 'vendor', { putOff: false, checkBack: true, waitingOn: 'Dana' }, ['Y', 'U', 'S', 'L']],
 ]) {
   test(`${name}: a lead, then the same keys on every card`, async () => {
     await show(id, flags);
@@ -53,18 +53,18 @@ for (const [name, id, flags, keys] of [
     for (const k of keys) assert.ok(have.includes(k), `${k} is on the card`);
     assert.equal(await page.locator('.comeback .card-actions > .btn.primary, .comeback .card-actions > .split > .primary, .comeback .card-actions > .ca-ans.primary').count() >= 1, true, 'one lead');
     assert.equal(await page.locator('.comeback .card-actions .primary:not(.more-btn)').count(), 1, 'one fill');
-    for (const gone of ['U', 'R']) assert.equal(await page.locator(`#card [aria-keyshortcuts="${gone}"]`).count(), 0, `${gone} is retired`);
+    assert.ok(!have.some(k => /^\d$/.test(k)), 'numbers are answers, and there are none here (rule 4)');
   });
 }
 
-test('a check-back: 1 is They got back to me', async () => {
+test('a check-back: Y is They got back to me', async () => {
   await show('vendor', { putOff: false, checkBack: true, waitingOn: 'Dana' });
   assert.match(await page.locator('#ask').textContent(), /Has Dana gotten back to you\?/);
-  await page.keyboard.press('1');
+  await page.keyboard.press('y');
   await page.waitForFunction(() => !Store.item('vendor').checkBack);
 });
 
-test('keeps coming back: 1 is Help me start, and L lets it go', async () => {
+test('keeps coming back: Help me start leads, and L lets it go', async () => {
   await show('vendor');
   assert.match(await page.locator('.comeback .card-actions > .ca-lead-btn').textContent(), /Help me start/);
   await page.keyboard.press('l');

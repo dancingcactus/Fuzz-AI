@@ -1,5 +1,6 @@
-/* The card-action rules (docs/card-actions.md), checked on every card kind: one fill, four visible, a key means
-   one verb, icons only on the lead, menus hold one theme, and what you typed for Fuzz travels with the action.
+/* The card-action rules (docs/card-actions.md), checked on every card kind: one fill at most, four visible, a key means
+   one verb, icons only on the lead, menus hold one theme, answers in their own area, S and the box for Fuzz on every card,
+   and what you typed for Fuzz travels with the action.
    Run: cd tests/ui && npm install && npm test */
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,22 +60,31 @@ const KINDS = [
   ['join a waiting reply', 'naming', { stage: 'fresh', handedBack: false, result: false, quick: null, joinReply: true, joinReason: 'A reply to this thread is waiting for your OK.' }],
   ['parked check-in Fuzz leans to let go', 'vendor', { putOff: false, review: true, leansGo: true }],
   ['draft waiting for your OK', 'retro', {}],
-  ['deliverable question', 'dv-test', { __new: { kind: 'deliv', cardKind: 'deliverable_keep', title: 'Release notes', ask: 'Keep going on this?', cardOptions: ['keep_going', 'make_active', 'its_done', 'let_go', 'not_sure'], suggested: 'keep_going', payload: {} } }],
+  ['deliverable question', 'dv-test', { __new: { kind: 'deliv', cardKind: 'deliverable', title: 'Release notes', ask: 'Keep going on this?', cardOptions: ['keep_going', 'make_active', 'its_done', 'let_go', 'not_sure'], suggested: 'keep_going', payload: {} } }],
   ['part-of question', 'po-test', { __new: { kind: 'task', cardKind: 'part_of', title: 'Draft the intro', partOfPrompt: 'Is this part of Release notes?', cardOptions: ['yes', 'no', 'not_sure'], suggested: 'yes' } }],
   ['calendar hold', 'hold-test', { __new: { kind: 'task', cardKind: 'hold', title: 'Prepare the demo', holdPrompt: 'Add a hold for this to your calendar?', holdWhen: 'Tue 2 to 3 PM' } }],
   ['task that already went after the others', 'naming', { stage: 'fresh', handedBack: false, result: false, quick: null, afterOthers: true }],
   ['What’s in the way?', 'naming', { stage: 'fresh', handedBack: false, result: false, quick: null, inTheWay: true }],
+  ['deliverable that looks done', 'dv-done', { __new: { kind: 'deliv', cardKind: 'deliverable', title: 'Billing cleanup', ask: 'Looks done. Close it?', cardOptions: ['its_done', 'keep_going', 'not_sure'], suggested: 'its_done', payload: {} } }],
+  ['a new thing to track', 'dv-new', { __new: { kind: 'deliv', cardKind: 'deliverable_new', title: 'The March webinar', ask: 'Track these as one thing?', cardOptions: ['track', 'no', 'not_sure'], suggested: 'track', payload: { name: 'The March webinar', tasks: [] } } }],
+  ['someone finished it', 'naming', { stage: 'fresh', handedBack: false, result: false, quick: null, looksDone: true }],
   ['booked time has started', 'naming', { stage: 'fresh', handedBack: false, result: false, quick: null, block: true, blockEnd: false }],
 ];
 
 for (const [name, id, flags] of KINDS) {
-  test(`${name}: one lead, at most three sub-actions, and no rule the component flags`, async () => {
+  test(`${name}: at most one lead and three sub-actions, S, the box for Fuzz, and no rule the component flags`, async () => {
+    await page.evaluate(() => { CardActions.violations.length = 0; });
     await show(id, flags);
     const r = await page.evaluate(() => {
       const ca = document.querySelector('#card .card-actions');
-      const lead = ca.querySelector(':scope > .btn, :scope > .split, :scope > .ca-ans');
+      const lead = ca.querySelector(':scope > .btn, :scope > .split'), answers = document.querySelectorAll('#card .card-answers [data-num]');
+      const box = document.querySelector('#card .addnote, #card #plan, #card #planedit');
       const row = [...ca.querySelectorAll(':scope > .ca-row > *')];
       return {
+        answers: answers.length, mixed: ca.querySelectorAll('[data-num], [data-quick], .ans').length, picks: document.querySelectorAll('#card .ca-pick').length,
+        boxFirst: !!box && !!(box.compareDocumentPosition(ca) & Node.DOCUMENT_POSITION_FOLLOWING),
+        boxAfterAnswers: !answers.length || !!(answers[0].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING),
+        s: ca.querySelectorAll('[data-key="s"]:not([role="menuitem"])').length,
         fills: ca.querySelectorAll('.primary:not(.more-btn)').length,
         row: row.length,
         leadIsFirst: lead === ca.querySelector(':scope > :not(.ca-line)'),
@@ -83,7 +93,12 @@ for (const [name, id, flags] of KINDS) {
         violations: CardActions.violations.slice(),
       };
     });
-    assert.equal(r.fills, 1, 'exactly one filled button (rule 1)');
+    if (r.answers) assert.ok(r.fills <= 1, 'answers above: at most one filled button (rule 1)');
+    else assert.equal(r.fills, 1, 'exactly one filled button (rule 1)');
+    assert.equal(r.mixed, 0, 'no answer among the buttons (rule 16)');
+    assert.ok(r.answers <= 6 && r.picks <= 1, 'up to six answers, and one pick (rule 16)');
+    assert.equal(r.s, 1, 'S is a visible button (rule 6)');
+    assert.ok(r.boxFirst && r.boxAfterAnswers, 'the box for Fuzz sits between the answers and the buttons (rule 13)');
     assert.ok(r.row <= 3, `at most three sub-actions, not ${r.row} (rules 2 and 12)`);
     assert.equal(r.icons, 0, 'icons only on the lead (rule 3)');
     assert.ok(r.menus.every(n => n <= 4), 'a menu holds at most four items (rule 15)');
@@ -105,11 +120,11 @@ test('a key means one verb across every card kind (rule 3)', async () => {
   for (const [name, id, flags] of KINDS) {
     await page.evaluate(() => { CardActions.violations.length = 0; });
     await show(id, flags);
-    const pairs = await page.locator('#card .card-actions [aria-keyshortcuts][data-act]').evaluateAll(bs =>
-      bs.map(b => [b.getAttribute('aria-keyshortcuts'), b.dataset.act, b.textContent.replace(/[A-Z0-9]$/, '').trim()]));
+    const pairs = await page.locator('#card .card-actions [aria-keyshortcuts]').evaluateAll(bs =>
+      bs.map(b => [b.getAttribute('aria-keyshortcuts'), b.dataset.act || b.dataset.dv, b.textContent.replace(/[A-Z0-9]$/, '').trim()]));
     for (const [key, act, text] of pairs) {
-      if (/^\d$/.test(key)) continue;   /* numbers are answers (rule 4) */
-      const verbOf = { keep: 'stillmatters', keepwaiting: 'schedule', 'ent-later': 'schedule', 'way-notnow': 'schedule', notnow: 'schedule', sentself: 'done', 'hold-skip': 'schedule' }[act] || act;
+      assert.doesNotMatch(key, /^\d$/, `numbers are answers, never buttons (rule 4): ${name}`);
+      const verbOf = { keep: 'stillmatters', keepwaiting: 'schedule', 'ent-later': 'schedule', 'way-notnow': 'schedule', notnow: 'schedule', sentself: 'done', 'hold-later': 'schedule', not_sure: 'schedule', later: 'schedule', its_done: 'done', let_go: 'letgo' }[act] || act;
       if (seen[key] && seen[key] !== verbOf) assert.fail(`${key} is ${seen[key]} and ${verbOf} (${name})`);
       seen[key] = verbOf;
     }
@@ -122,29 +137,28 @@ test('a key means one verb across every card kind (rule 3)', async () => {
 test('every card has a free way out on S, in the visible row (rule 6)', async () => {
   for (const [name, id, flags] of KINDS) {
     await show(id, flags);
-    /* Later is a visible button, or the first item in the time split button whose face is Book time */
-    const n = await page.locator('#card .card-actions [aria-keyshortcuts~="S"]:not([role="menuitem"]), #card .card-actions #whenmenu [role="menuitem"][data-act="schedule"]').count();
+    const n = await page.locator('#card .card-actions [aria-keyshortcuts~="S"]:not([role="menuitem"])').count();
     assert.ok(n >= 1, `${name} has S`);
   }
 });
 
-test('the order is who does it, then when, then clear it from my plate (rule 5)', async () => {
+test('the order is work on it, then time, then status (rule 5)', async () => {
   await show('naming', kind('ordinary task')[2]);
   const order = await page.locator('#card .card-actions > .ca-row > *').evaluateAll(els => els.map(e => (e.querySelector('[data-act]') || e).dataset.act));
-  assert.deepEqual(order, ['claude', 'book', 'done']);   /* the time split button: Book time on its face, Later behind its chevron */
+  assert.deepEqual(order, ['claude', 'schedule', 'done']);   /* Later is on the time button's face, Book time behind its chevron */
 });
 
-test('a menu holds one theme: Later has the when moves, Done the clear-it moves (rule 15)', async () => {
+test('a menu holds one theme: working on it, time, status (rule 15)', async () => {
   await show('naming', kind('ordinary task')[2]);
   const items = async (id) => page.locator(`#${id} [role="menuitem"]`).evaluateAll(b => b.map(x => x.dataset.act));
-  assert.deepEqual(await items('whenmenu'), ['schedule', 'afterothers']);
-  assert.deepEqual(await items('clearmenu'), ['park', 'waiting', 'theirs']);
-  assert.equal(await page.locator('#whomenu').count(), 0, 'no I’ll do it and no Do it now: a task is booked or put off');
+  assert.deepEqual(await items('timemenu'), ['book', 'afterothers']);
+  assert.deepEqual(await items('statusmenu'), ['park', 'waiting', 'theirs']);
+  assert.deepEqual(await items('workmenu'), ['helpstart', 'startfocus']);
 });
 
 test('Let it go is in Done’s menu on a check-in, and L still works (rules 9 and 15)', async () => {
   await show('naming', kind('keeps coming back')[2]);
-  assert.ok((await page.locator('#clearmenu [data-act="letgo"]').count()) === 1);
+  assert.ok((await page.locator('#statusmenu [data-act="letgo"]').count()) === 1);
   await page.keyboard.press('l');
   await page.waitForFunction(() => Store.item('naming').state === 'letgo');
 });
@@ -266,4 +280,67 @@ test('a task sent to the end of the list once leads with Help me start, under on
   await page.evaluate(() => { App.refresh(); });
   await page.locator('#card .card-actions').first().waitFor();
   assert.equal(await page.locator('#card .ca-line').count(), 0, 'the line is said once');
+});
+
+test('answers: a number picks one, up to six fit, and Hand it to Fuzz with nothing typed goes with Fuzz’s pick (rule 16)', async () => {
+  const quick = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+  await show('room', { quick });
+  assert.equal(await page.locator('#card .card-answers [data-num]').count(), 6);
+  assert.deepEqual(await page.evaluate(() => CardActions.violations.slice()), []);
+  await page.keyboard.press('a');
+  await page.waitForFunction(() => !Store.inQueue('room'));
+  assert.match(await page.evaluate(() => Store.item('room').instr), /One/);
+});
+
+test('the answers step aside while a picker has the buttons’ place, and come back', async () => {
+  await show('room');
+  await page.keyboard.press('s');
+  await page.locator('.sched-panel').waitFor();
+  assert.equal(await page.locator('#card .card-answers').count(), 0, 'so 1 to 6 are times here');
+  await page.keyboard.press('Escape');
+  await page.locator('#card .card-answers').waitFor();
+});
+
+test('S on a question decides nothing, and says when Fuzz will ask again (rule 6)', async () => {
+  await show('dv-test', kind('deliverable question')[2]);
+  await page.keyboard.press('s');
+  await page.waitForFunction(() => !Store.inQueue('dv-test'));
+  await page.waitForFunction(() => /ask again tomorrow/.test(document.body.textContent));
+});
+
+test('the press that would settle a question says so first (rule 6)', async () => {
+  await show('dv-test', { ...kind('deliverable question')[2], settles: 'keep_going' });
+  assert.match(await page.locator('#card .ca-line').textContent(), /If you’re still not sure, I’ll leave it as it is\./);
+});
+
+test('D and L keep their meaning on a deliverable (rule 4)', async () => {
+  await show('dv-test', kind('deliverable question')[2]);
+  assert.equal(await page.locator('#card [data-dv="its_done"]').getAttribute('aria-keyshortcuts'), 'D');
+  await page.keyboard.press('l');
+  await page.waitForFunction(() => !Store.inQueue('dv-test'));
+});
+
+test('two people on a task: Save for someone asks who, by number', async () => {
+  await show('naming', { ...kind('ordinary task')[2], people: [{ name: 'Dana Kim' }, { name: 'Sam Lee' }] });
+  /* saving is only offered with Fuzz running; opening and closing the time picker redraws the buttons */
+  await page.evaluate(() => { window.__live = Store.live; Store.live = true; });
+  await page.keyboard.press('s');
+  await page.locator('.sched-panel').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#card .card-actions').waitFor();
+  await page.keyboard.press('o');
+  await page.locator('[data-savewho]').first().waitFor();
+  assert.deepEqual(await page.locator('[data-savewho]').evaluateAll(b => b.map(x => x.dataset.savewho)), ['Dana Kim', 'Sam Lee']);
+  await page.keyboard.press('Escape');
+  await page.locator('#card .card-actions').waitFor();
+  await page.evaluate(() => { Store.live = window.__live; });
+});
+
+test('Fuzz’s first permission question keeps its layout until it is storyboarded: a filled Yes, a No, and their numbers', async () => {
+  await show('dana', { kickoffAsk: true, primary: 'Yes', secondary: 'No', third: null });
+  assert.equal(await page.locator('#card .card-answers').count(), 0);
+  assert.match(await page.locator('#card .card-actions .primary').textContent(), /Yes/);
+  assert.deepEqual(await page.evaluate(() => CardActions.violations.slice()), []);
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => !Store.inQueue('dana'));
 });

@@ -101,12 +101,13 @@
     Store.inState('scheduled').filter(function (it) { return !!it.booked; }).forEach(add);
     /* A plain task card, yours to start: not a draft waiting for your OK, an answer, a question about the task, a group run,
        Fuzz's own first task, or someone you are waiting on. Starting one of those would be refused by the core. */
-    Store.queue().filter(function (it) {
-      return it.kind === 'task' && it.state === 'triage' && (!it.cardKind || it.cardKind === 'task') &&
-        !it.handedBack && !it.result && !it.review && !it.checkBack && !it.foundOut && !it.blockEnd &&
-        !it.kickoff && !it.askOnly && !it.group && !it.joinReply && !it.needsPermission && !it.nudged;
-    }).forEach(add);
+    Store.queue().filter(plainTask).forEach(add);
     return out;
+  }
+  function plainTask(it) {
+    return it.kind === 'task' && it.state === 'triage' && (!it.cardKind || it.cardKind === 'task') &&
+      !it.handedBack && !it.result && !it.review && !it.checkBack && !it.foundOut && !it.blockEnd &&
+      !it.kickoff && !it.askOnly && !it.group && !it.joinReply && !it.needsPermission && !it.nudged;
   }
   function ready(exclude) {
     var left = S && inSession() ? leftMin() : (E.budget > 0 ? E.budget : Infinity);
@@ -1213,6 +1214,8 @@
     if (location.hash === '#/guide' && root) V.arrive({ name: 'guide', arg: null, params: {} }); else App.navigate('#/guide');
   };
   V.active = function () { return inSession(); };
+  /* Start Focus time on a Triage card: a task the Guide would offer, and no session running */
+  V.canStart = function (it) { return !inSession() && plainTask(it); };
   V.dur = dur;
   V.est = est;
   /* What's ready to start, in the Guide's order, for Triage's All clear (js/view-triage.js) */

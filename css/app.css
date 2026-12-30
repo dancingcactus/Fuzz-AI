@@ -330,7 +330,7 @@ html.calm .echo { animation: none; }
 .keysline kbd { margin: 0 6px 0 0; }
 .instr .typing { margin: 8px 0 0; font-size: 13px; color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-radius: 10px; padding: 7px 10px; }
 .instr:not(:focus-within) .typing { visibility: hidden; }   /* it keeps its place: if it went, the buttons under the box would move out from under a click */
-.card:has(#instr:focus) .ans .k, .card:has(#instr:focus) #actions kbd, .card:has(#instr:focus) .card-details kbd { opacity: .25; }
+.card:has(#instr:focus, #note:focus) .ans .k, .card:has(#instr:focus, #note:focus) #actions kbd, .card:has(#instr:focus) .card-details kbd { opacity: .25; }
 .card-details { margin-top: 14px; border-top: var(--bw, 1px) solid var(--line); padding-top: 6px; }
 .card-details > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-height: 44px; }
 .card-details > summary::-webkit-details-marker { display: none; }
@@ -375,6 +375,12 @@ html.dragging-file .drop.over .dropbtn { border-color: var(--accent); background
 .card-actions .split .menu, .ca-row > .split:first-child .menu { left: 0; right: auto; }
 .ca-row > .split:not(:first-child) .menu { left: auto; right: 0; }
 .ca-lead .menu { left: 0; right: 0; width: auto; max-width: none; }
+/* The answer area (rule 16): left-aligned rows above the box for Fuzz and the buttons, Fuzz's pick tinted, none filled */
+.card-answers { display: grid; gap: 8px; margin: 12px 0 4px; }
+.ca-answer { width: 100%; min-height: 48px; padding: 9px 14px; }
+.ca-answer .ca-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ca-answer.pick { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.ca-pick { flex: none; font-size: 13px; font-weight: 600; color: var(--link); }
 .ca-ans { width: 100%; }
 .ca-ans.primary:not(:has(small)) { justify-content: center; }   /* a lead with no small line centres like the row under it */
 .ca-row .ca-ans { min-height: 46px; padding: 6px 8px; gap: 8px; justify-content: center; }
@@ -546,8 +552,6 @@ input.xp-time:focus { outline: none; border-color: var(--accent); background: va
 .psources { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: var(--bw) solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .psources li { display: flex; flex-direction: column; gap: 2px; }
 .pquote { font-size: 14px; overflow-wrap: anywhere; }
-.profile.pick { cursor: pointer; }
-.profile.pick:has(input:checked) { border-color: var(--accent, currentColor); }
 .mentions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .mentions li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border: var(--bw) solid var(--line); border-radius: 14px; background: var(--field); }
 .asks { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
