@@ -77,7 +77,7 @@ Fuzz also works in the background: tasks you assign move through research and dr
 - The AI work: a timer walks assigned tasks through scripted steps (`js/store.js`, `tick`). Step length is `STEP_MS`.
 - Attached files record only their names.
 - "Work in Claude" moves the task to Current instead of opening anything.
-- Sending goes nowhere: a few seconds after you approve, the demo marks it sent. **Ask Fuzz to change it** logs your note and brings the draft back as it was, since there is no model to rewrite it.
+- Sending goes nowhere: a few seconds after you approve, the demo marks it sent. Telling Fuzz what to change (E, then **Send back to Fuzz**) logs your note and brings the draft back as it was, since there is no model to rewrite it.
 - Source linking and matching (the Task matching doc) is represented by the duplicate and entity cards only.
   A working spike of the matcher itself, as a GitHub Copilot skill, is in [`spikes/task-matching/`](../spikes/task-matching/README.md).
 

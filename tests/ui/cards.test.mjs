@@ -122,7 +122,7 @@ test('no Find out: a task card has Done, Q does nothing, and What’s in the way
 test('E edits the plan; Esc keeps the change in the plan text', async () => {
   await page.keyboard.press('e');
   assert.equal(await page.locator('#instr').isVisible(), true);
-  await page.keyboard.press('Meta+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Ask the venue for 16, and copy Ines');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#plan').isVisible(), true);
@@ -133,7 +133,7 @@ test('E edits the plan; Esc keeps the change in the plan text', async () => {
 test('⌘ Enter in the box hands it to Fuzz with what you wrote', async () => {
   const id = await page.evaluate(() => Store.front().id);
   await page.keyboard.press('e');
-  await page.keyboard.press('Meta+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Tell the venue 16');
   await page.keyboard.press('Meta+Enter');
   await page.waitForFunction((id) => !Store.inQueue(id), id);

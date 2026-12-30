@@ -129,13 +129,13 @@ test('every card has a free way out on S, in the visible row (rule 6)', async ()
 });
 
 test('the order is who does it, then when, then clear it from my plate (rule 5)', async () => {
-  await show('naming', KINDS[0][2]);
+  await show('naming', kind('ordinary task')[2]);
   const order = await page.locator('#card .card-actions > .ca-row > *').evaluateAll(els => els.map(e => (e.querySelector('[data-act]') || e).dataset.act));
   assert.deepEqual(order, ['claude', 'book', 'done']);   /* the time split button: Book time on its face, Later behind its chevron */
 });
 
 test('a menu holds one theme: Later has the when moves, Done the clear-it moves (rule 15)', async () => {
-  await show('naming', KINDS[0][2]);
+  await show('naming', kind('ordinary task')[2]);
   const items = async (id) => page.locator(`#${id} [role="menuitem"]`).evaluateAll(b => b.map(x => x.dataset.act));
   assert.deepEqual(await items('whenmenu'), ['schedule', 'afterothers']);
   assert.deepEqual(await items('clearmenu'), ['park', 'waiting', 'theirs']);
@@ -143,30 +143,32 @@ test('a menu holds one theme: Later has the when moves, Done the clear-it moves 
 });
 
 test('Let it go is in Done’s menu on a check-in, and L still works (rules 9 and 15)', async () => {
-  await show('naming', KINDS[9][2]);
+  await show('naming', kind('keeps coming back')[2]);
   assert.ok((await page.locator('#clearmenu [data-act="letgo"]').count()) === 1);
   await page.keyboard.press('l');
   await page.waitForFunction(() => Store.item('naming').state === 'letgo');
 });
 
 test('H is Help me start, in the card where it is offered (rule 3)', async () => {
-  await show('naming', KINDS[9][2]);
+  await show('naming', kind('keeps coming back')[2]);
   assert.equal(await page.locator('#card [data-act="helpstart"]').getAttribute('aria-keyshortcuts'), 'H');
   assert.equal(await page.locator('#card [data-act="firststep"], #card [data-act="unclear"]').count(), 0, 'one action, not two');
 });
 
 /* Rule 13: what you typed for Fuzz goes with every action that closes or moves the card */
+/* A kind by its name, so adding one to KINDS can't shift the others */
+const kind = (name) => KINDS.find(k => k[0] === name);
 const NOTED = [
-  ['ordinary task', 0, ['park', 'afterothers', 'theirs']],
-  ['stale check-in', 9, ['helpstart', 'letgo', 'keep', 'park']],
-  ['keeps coming back', 8, ['stillmatters', 'letgo', 'assign']],
-  ['parked check-in', 6, ['keepparked', 'clarify', 'letgo']],
-  ['waiting check-in', 7, ['keepwaiting', 'gotit', 'nudge', 'letgo']],
+  ['ordinary task', ['park', 'afterothers', 'theirs']],
+  ['stale check-in', ['helpstart', 'letgo', 'keep', 'park']],
+  ['keeps coming back', ['stillmatters', 'letgo', 'assign']],
+  ['parked check-in', ['keepparked', 'clarify', 'letgo']],
+  ['waiting check-in', ['keepwaiting', 'gotit', 'nudge', 'letgo']],
 ];
-for (const [name, k, acts] of NOTED) {
+for (const [name, acts] of NOTED) {
   for (const act of acts) {
     test(`${name}: the note for Fuzz goes with ${act} (rule 13)`, async () => {
-      const [, id, flags] = KINDS[k];
+      const [, id, flags] = kind(name);
       await show(id, flags);
       await page.keyboard.press('e');
       await page.keyboard.type('and mention the budget');
@@ -222,7 +224,7 @@ test('the setup cards: one lead and a row, the way out in it, nothing the compon
 
 /* Rule 13 for the actions that open a small form first (Pause, Waiting on someone), and for a question's own note */
 test('Pause (when booked time is over): the note for Fuzz goes with it, and so does where you left off (rule 13)', async () => {
-  await show('naming', KINDS[10][2]);
+  await show('naming', kind('booked time is over')[2]);
   await page.keyboard.press('e');
   await page.keyboard.type('and mention the budget');
   await page.keyboard.press('Escape');
@@ -234,7 +236,7 @@ test('Pause (when booked time is over): the note for Fuzz goes with it, and so d
 });
 
 test('Waiting on someone: a note typed first goes with it (rule 13)', async () => {
-  await show('naming', KINDS[0][2]);
+  await show('naming', kind('ordinary task')[2]);
   await page.keyboard.press('e');
   await page.keyboard.type('and mention the budget');
   await page.keyboard.press('Escape');

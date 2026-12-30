@@ -200,7 +200,7 @@
   function keysHTML() {
     var g = [
       ['On a task card', [['A', 'Hand it to Fuzz'], ['1 – 9', 'Answer the question on the card (each answer hands it over)'], ['I', 'Details: where it came from, people, sources'], ['C', 'Work in ' + Store.workIn], ['S', 'Later (pick a time by its number)'], ['D', 'Done'], ['P', 'Park it'], ['W', 'Waiting on someone'], ['X', 'Not mine'], ['O', 'Save for someone, to discuss next time you talk'], ['B', 'Book time (hold the time; Focus time opens then)'], ['Z', 'On the working card: Pause']]],
-      ['On a draft', [['E', 'Ask Fuzz to change it'], ['S', 'Not now'], ['D', 'Mark done (you send it yourself)']]],
+      ['On a draft', [['E', 'Tell Fuzz what to change (he brings it back for your OK)'], ['S', 'Not now'], ['D', 'Done (you sent it yourself)']]],
       ['Choices on screen', [['1 – 9', 'Every choice on screen: an answer, a time (End of the list and Exact time too) or a mood'], ['E', 'Tell Fuzz: into the card’s box'], ['K', 'It still matters: on a card that comes back (quiet, parked, keeps coming back)'], ['S', 'Later, or Check again later: the same row on every card that comes back'], ['L', 'Let it go'], ['Esc', 'Leave the text box, back out, close a menu, or skip a check-in']]],
       ['Anywhere', [['F', 'Say what we’re working on (this session’s focus)'], ['N', 'New (Esc goes back)'], [Dictate.key, 'Hold to dictate into the box for Fuzz'], ['T', 'Park a stray thought (Esc closes it)'], ['?', 'This list']]]
     ];
@@ -219,7 +219,7 @@
       lab.querySelectorAll('kbd, svg, small').forEach(function (x) { x.remove(); });
       seen[k] = true; rows.push([k, esc(lab.textContent.trim())]);
     });
-    if (!seen.E && card && card.style.display !== 'none' && ($('#instr') || $('#note'))) rows.push(['E', 'Tell Fuzz: into the card’s box']);
+    if (!seen.E && card && card.style.display !== 'none' && theBox()) rows.push(['E', 'Tell Fuzz: into the card’s box']);
     return rows;
   }
 
@@ -1158,6 +1158,8 @@
     return plan + '<div class="instr" id="planedit"' + (open ? '' : ' hidden') + '><div class="instr-top"><label for="instr">' + (answersOn ? 'Tell Fuzz' : 'I’ll do this') + '</label><span>' + (answersOn ? 'It goes along with your answer.' : 'Suggested by Fuzz. Edit anything.') + '</span></div>' +
       Composer.box({ id: 'instr', rows: 3, value: val, placeholder: answersOn ? 'For example: and copy Ines' : '', tools: refsHTML(it), toolsId: 'refs', toolsFor: 'instr' , typing: [].concat(noHand ? [] : [['⌘ Enter', 'Hand it to Fuzz']], [['Esc', noHand ? 'Keep it, with your pick' : 'Keep it, keys back']]) }) + dropHTML() + '</div>';
   }
+  /* The card's box for Fuzz: the task's, a draft's (what to change), or a question's */
+  function theBox() { return $('#instr') || $('#revise-text') || $('#note'); }
   /* Open the card's box (Tell Fuzz, E); close it again with what you wrote kept */
   function revealBox() {
     var it = cur(), pe = $('#planedit');
@@ -1169,14 +1171,14 @@
   }
   function openBox(select) {
     revealBox();
-    var box = $('#instr') || $('#note'); if (!box) return null;
-    if (box.id === 'instr') fit(box);
+    var box = theBox(); if (!box) return null;
+    if (box.id !== 'note') fit(box);
     box.focus();
     if (select) box.select(); else box.selectionStart = box.selectionEnd = box.value.length;
     return box;
   }
   function closeBox() {
-    var it = cur(), pe = $('#planedit'), box = $('#instr') || $('#note');
+    var it = cur(), pe = $('#planedit'), box = theBox();
     if (!it || !pe || pe.hidden || !box) return;
     var p = $('#plan'), v = box.value.trim();
     /* a note on a card with answers stays in view, so you can see it goes along */
@@ -1252,7 +1254,7 @@
     var r = Store.recipient(it), w = Store.wording(r), val = edits[it.id + ':draft'] !== undefined ? edits[it.id + ':draft'] : (it.draft || '');
     var h = tagrow(it, '<span class="tag">' + UI.status('review')[0] + '</span>', true);
     h += askHTML(r ? w.ask : 'Does this look right?') + titleHTML(it);
-    /* After "Ask Fuzz to change it", the draft says it was reworked and what you asked for */
+    /* After you told Fuzz what to change, the draft says it was reworked and what you asked for */
     if (it.revisedNote) h += '<div class="finding"><span class="finding-tag">Updated from your note</span>' + Fuzz.mini('good', { cls: 'finding-av' }) + '<p>“' + esc(it.revisedNote) + '”</p></div>';
     /* A page edit leads with what changes: the body below is the whole page as it will read */
     var page = r && r.verb && r.link ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">' + esc(r.to) + '</a>' : esc(r ? r.to : '');
@@ -1265,7 +1267,7 @@
         '<button type="button" class="seg" data-dview="source" aria-pressed="' + !pv + '">Source</button></div>' +
         '<iframe class="draft-preview" sandbox="" title="' + esc(w.field) + ', preview" srcdoc="' + esc(pageDoc(val)) + '"' + (pv ? '' : ' hidden') + '></iframe>' : '') +
       '<label class="sr" for="draft">' + (r ? esc(w.field) : 'Fuzz’s write-up') + '</label><textarea id="draft" rows="' + (r && r.verb && r.verb !== 'comment' ? 10 : 4) + '"' + (pv ? ' hidden' : '') + '>' + esc(val) + '</textarea></section>';
-    h += '<div id="actions">' + actionsHTML(it) + '</div>';
+    h += changeHTML(it) + '<div id="actions">' + actionsHTML(it) + '</div>';
     h += '<details class="card-details" id="details"><summary>Details <span class="meta">where it came from, what Fuzz did</span>' + kbd('I') + '</summary><p class="incoming">' + UI.text(it.incoming) + '</p>' + contextHTML(it, true) + '</details>' + UI.idTag(it);
     h += '<div class="stamp" aria-hidden="true">OK</div>';
     return h;
@@ -1293,19 +1295,32 @@
     fr.hidden = v !== 'preview'; ta.hidden = v === 'preview';
     if (v === 'source') { fit(ta); ta.focus(); }
   }
+  /* What you typed for Fuzz to change on this draft. A change that went along with Not now comes back with the draft
+     (it.changeAsked), so it is still waiting to be made. */
+  function changeText(it) {
+    var v = edits[it.id + ':revise-text'];
+    return (v !== undefined ? v : it.changeAsked || '').trim();
+  }
+  /* Tell Fuzz on a draft (rule 13), right above the buttons. While there is a change in it, the lead sends the draft back. */
+  function changeHTML(it) {
+    var v = edits[it.id + ':revise-text'] !== undefined ? edits[it.id + ':revise-text'] : it.changeAsked || '', open = !!planOpen[it.id] || !!v.trim();
+    return '<button type="button" class="linkbtn inline addnote" data-act="tellfuzz" aria-keyshortcuts="E"' + (open ? ' hidden' : '') + '>Tell Fuzz what to change' + kbd('E') + '</button>' +
+      '<div class="revise instr" id="planedit"' + (open ? '' : ' hidden') + '><div class="instr-top"><label for="revise-text">Tell Fuzz what to change</label><span>He changes it and brings it back for your OK.</span></div>' +
+      Composer.box({ id: 'revise-text', rows: 2, value: v, placeholder: 'For example: shorter, and mention the two maybes', tools: refsHTML(it, 'revise-text'), toolsId: 'refs', toolsFor: 'revise-text', typing: [['⌘ Enter', 'Send back'], ['Esc', 'Keep it, keys back']] }) +
+      dropHTML() + '</div>';
+  }
   /* Not now opens the Schedule picker in their place: the draft waits and asks again then */
   function reviewActionsHTML(it) {
-    var r = Store.recipient(it), w = Store.wording(r);
-    /* A draft waiting for your OK: Approve leads. Ask Fuzz to change it, and Not now (S, the free way out), share the row. */
-    var send = { verb: 'send', act: 'send', label: r ? w.btn : 'Looks good', key: null, theme: 'who', icon: r ? 'send' : 'check', cls: r ? 'done-btn' : '' };
-    if (r) send.menu = { theme: 'clear', label: 'Finish it another way', items: [{ verb: 'sentself', act: 'sentself', label: 'Mark done', key: 'D', theme: 'clear', what: r.verb ? 'You make the change yourself. Fuzz won’t touch the page.' : 'You send it yourself. Fuzz never sends the draft.' }] };
-    return CardActions.render({ cls: 'review', lead: send, row: [
-      { verb: 'revise', act: 'revise', label: 'Ask Fuzz to change it', key: 'E', theme: 'who', attrs: 'aria-expanded="false" aria-controls="revise"' },
-      { verb: 'notnow', act: 'notnow', label: 'Not now', key: 'S', theme: 'when' }] }) +
-      (r ? '<p class="sendnote">' + esc(w.note) + '</p>' : it.afterApprove ? '<p class="sendnote">' + esc(it.afterApprove) + '</p>' : '') +
-      '<form class="revise instr" id="revise" hidden><div class="instr-top"><label for="revise-text">Tell Fuzz what to change</label></div>' +
-      Composer.box({ id: 'revise-text', rows: 2, placeholder: 'For example: shorter, and mention the two maybes', tools: refsHTML(it, 'revise-text'), toolsId: 'refs', toolsFor: 'revise-text', typing: [['⌘ Enter', 'Send back'], ['Esc', 'Keep it, keys back']] }) +
-      dropHTML() + '<button class="btn revise-send" type="submit">Send back to Fuzz</button></form>';
+    var r = Store.recipient(it), w = Store.wording(r), change = !!changeText(it);
+    /* A draft waiting for your OK: Approve leads, or Send back to Fuzz once you've typed a change (rule 13). Correcting the
+       draft itself doesn't change the lead: those are your words, so approving sends them. */
+    var lead = change ? { verb: 'sendback', act: 'send', label: 'Send back to Fuzz', key: null, theme: 'who', icon: 'back' }
+      : { verb: 'send', act: 'send', label: r ? w.btn : 'Looks good', key: null, theme: 'who', icon: r ? 'send' : 'check', cls: r ? 'done-btn' : '' };
+    var row = [{ verb: 'notnow', act: 'notnow', label: 'Not now', key: 'S', theme: 'when' }];
+    if (r) row.push({ verb: 'sentself', act: 'sentself', label: 'Done', key: 'D', theme: 'clear', attrs: 'title="' + (r.verb ? 'You made the change yourself. Fuzz won’t touch the page.' : 'You sent it yourself. Fuzz never sends the draft.') + '"' });
+    return CardActions.render({ cls: 'review', lead: lead, row: row }) +
+      (change ? '<p class="sendnote">Nothing goes out yet. Fuzz makes your change and brings it back for your OK.</p>'
+        : r ? '<p class="sendnote">' + esc(w.note) + '</p>' : it.afterApprove ? '<p class="sendnote">' + esc(it.afterApprove) + '</p>' : '');
   }
 
   /* Text boxes grow to show all their text, so nothing is cut off on a narrow screen */
@@ -1324,7 +1339,7 @@
     $('#dropbtn').textContent = it.state === 'review' ? 'Drop this draft' : it.kind === 'task' ? 'Drop this task' : 'Drop this question';
     $('#dropbtn').hidden = false;
     paintDue(it);
-    card.querySelectorAll('#instr, #draft').forEach(fit);
+    card.querySelectorAll('#instr, #draft, #revise-text').forEach(fit);
     if (busy) card.querySelectorAll('[data-act],[data-quick]').forEach(function (b) { b.disabled = true; });
     paintRun(it);
   }
@@ -1458,7 +1473,7 @@
   /* A card starts at its heading, never in a text box, so the letters on its buttons always do what they
      say (the ADHD pass, #2). E opens the box when you want to tell Fuzz something. */
   function landing() { return $('#ask'); }
-  function forgetEdits(id) { ['instr', 'note', 'draft'].forEach(function (b) { delete edits[id + ':' + b]; }); delete refs[id]; delete refPick[id]; delete planOpen[id]; }
+  function forgetEdits(id) { ['instr', 'note', 'draft', 'revise-text'].forEach(function (b) { delete edits[id + ':' + b]; }); delete refs[id]; delete refPick[id]; delete planOpen[id]; }
   function refocus(el) {
     var a = document.activeElement;
     if (booting || !el || (a && a !== document.body && document.contains(a) && !stack.contains(a))) return;
@@ -2007,7 +2022,7 @@
     await sleep(rush ? 150 : 250);
     var waited, title = it.title;
     var read = pickedRefs(it);
-    var ch = Store.track([it.id], function () { if (set) Object.assign(it, set); waited = Store.assign(it.id, instr, read); });
+    var ch = tracked([it.id], function () { if (set) Object.assign(it, set); waited = Store.assign(it.id, instr, read); });
     forgetEdits(it.id);
     /* Undo is offered as soon as the change is made, since you may move on before Fuzz finishes reacting.
        Once Fuzz starts on it, it can't be undone any more; you'd pull it back from Lineup instead. */
@@ -2044,7 +2059,7 @@
     await sleep(220);
     if (!Fuzz.isCalm()) card.classList.add('shake');
     var dn = pendingNote(it);
-    offer('Marked “' + it.title + '” done.', Store.track([it.id], function () { if (dn) Store.tell(it.id, dn); Store.done(it.id); }));
+    offer('Marked “' + it.title + '” done.', tracked([it.id], function () { if (dn) Store.tell(it.id, dn); Store.done(it.id); }));
     Fuzz.flash(); Fuzz.setMood(V_.mood); Fuzz.setArm('cheer'); V_.fx(card);
     streak++; stats();
     Fuzz.say(rushT ? 'with time to spare.' : (V_.say || STAMPS[Store.stats().done % STAMPS.length]), { cls: 'sign', type: false });
@@ -2068,7 +2083,7 @@
     var who = Store.workIn;
     Fuzz.setMood('stare'); Fuzz.say('Oh. ' + who + '.', { type: false });
     var cn = pendingNote(it);
-    offer('Opened “' + it.title + '” in ' + who + '.', Store.track([it.id], function () { if (cn) Store.tell(it.id, cn); Store.session(it.id); }), 'Opened “' + it.title + '” in ' + who + '.' + (Live.on() ? ' It’s in a Terminal window.' : ' In this demo it just moves to Current.'));
+    offer('Opened “' + it.title + '” in ' + who + '.', tracked([it.id], function () { if (cn) Store.tell(it.id, cn); Store.session(it.id); }), 'Opened “' + it.title + '” in ' + who + '.' + (Live.on() ? ' It’s in a Terminal window.' : ' In this demo it just moves to Current.'));
     var shown = null, exit = sleep(350).then(function () {
       if (Fuzz.isCalm()) return fadeOut();
       return exitCard([{ transform: 'none', opacity: 1 }, { transform: 'translate(40%,-30px) scale(.9) rotate(3deg)', opacity: 0.9, offset: 0.3 }, { transform: 'translate(130%,-60px) scale(.7) rotate(8deg)', opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.5,0,.8,.4)' });
@@ -2111,10 +2126,10 @@
     /* Instructions you wrote (not Fuzz's suggestion) are what to look into before it comes back */
     var typed = (edits[it.id + ':instr'] || '').trim(), look = typed && typed !== (it.instr || it.hint || '').trim() ? typed : '';
     Fuzz.setMood('happy'); Fuzz.setArm('none'); Fuzz.pAnim('hop');
-    var text = review ? edits[it.id + ':draft'] : undefined;
-    Fuzz.say(review ? 'Okay. Nothing goes out. I’ll ask you again ' + when + '.' : res && !look ? 'Okay. I’ll ask you again ' + when + '.' : look ? 'On it. I’ll dig in and bring it back ' + when + '.' : 'Done! I’ll bring it back ' + when + '.');
+    var text = review ? edits[it.id + ':draft'] : undefined, rn = review ? pendingNote(it) : '';
+    Fuzz.say(review && changeText(it) ? 'Okay. I kept your change. I’ll ask you again ' + when + '.' : review ? 'Okay. Nothing goes out. I’ll ask you again ' + when + '.' : res && !look ? 'Okay. I’ll ask you again ' + when + '.' : look ? 'On it. I’ll dig in and bring it back ' + when + '.' : 'Done! I’ll bring it back ' + when + '.');
     Fuzz.schedGlyph(Sched.glyph(w), Sched.osd(w));
-    offer((review ? 'Not now: “' + it.title + '” asks for your OK again ' : 'Scheduled “' + it.title + '”: ') + when + (look ? '. Fuzz looks into it first.' : '.'), Store.track([it.id], function () { Store.schedule(it.id, w, look, text); }));
+    offer((review ? 'Not now: “' + it.title + '” asks for your OK again ' : 'Scheduled “' + it.title + '”: ') + when + (look ? '. Fuzz looks into it first.' : '.'), tracked([it.id], function () { if (rn) Store.tell(it.id, rn); Store.schedule(it.id, w, look, text); }));
     forgetEdits(it.id);
     /* The card flies off while the schedule shows on Fuzz's screen. */
     var shown = null, exit = sleep(400).then(function () { return fly(card, Progress.target(), { scale: 0.06, rot: 8, dur: 520 }); }).then(function () { shown = bringNext(); });
@@ -2139,7 +2154,7 @@
     Fuzz.setMood('happy'); Fuzz.pAnim('hop');
     Fuzz.say(it.state === 'review' ? 'Okay. Nothing goes out. It’s at the end of the list.' : 'Sure. It’s at the end of the list, after everything else.');
     var en = pendingNote(it);
-    offer('Moved “' + it.title + '” to the end of the list.', Store.track([it.id], function () { if (en) Store.tell(it.id, en); Store.toBack(it.id, text); }));
+    offer('Moved “' + it.title + '” to the end of the list.', tracked([it.id], function () { if (en) Store.tell(it.id, en); Store.toBack(it.id, text); }));
     forgetEdits(it.id);
     var shown = null, exit = sleep(400).then(function () { return fly(card, Progress.target(), { scale: 0.06, rot: 8, dur: 520 }); }).then(function () { shown = bringNext(); });
     await Promise.all([exit, sleep(1050)]);
@@ -2156,13 +2171,14 @@
      until it has gone out, and not after. A draft just for you is only filed. */
   async function sendDraft() {
     var it = cur(); if (!it || it.state !== 'review') return;
+    if (changeText(it)) return reviseDraft();   /* never send a draft while a change you asked for is unmade */
     var r = Store.recipient(it), text = $('#draft') ? $('#draft').value : it.draft, title = it.title;
     var st = card.querySelector('.stamp'); st.className = 'stamp s4'; st.textContent = 'OK';
     card.classList.add('stamped');
     await sleep(220);
     var w = Store.wording(r);
-    if (r) offer('Approved “' + title + '” to ' + (r.verb ? 'go to the wiki' : 'send') + '.', Store.track([it.id], function () { Store.approve(it.id, text); }), 'Approved. ' + w.will + '.');
-    else offer('Approved “' + title + '”.', Store.track([it.id], function () { Store.accept(it.id, text); }));
+    if (r) offer('Approved “' + title + '” to ' + (r.verb ? 'go to the wiki' : 'send') + '.', tracked([it.id], function () { Store.approve(it.id, text); }), 'Approved. ' + w.will + '.');
+    else offer('Approved “' + title + '”.', tracked([it.id], function () { Store.accept(it.id, text); }));
     forgetEdits(it.id);
     Fuzz.flash(); Fuzz.setMood('proud'); Fuzz.setArm('salute'); Fuzz.pAnim('bow');
     Fuzz.say(r ? (r.verb ? w.going + '.' : 'On its way to ' + r.to + '.') : it.prep && it.afterApprove ? it.afterApprove : 'Filed. Thanks for checking.', { cls: 'sign', type: false });
@@ -2177,10 +2193,10 @@
   }
   async function reviseDraft() {
     var it = cur(); if (!it || it.state !== 'review') return;
-    var note = $('#revise-text').value.trim(), title = it.title;
+    var note = changeText(it), title = it.title; if (!note) return;
     var draft = $('#draft') ? $('#draft').value : null;
     var read = pickedRefs(it);
-    var ch = Store.track([it.id], function () { Store.revise(it.id, note, draft, read); });
+    var ch = tracked([it.id], function () { Store.revise(it.id, note, draft, read); });
     forgetEdits(it.id);
     offer('Sent “' + title + '” back to Fuzz to change.', ch);
     Fuzz.setMood('eager'); Fuzz.setArm('salute'); Fuzz.say('Got it. I’ll bring it back changed.', { type: false });
@@ -2195,7 +2211,18 @@
   /* Each change undoes on its own (the core's model, not a stack). Undo refuses, with Fuzz saying why,
      once something else has changed the same task since. */
   function offer(label, ch, spoken) {
-    Say.offerUndo(label, function () { var why = ch.undo(); if (!why) V.refresh(); return why; }, spoken, ch.blocked);
+    Say.offerUndo(label, function () {
+      var why = ch.undo();
+      if (!why) { Object.keys(ch.typed || {}).forEach(function (k) { edits[k] = ch.typed[k]; }); V.refresh(); }
+      return why;
+    }, spoken, ch.blocked);
+  }
+  /* Store.track, remembering what was typed on the card, so Undo brings that back with it (rule 13) */
+  function tracked(ids, fn) {
+    var typed = {};
+    ['instr', 'note', 'draft', 'revise-text'].forEach(function (b) { var k = ids[0] + ':' + b; if (edits[k] !== undefined) typed[k] = edits[k]; });
+    var ch = Store.track(ids, fn); ch.typed = typed;
+    return ch;
   }
 
   /* Clear a card quickly without a full ceremony: park, wait, let go, drop. */
@@ -2323,7 +2350,7 @@
 
   /* What you told Fuzz on this card and haven't sent: the box, when it says something other than his own plan */
   function pendingNote(it) {
-    var b = $('#instr'); if (!b || it.kind !== 'task') return '';
+    var b = $('#instr') || $('#revise-text'); if (!b || it.kind !== 'task') return '';
     var v = b.value.trim();
     if (!v || v === (it.instr || it.hint || '').trim()) return '';
     /* already sent with a choice you then undid: the core keeps the note, so it isn't sent twice */
@@ -2452,7 +2479,7 @@
     streak = 0;
     var note = pendingNote(it);
     if (note) { line += ' I’ve got your note.'; message += ' Your note goes with it.'; }
-    offer(label + ' “' + it.title + '”.', Store.track([it.id], function () { if (note) Store.tell(it.id, note); change(it); }), message);
+    offer(label + ' “' + it.title + '”.', tracked([it.id], function () { if (note) Store.tell(it.id, note); change(it); }), message);
     Fuzz.setMood(mood || 'happy'); Fuzz.say(line, { type: false }); if (mood !== 'sheepish') Fuzz.pAnim('hop');
     if (Fuzz.isCalm()) await fadeOut();
     else await exitCard([{ transform: 'none', opacity: 1 }, { transform: 'translateX(-110%) rotate(-8deg)', opacity: 0 }], { duration: 260, easing: 'ease-in' });
@@ -2468,12 +2495,17 @@
     Fuzz.say('Thank you! That’s exactly what I needed.');
     await sleep(ms || 1900);
   }
+  /* Rule 13: what you wrote in a question's box goes along with the answer (Fuzz's own suggested wording doesn't count) */
+  function entityNote(it) {
+    var typed = (edits[it.id + ':note'] || '').trim();
+    if (!typed || typed === (it.hint || '').trim()) return '';
+    return (it.log || []).some(function (l) { return !l.undone && l.text === 'You said: ' + typed; }) ? '' : typed;
+  }
   async function answerEntity(which) {
     var it = cur(); if (!it || it.kind === 'task') return;
     if (it.asks && which === 'primary' && !card.querySelector('[data-ask]:checked')) { Fuzz.say('Tick the ones that are yours first.', { type: false }); return; }
-    /* Rule 13: what you wrote in the card's box goes along with the answer (Fuzz's own suggested wording doesn't count) */
-    var typed = edits[it.id + ':note'], told = typed && typed.trim() && typed.trim() !== (it.hint || '').trim() ? typed.trim() : '';
-    var ch = Store.track([it.id, it.dupOf], function () { if (told) Store.tell(it.id, told); Store.resolve(it.id, which); });
+    var told = entityNote(it);
+    var ch = tracked([it.id, it.dupOf], function () { if (told) Store.tell(it.id, told); Store.resolve(it.id, which); });
     var msg = it.answers[which];
     offer('Answered “' + it[which] + '”: ' + it.title + '.', ch, msg);
     var shown = null, exit = sleep(250).then(function () {
@@ -2495,8 +2527,10 @@
   }
   async function entityLater() {
     var it = cur(); if (!it) return;
-    Store.toBack(it.id);
-    Fuzz.setMood('idle'); Fuzz.pAnim('shrug'); Fuzz.say('Okay, I’ll ask again later.', { type: false });
+    var told = entityNote(it);
+    offer('Not sure yet: “' + it.title + '”.', tracked([it.id], function () { if (told) Store.tell(it.id, told); Store.toBack(it.id); }));
+    forgetEdits(it.id);
+    Fuzz.setMood('idle'); Fuzz.pAnim('shrug'); Fuzz.say(told ? 'Okay, I’ll ask again later. I’ve got your note.' : 'Okay, I’ll ask again later.', { type: false });
     await sleep(280);
     await showNext();
   }
@@ -2538,8 +2572,11 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     card.addEventListener('input', function (e) {
       var it = cur(); if (!it) return;
+      var before = e.target.id === 'revise-text' && changeText(it);
       /* Each box keeps its own text, so what you told Fuzz never turns up in the draft he brings back */
-      if (e.target.id === 'instr' || e.target.id === 'note' || e.target.id === 'draft') edits[it.id + ':' + e.target.id] = e.target.value;
+      if (e.target.id === 'instr' || e.target.id === 'note' || e.target.id === 'draft' || e.target.id === 'revise-text') edits[it.id + ':' + e.target.id] = e.target.value;
+      /* A change for Fuzz turns the draft's lead into Send back to Fuzz, and clearing it turns it back */
+      if (e.target.id === 'revise-text' && !scheduling && !!changeText(it) !== !!before) renderActionsArea();
       if (e.target.id === 'wait-who') edits[it.id + ':who'] = e.target.value;
       lastInput = Date.now();   /* a sign of progress, in work mode */
       if (e.target.id === 'instr' || e.target.id === 'draft' || e.target.id === 'revise-text') fit(e.target);
@@ -2695,7 +2732,7 @@
         return;
       }
       closeMenus();
-      if (a === 'tellfuzz') { openBox(); Fuzz.setMood('eager'); Fuzz.say('Go ahead, I’m listening. ⌘ Enter hands it over.', { type: false }); return; }
+      if (a === 'tellfuzz') { openBox(); Fuzz.setMood('eager'); Fuzz.say($('#revise-text') ? 'What should I change?' : 'Go ahead, I’m listening. ⌘ Enter hands it over.', { type: false }); return; }
       if (a === 'assign') moment(function () { return assign(); });
       else if (a === 'done') moment(done);
       else if (a === 'claude') moment(inClaude);
@@ -2735,10 +2772,6 @@
       else if (a === 'send') moment(sendDraft);
       else if (a === 'sentself') moment(done);
       else if (a === 'notnow') moment(schedule);
-      else if (a === 'revise') {
-        var rf = $('#revise'); rf.hidden = !rf.hidden; t.setAttribute('aria-expanded', String(!rf.hidden));
-        if (!rf.hidden) $('#revise-text').focus();
-      }
       else if (a === 'ent-primary') moment(function () { return answerEntity('primary'); });
       else if (a === 'ent-secondary') moment(function () { return answerEntity('secondary'); });
       else if (a === 'ent-third') moment(function () { return answerEntity('third'); });
@@ -2766,11 +2799,11 @@
        (A assign, D done, S schedule, P park, W waiting, X not mine; K keep and L let go on a stale card). Numbers pick
        from whatever choice is on screen: a time while scheduling, an answer on an entity or duplicate
        card, a quick answer on a handback, a mood (then a follow-up) on a check-in. Escape backs out. */
-    var KEYS = { a: 'assign', d: 'done', s: 'schedule', p: 'park', c: 'claude', w: 'waiting', x: 'theirs', b: 'book', z: 'pause', h: 'helpstart', n: 'keepgoing', o: 'savefor' }, REVIEW = { e: 'revise', s: 'notnow', d: 'sentself' };
+    var KEYS = { a: 'assign', d: 'done', s: 'schedule', p: 'park', c: 'claude', w: 'waiting', x: 'theirs', b: 'book', z: 'pause', h: 'helpstart', n: 'keepgoing', o: 'savefor' }, REVIEW = { s: 'notnow', d: 'sentself' };
     docKey = function (e) {
       /* ⌘ Enter in the change box sends the draft back */
       if (alive && !busy && e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target && e.target.id === 'revise-text' && card.contains(e.target)) {
-        e.preventDefault(); if (e.target.value.trim()) $('#revise').requestSubmit(); return;
+        e.preventDefault(); if (e.target.value.trim()) moment(sendDraft); return;
       }
       /* ⌘ Enter in the box hands it to Fuzz with what you wrote */
       if (alive && !busy && e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target && e.target.id === 'instr' && card.contains(e.target)) {
@@ -2787,7 +2820,7 @@
       if (e.key === 'Escape' && Dictate.active()) { e.preventDefault(); Dictate.stop(); return; }
       /* Escape leaves the card's box, so the number keys work again */
       if (e.key === 'Escape' && t && t.id === 'revise-text' && card.contains(t)) {
-        e.preventDefault(); var rb = card.querySelector('[data-act="revise"]'); if (rb) rb.focus({ preventScroll: true }); else t.blur();
+        e.preventDefault(); closeBox(); $('#ask').focus({ preventScroll: true });
         Fuzz.say(t.value.trim() ? 'Kept it. Keys are back.' : 'Keys are back.', { type: false });
         return;
       }
@@ -2857,7 +2890,7 @@
         else if (k === 'escape') b = card.querySelector('[data-act="wait-cancel"]');
       } else if (k === 'i' && $('#details')) {
         e.preventDefault(); var dd = $('#details'); dd.open = !dd.open; return;
-      } else if (k === 'e' && $('#instr')) {
+      } else if (k === 'e' && theBox()) {
         /* Tell Fuzz: into the card's box. Esc leaves it with what you wrote, and the keys work again. */
         if (openBox()) e.preventDefault();
         return;
@@ -2896,8 +2929,7 @@
       if (!alive || ciOpen || card.style.display === 'none' || scheduling) return null;
       var a = document.activeElement;
       if (a && DICT.indexOf(a.id) > -1 && root.contains(a)) return a;
-      var rv = $('#revise'); if (rv && !rv.hidden) return $('#revise-text');
-      return $('#instr') || $('#note');
+      return theBox();
     }
     card.addEventListener('click', function (e) {
       var b = e.target.closest('[data-dictate]'); if (!b) return;
@@ -2915,9 +2947,6 @@
         Store.thingsAdd(+opid, { title: ot }, 'Added to discuss: ' + ot).then(function () { Fuzz.say('Added. It’s on the list for today.', { type: false }); }, function (er) { oi.value = ot; Fuzz.say(er.message, { type: false }); });
         return;
       }
-      if (e.target.id !== 'revise') return;
-      e.preventDefault();
-      if ($('#revise-text').value.trim()) moment(reviseDraft);
     });
 
     $('#dropbtn').addEventListener('click', function () {

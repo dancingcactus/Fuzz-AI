@@ -1,4 +1,4 @@
-/* The composer: the box every "tell Fuzz something" field is drawn in (New, Tell Fuzz, Ask Fuzz to change it).
+/* The composer: the box every "tell Fuzz something" field is drawn in (New, Tell Fuzz, what to change on a draft).
    A label row with an optional hint, the textarea, and one toolbar under it: + (add a source), the mic, and what
    was added. This file draws the markup only. What + offers, and what happens when it is pressed, is the view's,
    because a new task, a card's note and a draft's changes each add different things. */

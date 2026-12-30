@@ -405,6 +405,7 @@
       var it = S.item(id); text = (text || '').trim(); if (!it || !text) return;
       it.notes = ((it.notes || '') + '\nYou said: ' + text).trim();
       S.log(it, 'guidance', 'You said: ' + text);
+      if (it.state === 'review') it.changeAsked = text;   /* a change for a draft you put off: still to be made when it comes back */
     },
     stillMatters: function (id) { var it = S.item(id); it.putOff = false; it.ask = 'What should happen to this?'; S.queueUp(it, 'front'); S.log(it, 'status', 'You said this still matters.'); },
     /* Waiting means you're blocked until someone gets back to you, so it always names who, and Fuzz checks back */
@@ -648,7 +649,7 @@
     revise: function (id, note, text, read) {
       var it = S.item(id);
       S.leave(id); S.editDraft(it, text);
-      S.log(it, 'guidance', 'You asked for changes: ' + note); it.revisedNote = note;
+      S.log(it, 'guidance', 'You asked for changes: ' + note); it.revisedNote = note; it.changeAsked = null;
       if (read && read.length) S.log(it, 'guidance', 'Read these first: ' + read.map(function (s) { return '“' + s.title + '”'; }).join(', ') + '.');
       it.script = { steps: [['action', 'Reworked the draft: ' + note.replace(/[.!\s]*$/, '') + '.']], ending: { type: 'review' } };
       it.workStep = 0; it.nextAt = Date.now() + 4500; it.now = 'Changing the draft';

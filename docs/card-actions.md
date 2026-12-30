@@ -291,17 +291,16 @@ rules 9 and 12.
 The rules above changed on 2026-12-30 and the app has not been changed yet. Rows in the table above that say "Built" describe
 the rules as they were. Found by running every card in a browser:
 
-- **Rule 13, Tell Fuzz.** E does nothing on deliverable, series, memory, calendar, 1:1 and setup cards. Not sure yet drops the
-  note. On a draft, pressing Approve, Mark done or Not now with a change typed for Fuzz drops it, and Approve sends the old
-  draft. Correcting the draft's own text and approving already sends the corrected text.
+- **Rule 13, Tell Fuzz.** E does nothing on deliverable, series, memory, calendar, 1:1, setup and check-in cards. **Built 2026-12-30:** the draft table
+  (Send back to Fuzz, on the card and on the task's page), Not sure yet taking the note along, and Undo bringing back what was
+  typed (`tests/ui/drafts.test.mjs`).
 - **Rule 6, the way out.** Later is behind Book time's chevron on ordinary and answer cards. Not sure yet and Not now are numbered on
   many question cards and inside another menu on three. S does nothing on 14 of the 64 cards checked. Setup and check-in cards use
   Escape only. On the transcript, 1:1 follow-up, send-what's-waiting, calendar plan and hold cards, Not now or Skip is
   really a no: the card doesn't come back, or not for a month. Each needs a plain No as well as a Not now. No card says that a third Not sure yet settles the question.
 - **Rule 16, answers.** Answers and buttons share one row, answer 1 is filled as the lead, and extra answers are in menus. A handback with
   two or more answers has no Hand it to Fuzz.
-- **Rule 15, the stacks.** Keep it parked is a Time move in the code and comes before Later. Every Time menu is titled "Book time instead". It still matters is under Later. Mark done is behind
-  Approve. With two people, Done's menu has five items.
+- **Rule 15, the stacks.** Keep it parked is a Time move in the code and comes before Later. Every Time menu is titled "Book time instead". It still matters is under Later. With two people, Done's menu has five items.
 - **Rule 15, Work on it.** Ordinary and time-sensitive cards have no Help me start. Start Focus time is only on the card for booked time
   that has started, and has no key.
 - **Rule 3, keys.** N on "Booked time is over" also opens New, so one of the two needs to give way.

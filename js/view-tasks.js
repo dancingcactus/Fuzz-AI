@@ -295,30 +295,32 @@
   var HEAD = { current: 'What’s happening now', parked: 'What Fuzz noticed', waiting: 'What Fuzz is doing', done: 'How it ended', letgo: 'What Fuzz noticed' };
   /* For a draft waiting for your OK, the draft and the decision come first: who it goes to, the text you
      can change, then the buttons. The background follows. */
+  var CHANGE_NOTE = 'Nothing goes out yet. Fuzz makes your change and brings it back for your OK.';
   function draftHTML(it, acts) {
     var r = it.state === 'waiting' ? { to: it.waitingOn || 'them', via: it.source } : Store.recipient(it), w = Store.wording(r);
     var h = '<section class="draftbox draft"><h3>' + (it.state === 'review' ? 'Draft, ready for your OK' : 'Nudge, ready for your OK') + '</h3>' +
       '<div class="draft-to">' + (r ? '<span>' + esc(w.toLabel) + '</span> <strong>' + esc(r.to) + '</strong><span class="via">' + esc(r.via) + '</span>' : '<strong>Just for you</strong><span class="via">Nothing is sent anywhere</span>') + '</div>' +
       (r && r.change ? '<p class="draft-change"><b>What changes:</b> ' + esc(r.change) + '</p>' : '') +
       '<label class="sr" for="dlg-draft">' + (r ? esc(w.field) : 'Fuzz’s write-up') + '</label><textarea id="dlg-draft" rows="' + (r && r.verb && r.verb !== 'comment' ? 10 : 5) + '">' + esc(it.draft) + '</textarea></section>';
-    h += actionsRow(acts, it.state === 'review');
-    if (r) h += '<p class="sendnote">' + esc(w.note) + '</p>';
-    if (it.state === 'review') h += '<form class="revise instr" id="dlg-revise" hidden><div class="instr-top"><label for="dlg-revise-text">Tell Fuzz what to change</label></div>' +
-      Composer.box({ id: 'dlg-revise-text', rows: 2, placeholder: 'For example: shorter, and mention the two maybes', tools: Composer.bar({ mic: { for: 'dlg-revise-text', label: 'Dictate what to change' } }) }) +
-      '<button class="btn revise-send" type="submit">Send back to Fuzz</button></form>';
+    /* Tell Fuzz on a draft (rule 13), right above the buttons: with a change in it, the first button sends the draft back */
+    var asked = it.state === 'review' ? it.changeAsked || '' : '';
+    if (it.state === 'review') h += '<button type="button" class="linkbtn inline addnote" data-revise aria-expanded="' + !!asked + '" aria-controls="dlg-revise"' + (asked ? ' hidden' : '') + '>Tell Fuzz what to change</button><div class="revise instr" id="dlg-revise"' + (asked ? '' : ' hidden') + '><div class="instr-top"><label for="dlg-revise-text">Tell Fuzz what to change</label></div>' +
+      Composer.box({ id: 'dlg-revise-text', rows: 2, value: asked, placeholder: 'For example: shorter, and mention the two maybes', tools: Composer.bar({ mic: { for: 'dlg-revise-text', label: 'Dictate what to change' } }) }) +
+      '</div>';
+    h += actionsRow(acts, asked);
+    if (r || it.state === 'review') h += '<p class="sendnote" data-note="' + esc(r ? w.note : '') + '">' + (asked ? CHANGE_NOTE : r ? esc(w.note) : '') + '</p>';
     return h;
   }
-  function actionsRow(acts, revise) {
+  function actionsRow(acts, asked) {
     /* A 'menu' action sits in a dropdown beside the primary one: on a draft, Mark done is for when you send it yourself */
     var menu = acts.map(function (a, i) { return a.kind === 'menu' ? '<button type="button" role="menuitem" data-do="' + i + '"><b>' + esc(a.label) + '</b><span>You send it yourself. Fuzz won’t send this draft.</span></button>' : ''; }).join('');
     return '<div class="dlg-actions">' + acts.map(function (a, i) {
       if (a.kind === 'menu') return '';
-      var b = '<button type="button" class="btn ' + (a.kind === 'primary' ? 'primary' : '') + (a.kind === 'primary' && menu ? ' done-btn' : '') + '" data-do="' + i + '">' + esc(a.label) + '</button>';
+      var b = '<button type="button" class="btn ' + (a.kind === 'primary' ? 'primary' : '') + (a.kind === 'primary' && menu ? ' done-btn' : '') + '" data-do="' + i + '"' + (a.kind === 'primary' ? ' data-label="' + esc(a.label) + '"' : '') + '>' + (a.kind === 'primary' && asked ? 'Send back to Fuzz' : esc(a.label)) + '</button>';
       if (a.kind !== 'primary' || !menu) return b;
       return '<div class="split">' + b + '<button type="button" class="btn primary more-btn" data-dmore aria-haspopup="menu" aria-expanded="false" aria-label="Finish it another way" title="Finish it another way"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
         '<div class="menu" role="menu" id="dlg-menu" hidden aria-label="Finish it another way">' + menu + '</div></div>';
-    }).join('') +
-      (revise ? '<button type="button" class="btn" data-revise aria-expanded="false" aria-controls="dlg-revise">Ask Fuzz to change it</button>' : '') + '</div>';
+    }).join('') + '</div>';
   }
   function detailHTML(it) {
     var tab = keyFor(it) || 'current', c = cells(it, tab), acts = actionsFor(it);
@@ -336,7 +338,7 @@
     if (it.sources.length) h += '<section><h3>Sources</h3>' + UI.sourcesHTML(it.sources) + '</section>';
     h += seriesHTML(it, tab);
     h += sameAsHTML(it, tab);
-    if (!draft) h += actionsRow(acts, false);
+    if (!draft) h += actionsRow(acts, '');
     return h + UI.idTag(it);
   }
   /* Its series: "Part of …" (take it out), the others it also touches (make one its series: the correction for a
@@ -433,26 +435,30 @@
         return;
       }
       var rv = e.target.closest('[data-revise]');
-      if (rv) { var f = d.querySelector('#dlg-revise'); f.hidden = !f.hidden; rv.setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) d.querySelector('#dlg-revise-text').focus(); return; }
+      if (rv) { var f = d.querySelector('#dlg-revise'); f.hidden = false; rv.hidden = true; d.querySelector('#dlg-revise-text').focus(); return; }
       var b = e.target.closest('[data-do]'); if (!b) return;
       var cur = Store.item(openId); var a = actionsFor(cur)[parseInt(b.dataset.do, 10)];
       if (!a) return;
       if (a.nav) { d.close(); a.fn(); return; }
       var ta = d.querySelector('#dlg-draft'), text = ta ? ta.value : null;
-      var ch = Store.track([cur.id], function () { a.fn(text); });
+      var rt = d.querySelector('#dlg-revise-text'), change = rt ? rt.value.trim() : '';
+      if (change && a.kind === 'primary') return sendBack(cur, change, text);   /* never send a draft while a change you asked for is unmade */
+      var ch = Store.track([cur.id], function () { if (change && change !== cur.changeAsked) Store.tell(cur.id, change); a.fn(text); });
       d.close();
       Say.tell(a.msg, { label: didLabel(a, cur), undo: undoer(ch), blocked: ch.blocked });
       render();
     });
-    d.addEventListener('submit', function (e) {
-      if (e.target.id !== 'dlg-revise') return;
-      e.preventDefault();
-      var note = d.querySelector('#dlg-revise-text').value.trim(); if (!note) return;
-      var ta = d.querySelector('#dlg-draft'), cur = Store.item(openId), text = ta ? ta.value : null;
+    function sendBack(cur, note, text) {
       var ch = Store.track([cur.id], function () { Store.revise(cur.id, note, text); });
       d.close();
       Say.tell('Sent back to Fuzz to change.', { label: 'Sent “' + cur.title + '” back to Fuzz.', undo: undoer(ch), blocked: ch.blocked });
       render(); Store.emit({ type: 'work' });
+    }
+    d.addEventListener('input', function (e) {
+      if (e.target.id !== 'dlg-revise-text') return;
+      var on = !!e.target.value.trim(), b = d.querySelector('[data-label]'), n = d.querySelector('.sendnote');
+      if (b) b.textContent = on ? 'Send back to Fuzz' : b.dataset.label;
+      if (n) n.textContent = on ? CHANGE_NOTE : n.dataset.note;
     });
     renderDialog();
     d.showModal();
@@ -470,7 +476,14 @@
     if (!it || !keyFor(it)) { dlg.close(); return; }
     /* Fuzz's background work re-renders this often; don't wipe what you're typing */
     if (inner.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) return;
-    var st = inner.scrollTop; inner.innerHTML = detailHTML(it); inner.scrollTop = st;
+    /* what you typed and left there stays: your corrections to the draft, and what Fuzz should change */
+    var kept = {}; ['dlg-draft', 'dlg-revise-text'].forEach(function (b) { var x = inner.querySelector('#' + b); if (x && inner.dataset.for === it.id && x.value !== x.defaultValue) kept[b] = x.value; });
+    var st = inner.scrollTop; inner.innerHTML = detailHTML(it); inner.scrollTop = st; inner.dataset.for = it.id;
+    Object.keys(kept).forEach(function (b) {
+      var x = inner.querySelector('#' + b); if (!x) return;
+      x.value = kept[b]; if (b === 'dlg-revise-text') { inner.querySelector('#dlg-revise').hidden = false; inner.querySelector('[data-revise]').hidden = true; }
+      x.dispatchEvent(new Event('input', { bubbles: true }));
+    });
   }
 
   window.TasksView = V;

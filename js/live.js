@@ -308,6 +308,11 @@
       /* Deep Work: the next step and where you left off last time, for picking it up */
       nextStep: t.next_step || '', leftOff: leftOffOf(t.notes)
     };
+    /* A change you typed for Fuzz and then put the draft off: it hasn't been made, so it comes back in the box (rule 13) */
+    if (draft) {
+      var said = (t.log || []).filter(function (l) { return l.kind === 'guidance' && /^You said: /.test(l.text || '') && (ts(l.ts) || 0) >= (ts(draft.created_at) || Infinity); })[0];
+      f.changeAsked = said ? said.text.slice(10) : null;
+    }
     /* the core's DECIDE question starts "What are my options"; an older one (Find out…, gone) is shown as asked */
     var decided = /^What are my options/.test(t.find_out || '');
     if (f.foundOut) f.aiHeading = decided ? 'Your options' : 'You asked: ' + (t.find_out || 'what you needed');

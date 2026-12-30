@@ -329,7 +329,7 @@ html.calm .echo { animation: none; }
 .keysline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .keysline kbd { margin: 0 6px 0 0; }
 .instr .typing { margin: 8px 0 0; font-size: 13px; color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-radius: 10px; padding: 7px 10px; }
-.instr:not(:focus-within) .typing { display: none; }
+.instr:not(:focus-within) .typing { visibility: hidden; }   /* it keeps its place: if it went, the buttons under the box would move out from under a click */
 .card:has(#instr:focus) .ans .k, .card:has(#instr:focus) #actions kbd, .card:has(#instr:focus) .card-details kbd { opacity: .25; }
 .card-details { margin-top: 14px; border-top: var(--bw, 1px) solid var(--line); padding-top: 6px; }
 .card-details > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-height: 44px; }
@@ -412,7 +412,6 @@ html.dragging-file .drop.over .dropbtn { border-color: var(--accent); background
 .revise { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .revise[hidden] { display: none; }
 .revise.instr { gap: 8px; }
-.revise-send { align-self: flex-end; min-height: 46px; }
 /* Key hints (A, D, S, P, 1 to 6): only where there is a keyboard to press them */
 kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin-left: 8px; border-radius: 6px;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent); font-family: var(--font-body); font-size: 12px; font-weight: 600; line-height: 1; }
