@@ -56,6 +56,7 @@ def whoami(core, role, prompt_version=None, client=None):
             **({"me_wanted": me_wanted} if role == "extractor" and me_wanted else {}),
             **({"writing_samples_wanted": wanted} if wanted else {}),
             **({"draft_lessons": _lessons(core, "draft")} if role == "executor" and _lessons(core, "draft") else {}),
+            **({"notes_on_cards": _card_notes(core)} if role in ("executor", "extractor") and _card_notes(core) else {}),
             **({"output_folder": outputs.folder(core)} if role == "executor" and outputs.folder(core) else {})}
 
 
@@ -67,6 +68,11 @@ def _me_wanted(core):
 def _lessons(core, surface):
     from . import learning   # the same text the evals score (learning.render)
     return learning.prompt_section(core, surface)
+
+
+def _card_notes(core):
+    from . import answers
+    return answers.notes_on_cards(core)
 
 
 def _voice_wanted(core):

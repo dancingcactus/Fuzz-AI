@@ -69,6 +69,7 @@ EVENT_TYPES = {
     "decision.detected", "decision.recorded", "decision.rejected", "decision.reversed",
     "brief.due", "memory.answered",   # brief.due: meeting briefs, since removed; kept so old logs replay
     "card.created", "card.answered", "card.postponed", "card.expired", "card.updated",
+    "card.noted",   # what you told Fuzz on a card that isn't about a task (answers.notes_on_cards)
     "permission.asked", "permission.granted", "permission.denied",
     "checkin.due", "checkin.answered", "checkin.more",
     "run.started", "run.finished",

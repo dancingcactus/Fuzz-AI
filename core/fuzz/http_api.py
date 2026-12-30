@@ -1079,7 +1079,7 @@ class App:
     def answer(self, core, m, body, q):
         if "option" not in body:
             raise FuzzError("option is required", "option")
-        out, follow = actions.answer_card(core, int(m.group(1)), body["option"], body.get("value"))
+        out, follow = actions.answer_card(core, int(m.group(1)), body["option"], body.get("value"), body.get("note"))
         self.follow(core, follow)
         return out
 

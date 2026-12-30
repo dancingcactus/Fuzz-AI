@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from . import events, timeres
 from .db import FuzzError
 
+POSTPONE_LIMIT = 2   # after two "Not sure yet", the core takes the safe answer
+
+
 @dataclass(frozen=True)
 class CardKind:
     """Everything the core knows about one kind of card, except what its answers do (answers.HANDLERS)."""
@@ -330,7 +333,21 @@ def _group_title(core, t):
     return f"“{g['title']}”" if g else "this thread"
 
 
+# "Not now" on a card whose own answers are all an answer (a yes, or a no): it only comes back later. Nothing is
+# decided, and it's never counted or settled (docs/card-actions.md, rule 6).
+LATER = "later"
+HAS_LATER = {"task", "draft", "nudge",         # Later or Not now picks a time
+             "one_on_one", "rhythm_best"}      # their not_now already means later
+
+
 def options(card, task):
+    opts = _own_options(card, task)
+    if card["kind"] in HAS_LATER or "not_sure" in opts or (card.get("payload") or {}).get("kickoff"):
+        return opts
+    return opts + [LATER]
+
+
+def _own_options(card, task):
     if card["kind"] == "task":
         opts = task_options(task)
         if (card.get("payload") or {}).get("reply_draft"):
@@ -359,6 +376,14 @@ def tomorrow(core):
     local = core.now().astimezone(timeres.local_tz(core))
     start = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return iso(start)
+
+
+def settles(card):
+    """What the next Not sure yet on this card does, when it would settle it: its safe answer, or "close" when it
+    has none. None while there's still a free one, so the card can say so before the press that does it."""
+    if card["status"] != "open" or "not_sure" not in _own_options(card, {}) or card["postponed"] < POSTPONE_LIMIT:
+        return None
+    return CARD_KINDS[card["kind"]].safe or "close"
 
 
 def held(core, card):
@@ -511,7 +536,7 @@ def view(core, card, task=None):
     out = {"id": card["id"], "kind": card["kind"], "family": CARD_KINDS[card["kind"]].family, "status": card["status"],
            "prompt": prompt, "reason": reason or (task or {}).get("reason"),
            "options": options(card, task or {}), "suggested": suggested,
-           "postponed": card["postponed"], "payload": payload, "task": task_summary(task),
+           "postponed": card["postponed"], "settles": settles(card), "payload": payload, "task": task_summary(task),
            "created_at": card.get("created_at")}
     if "categories" in card:   # from queue(): urgent, vip, quick… (priority.py); internal names, never shown
         out["categories"] = card["categories"]

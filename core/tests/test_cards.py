@@ -227,6 +227,57 @@ class QueueRules(CoreCase):
         link = self.core.one("SELECT kind FROM task_links WHERE a=? AND b=?", (a, b))
         self.assertEqual(link["kind"], "kept_separate")
 
+    def test_a_third_not_sure_says_what_it_will_do_first(self):
+        q = self.core.q
+        eid = q("INSERT INTO entities (user_id, type, name, provisional) VALUES (1,'term','Quillmark',1)").lastrowid
+        with self.core.tx("system"):
+            term = cards.create(self.core, "entity_term", payload={"entity_id": eid, "term": "Quillmark"})
+            mine = cards.create(self.core, "is_task", tasks.capture(self.core, "Send the figures"))
+        seen = lambda cid: cards.view(self.core, cards.get(self.core, cid))["settles"]
+        self.assertEqual((seen(term), seen(mine)), (None, None))
+        for cid in (term, mine):
+            answers.answer(self.core, cid, "not_sure")
+            answers.answer(self.core, cid, "not_sure")
+        self.assertEqual((seen(term), seen(mine)), ("close", "mine"), "the next one closes it, or takes the safe answer")
+
+    def test_later_is_never_an_answer(self):
+        """Not now, on a card whose own ways out are a yes or a no: back tomorrow, however often, and nothing is decided."""
+        with self.core.tx("system"):
+            cid = cards.create(self.core, "rhythm_plan", payload={"slots": []})
+        self.assertIn("later", cards.view(self.core, cards.get(self.core, cid))["options"])
+        for i in range(4):
+            before = self.last_event_id()
+            answers.answer(self.core, cid, "later")
+            self.assertEqual(self.types_since(before), ["card.postponed"])
+            self.assertEqual(self.open_cards(), [], "it sits out today")
+            self.clock.advance(days=1)
+            self.assertEqual([c["id"] for c in self.open_cards()], [cid], "and is back tomorrow")
+        self.assertEqual(cards.get(self.core, cid)["postponed"], 0, "it isn't counted")
+
+    def test_every_kind_has_one_free_way_out(self):
+        """Rule 6: Later or Not now (a task, a draft), Not sure yet, a not_now that means later, or later."""
+        for kind, spec in cards.CARD_KINDS.items():
+            opts = cards.options({"kind": kind, "options": list(spec.options)}, {})
+            ways = [o for o in ("not_sure", "later", "schedule") if o in opts] or (["not_now"] if kind in ("one_on_one", "rhythm_best") else [])
+            self.assertEqual(len(ways), 1, f"{kind}: {opts}")
+
+    def test_a_note_goes_with_the_answer(self):
+        """Rule 13. About a task: into its notes. Otherwise it's kept with the question, and every run reads it until you undo."""
+        a = tasks.capture(self.core, "Send the figures")
+        with self.core.tx("system"):
+            c1 = cards.create(self.core, "is_task", a)
+            c2 = cards.create(self.core, "rhythm_plan", payload={"slots": []})
+        answers.answer(self.core, c1, "not_sure", note="ask Priya first")
+        self.assertIn("You said: ask Priya first", tasks.get(self.core, a)["notes"])
+        actions.answer_card(self.core, c2, "later", None, "Fridays are never good")
+        told = tools.whoami(self.core, "executor")["notes_on_cards"]
+        self.assertEqual([(x["answered"], x["note"]) for x in told], [("later", "Fridays are never good")])
+        self.assertEqual(tools.whoami(self.core, "extractor")["notes_on_cards"], told)
+        actions.undo(self.core)
+        self.assertNotIn("notes_on_cards", tools.whoami(self.core, "executor"), "undone with the answer")
+        self.clock.advance(days=1)
+        self.assertIn(c2, [c["id"] for c in self.open_cards()])
+
     def test_not_sure_on_the_only_card_doesnt_bring_it_straight_back(self):
         q = self.core.q
         eid = q("INSERT INTO entities (user_id, type, name, provisional) VALUES (1,'term','Quillmark',1)").lastrowid

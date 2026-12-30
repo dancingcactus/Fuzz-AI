@@ -57,7 +57,7 @@ def _triage_time(core, task_id, card=None, label=None):
     return out, []
 
 
-def answer_card(core, card_id, option, value=None):
+def answer_card(core, card_id, option, value=None, note=None):
     """Answer a card: the kickoff's own rules, the answer itself, and what it starts."""
     card = cards.get(core, card_id)
     if card["status"] == "open" and card["kind"] == "task" and option in ("assign", "quick") \
@@ -74,7 +74,7 @@ def answer_card(core, card_id, option, value=None):
     asked = option
     if kickoff and card["kind"] == "permission" and option == "allow_once":
         option = "always_allow"   # reading is the point of these cards: allowing turns its tools on
-    out = answers.answer(core, card_id, option, value)
+    out = answers.answer(core, card_id, option, value, note)
     if kickoff and card["kind"] == "permission":
         onboarding.after_answer(core, card["task_id"])
     follow = []

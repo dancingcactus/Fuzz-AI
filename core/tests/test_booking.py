@@ -129,7 +129,7 @@ class Booking(CoreCase):
         self.assertIn(f"?until={end}", d["body"])
         self.assertIn("Done when:", d["body"])
         c = next(c for c in cards.open_cards(self.core, tid) if c["kind"] == "hold")
-        self.assertEqual(cards.options(c, t), ["approve", "always_allow", "skip"])
+        self.assertEqual(cards.options(c, t), ["approve", "always_allow", "skip", "later"])
         answers.answer(self.core, c["id"], "approve")
         got = tools.claim_next_send(self.core)["send"]
         self.assertEqual((got["kind"], got["hold"]["start"], got["hold"]["title"]),
@@ -137,6 +137,19 @@ class Booking(CoreCase):
         tools.mark_sent(self.core, tid, got["draft_id"], "Google Calendar", "evt-1")
         t = self.task(tid)
         self.assertEqual((t["state"], t["schedule_anchor"]["event_id"], t["lease_owner"]), ("scheduled", "evt-1", None))
+
+    def test_not_now_on_a_hold_asks_again_in_time(self):
+        """Tomorrow, unless the block starts before then: then it only waits behind the rest."""
+        self.report({"start": "2026-10-23T10:00:00Z", "end": "2026-10-23T12:00:00Z", "title": "Focus time"}, SHORT_FOCUS)
+        soon, far = self.sized("Plan the offsite", 30), self.sized("Write the Q4 readout", 90)
+        self.book_first(soon), self.book_first(far)
+        holds = {tid: next(c for c in cards.open_cards(self.core, tid) if c["kind"] == "hold") for tid in (soon, far)}
+        for tid in (soon, far):
+            answers.answer(self.core, holds[tid]["id"], "later")
+        self.assertEqual([c["task_id"] for c, _ in cards.queue(self.core) if c["kind"] == "hold"], [soon])
+        self.clock.advance(days=1)
+        self.assertIn(far, [c["task_id"] for c, _ in cards.queue(self.core) if c["kind"] == "hold"])
+        self.assertEqual(self.core.one("SELECT status FROM drafts WHERE task_id=?", (far,))["status"], "pending", "nothing decided")
 
     def test_always_allow_sends_the_next_hold_straight_on(self):
         self.report(FOCUS, FREE)

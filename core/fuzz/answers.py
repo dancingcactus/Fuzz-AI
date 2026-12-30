@@ -4,11 +4,14 @@ The table below mirrors "What each answer writes" in the design doc. A new kind 
 code change here; the AI only fills in wording.
 """
 
+import json
+from datetime import timedelta
+
 from . import cards, drafts, events, groups, tasks
 from .config import gathers
 from .db import FuzzError
 
-POSTPONE_LIMIT = 2   # after two "Not sure yet", the core takes the safe answer
+POSTPONE_LIMIT = cards.POSTPONE_LIMIT
 UNCLEAR = ("This keeps getting put off, so something about it is probably unclear. Work out what's actually being "
            "asked and what done looks like, and find the smallest first step. If one thing is still unclear, hand it "
            "back with that one question.")
@@ -316,7 +319,53 @@ HANDLERS = {"one_on_one": _one_on_one, "one_on_one_ask": _one_on_one, "one_on_on
             "fact_conflict": _fact_conflict, "missed": _missed, "spot_message": _spot, "spot_run": _spot}
 
 
-def answer(core, card_id, option, value=None):
+def _note(core, card, t, option, note, made=None):
+    """What you typed for Fuzz on the card goes along with whatever you pressed (docs/card-actions.md, rule 13). On a
+    card about a task, or one whose answer made a task, it's in that task's notes. Any other card has no task to keep it, so it's
+    logged with the question and your answer, and Fuzz reads the newest ones (whoami's notes_on_cards)."""
+    text = (note if isinstance(note, str) else "").strip()
+    if not text:
+        return
+    tid = made or (t or {}).get("id")
+    if tid:
+        return tasks.tell(core, tid, text)
+    shown = cards.view(core, card)
+    events.emit(core, "card.noted", log=("guidance", f"You said: {text[:1000]}"),
+                data={"card_id": card["id"], "kind": card["kind"], "about": shown["prompt"], "option": option,
+                      "note": text[:1000]})
+
+
+def notes_on_cards(core, days=30, most=10):
+    """The newest things you told Fuzz on cards that aren't about a task, newest first, for every run to read."""
+    since = (core.now() - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = core.conn.execute("SELECT id, ts, type, caused_by, payload FROM events WHERE user_id=? AND ts>=? AND "
+                             "type IN ('card.noted', 'task.restored') ORDER BY id DESC", (core.user_id, since)).fetchall()
+    undone, out = set(), []
+    for r in rows:
+        d = json.loads(r["payload"])["data"]
+        if r["type"] == "task.restored":   # an answer you undid takes its note back with it
+            undone.add(d.get("undoes"))
+        elif (r["caused_by"] or r["id"]) not in undone:
+            out.append({"asked": d["about"], "answered": d["option"], "note": d["note"], "at": r["ts"]})
+    return out[:most]
+
+
+def _later(core, card):
+    """Not now: the card sits out until tomorrow, then asks again. No limit, and nothing is decided. A hold for a block
+    that starts before then only goes to the end of the list, so it can still be answered in time."""
+    ch = events.Changes()
+    until = cards.tomorrow(core)
+    if card["kind"] == "hold":
+        start = ((tasks.get(core, card["task_id"]) or {}).get("schedule_anchor") or {}).get("start")
+        if start and start <= until:
+            until = None
+    ch.card(card["id"], order_key=cards.next_order(core),
+            **({"payload": dict(card.get("payload") or {}, hold_until=until)} if until else {}))
+    events.emit(core, "card.postponed", task_id=card["task_id"], changes=ch,
+                data={"kind": card["kind"], "hold_until": until, "option": cards.LATER})
+
+
+def answer(core, card_id, option, value=None, note=None):
     card = cards.get(core, card_id)
     if card["status"] != "open":
         raise FuzzError(f"Card {card_id} is already {card['status']}", "card_id", 409)
@@ -326,10 +375,14 @@ def answer(core, card_id, option, value=None):
         raise FuzzError(f"option must be one of {', '.join(allowed)}", "option")
     line = None
     with core.tx("human"):
+        made = None
         if option == "not_sure":
             _postpone(core, card, t)
+        elif option == cards.LATER:
+            _later(core, card)
         else:
-            HANDLERS[card["kind"]](core, card, t, option, value)
+            made = HANDLERS[card["kind"]](core, card, t, option, value)
+        _note(core, card, t, option, note, made.get("task_id") if isinstance(made, dict) else None)
         if card["kind"] in groups.ROUTING and t:   # working through a group: the run goes on, or it's collected
             line = groups.after_answer(core, t["id"])
     out = {"card_id": card_id, "option": option}

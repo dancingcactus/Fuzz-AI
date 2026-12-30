@@ -1,7 +1,7 @@
 ---
 name: fuzz-executor
 description: Work through the Fuzz task queue as Fuzz's executor. Claims a task, gathers context on one just captured or takes the next step on one assigned, and writes the result back as a draft, a brief, a handback or a permission request. Use when asked to "work through my Fuzz queue", "run the Fuzz executor" or "take the next step on Fuzz task 14".
-prompt_version: executor-0.27
+prompt_version: executor-0.28
 ---
 
 # Fuzz executor
@@ -19,7 +19,7 @@ a message or a wiki change goes out as a draft, and Fuzz's sender makes it once 
 
 ## The loop
 
-1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.27`). It tells you every
+1. Call `whoami` once, passing this skill's `prompt_version` (`executor-0.28`). It tells you every
    name, email address and Slack ID that is the person's, today's date, the local time and their
    time zone.
 2. Call `claim_next_task`. The scheduler picks the task; don't pick one yourself. If it returns no
@@ -207,6 +207,9 @@ they assign it to you.
   last 5 emails" on a task titled "Summarize my last 5 Slack threads"), call `update_brief` with a
   new `title` (and `ask`) before anything else. Only when the scope really changed, not to reword.
   Fuzz logs the rename and they can undo it.
+- **Heed what they told Fuzz on cards.** `whoami`'s `notes_on_cards` are things the person typed on Fuzz's questions
+  that weren't about one task, each with what was `asked` and what they `answered`. Let one change how you
+  work only where it bears on the task in hand, and never tell them about it as if it were news.
 - **Check deliverables when Fuzz asks.** `whoami`'s `deliverables_to_check` are outcomes whose
   done-when may be true now (a task of theirs closed, or it's their weekly look). For each, look for
   the evidence its done-when names with your lookup tools. True: `report_deliverable_done` with

@@ -1247,7 +1247,7 @@ If it's still in Triage when that time passes and you never touched it, Fuzz let
   "suggested": "merge" }
 ```
 
-Answering is one call for every kind: `answer(card_id, option, value?)`. The core looks up what that
+Answering is one call for every kind: `answer(card_id, option, value?, note?)`. The core looks up what that
 option does for that kind and writes the events. So one Undo and one log cover every card.
 
 ### What each answer writes
@@ -1297,6 +1297,8 @@ option does for that kind and writes the events. So one Undo and one log cover e
 | `week_plan` | Keep these `{ids}` | `deliverable.tier_set` | Those are active, the rest background |
 | | Keep these steps `{tasks}` | `task.captured` per step, `deliverable.linked` | New tasks in triage, linked |
 | any question | Not sure yet | `card.postponed` | See below |
+| any other card that isn't a task or a draft | Not now (`later`) | `card.postponed` | Back tomorrow, however often. Not counted, and nothing is decided. A hold whose block starts before then only goes to the end of the list. |
+| any card | anything, with a note | `card.noted` | What you typed for Fuzz goes with the answer. On a card about a task it's `task.notes_saved` on that task instead. Runs read the newest ones in `whoami` (`notes_on_cards`). |
 
 ### What the AI may and may not do
 
