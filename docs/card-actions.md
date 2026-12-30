@@ -149,12 +149,15 @@ the user can guess what is inside before opening it.
 |---|---|---|---|
 | **Decide** (the lead) | What does Fuzz need from me? | The one move Fuzz suggests: an answer, an approval, or Hand it to Fuzz. Its menu holds only other ways to do that same thing, or the answers that didn't fit. | Time and Status moves, unless one of them is what Fuzz suggests |
 | **Work on it** | How do I do this myself? | Work in Claude (C), Help me start (H), Start Focus time, and other systems as they come | Anything Fuzz does alone, except Hand it to Fuzz when it isn't the lead |
-| **Time** | When? | Later, Not sure yet, Not now, Check again later (all S), Book time (B), After the others, Keep going (N), Pause (Z), Keep it parked | Anything that says something new about the task |
-| **Status** | Where does this stand? | Done (D), Waiting on someone (W), Park it (P), Not mine (X), It still matters (K), Save for someone (O), Let it go (L) | Anything that only moves the date |
+| **Time** | When? | Later, Not sure yet, Not now, Check again later (all S), Book time (B), After the others, Keep going (N), Pause (Z) | Anything that says something new about the task |
+| **Status** | Where does this stand? | Done (D), Waiting on someone (W), Park it (P), Not mine (X), It still matters (K), Keep it parked, Save for someone (O), Let it go (L) | Anything that only moves the date |
 
 - **Which stack?** Ask what changes when it is pressed. Waiting on someone does bring the card back later, but what
   the user is saying is that they are blocked, so it is Status. Not sure yet says nothing new about the task and
   only brings the question back, so it is Time.
+- **Later and Park it are not two lengths of the same thing.** Later is "I still plan to do this, bring it back then".
+  Park it is "I'm not planning to do this for now, stop showing it to me", with no date. So Park it and Keep it parked
+  are Status, and never sit in the Time menu, where a task could drop out of triage by accident.
 - **The lead can come from any stack.** Done leads on a result, and Book time leads on a big task. The rest of that
   stack stays in the row if the card still needs it: with Book time leading, Later is still the Time button.
 - **Hand it to Fuzz, when it isn't the lead,** takes the Work on it place, with Work in Claude and Help me start behind
@@ -168,7 +171,7 @@ the user can guess what is inside before opening it.
   answers, "Other answers".
 - **A stack with nothing in it for this card is left out.** A question about a person has no Work on it and no Status. Time is
   never left out (rule 6). The free place can show one more move from another stack when it is a main answer to
-  the card's question, such as Keep it parked beside Later.
+  the card's question, such as Keep it parked beside Done.
 - **An item lives in exactly one place,** and its key works from inside the menu.
 
 ### What the rules give each card kind
@@ -184,7 +187,7 @@ Each row is the full-width lead, then at most three sub-actions (rule 12). Tell 
 | Draft or page edit | Approve and send, or Send back to Fuzz (rule 13) | none | Not now | Done (the user sent it themselves) |
 | Permission, hold or other offer | Yes, then the other answers in the row | none | Not now | none |
 | Result Fuzz found | Done | Send Fuzz further | Later | none (Done is the lead) |
-| Parked check-in | Bring it back | none | Keep it parked · Later ▾ (Book time) | Done ▾ (Let it go, Not mine) |
+| Parked check-in | Bring it back | none | Later ▾ (Book time) | Keep it parked · Done ▾ (Let it go, Not mine) |
 | Stale or keeps coming back | Hand it to Fuzz, or Help me start (rule 14) | The other of the two | Later ▾ (Book time) | Done ▾ (It still matters, Let it go, Park it, Not mine) |
 | Waiting on someone | They got back to me | Nudge them | Check again later | Done ▾ (Park it, Not mine, Let it go) |
 | Booked time starts | Start Focus time | Hand it to Fuzz ▾ (Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
@@ -261,8 +264,9 @@ the rules as they were. Found by running every card in a browser:
   draft. Correcting the draft's own text and approving already sends the corrected text.
 - **Rule 6, the way out.** Later is behind Book time's chevron on ordinary and answer cards. Not sure yet and Not now are numbered on
   many question cards and inside another menu on three. S does nothing on 14 of the 64 cards checked. Setup and check-in cards use
-  Escape only. No card says that a third Not sure yet settles the question.
-- **Rule 15, the stacks.** Every Time menu is titled "Book time instead". It still matters is under Later. Mark done is behind
+  Escape only. On the transcript, 1:1 follow-up, send-what's-waiting, calendar plan and hold cards, Not now or Skip is
+  really a no: the card doesn't come back, or not for a month. Each needs a plain No as well as a Not now. No card says that a third Not sure yet settles the question.
+- **Rule 15, the stacks.** Keep it parked is a Time move in the code and comes before Later. Every Time menu is titled "Book time instead". It still matters is under Later. Mark done is behind
   Approve. With two people, Done's menu has five items.
 - **Rule 3, keys.** N on "Booked time is over" also opens New, so one of the two needs to give way.
 - **`js/card-actions.js`** still has the themes `who`, `when` and `clear`, and `tests/ui/card-actions.test.mjs` checks those.
@@ -273,6 +277,7 @@ Settled by the author, 2026-12-30:
 
 - **Four stacks** (rule 15) in place of the three themes: Decide, Work on it, Time, Status.
 - **Tell Fuzz is on every card and goes with the buttons,** because a card works like a form (rule 13).
+- **Park it and Keep it parked are Status, not Time** (rule 15).
 - **A draft the user corrects can be sent.** A draft the user asks Fuzz to change comes back for approval (rule 13).
 
 Proposed with those, and not yet confirmed one by one: Not sure yet and Not now sit in Time and are always visible (rule 6),
