@@ -164,8 +164,15 @@ the user can guess what is inside before opening it.
   are Status, and never sit in the Time menu, where a task could drop out of triage by accident.
 - **The lead can come from any stack.** Done leads on a result, and Book time leads on a big task. The rest of that
   stack stays in the row if the card still needs it: with Book time leading, Later is still the Time button.
-- **Hand it to Fuzz, when it isn't the lead,** takes the Work on it place, with Work in Claude and Help me start behind
-  its chevron. When it is the lead, Work in Claude takes that place as a plain button, being the one real alternative.
+- **Hand it to Fuzz, when it isn't the lead,** takes the Work on it place, with the rest of the stack behind its
+  chevron. When it is the lead, Work in Claude is the face of Work on it, being the one real alternative.
+- **Help me start and Start Focus time are in Work on it wherever they make sense,** in its menu unless one of them leads.
+  - *Help me start*: on any task the user still has to begin. Not on finished work, a draft, a question, or a task waiting on
+    someone else, and not when booked time has just ended.
+  - *Start Focus time*: on any task the user could sit down and do now, booked or not. It opens Focus time with this task
+    picked, the same as Work on this on the task's page. Not in those same cases, not on something to say to someone, and
+    not while Focus time is already running. It leads when the task's booked time has come. This does not bring back Do it
+    now: there is no working card in Triage.
 - **Later is the face of Time** (rule 6). Book time and After the others are in its menu. Done is the face of Status.
 - **A menu has at most four items,** most common first. Status has more moves than that, so a card shows only the
   ones that fit it: It still matters and Let it go on cards that ask whether the user still wants the task, Save for
@@ -184,17 +191,17 @@ Each row is the full-width lead, then at most three sub-actions (rule 12). Tell 
 
 | Card kind | Lead (Decide) | Work on it | Time (always visible, S) | Status |
 |---|---|---|---|---|
-| Ordinary task | Hand it to Fuzz ▾ (Help me start) | Work in Claude | Later ▾ (Book time, After the others) | Done ▾ (Park it, Waiting on someone, Not mine, Save for someone) |
-| Big task | Book time | Hand it to Fuzz ▾ (Help me start, Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
+| Ordinary task | Hand it to Fuzz | Work in Claude ▾ (Help me start, Start Focus time) | Later ▾ (Book time, After the others) | Done ▾ (Park it, Waiting on someone, Not mine, Save for someone) |
+| Big task | Book time | Hand it to Fuzz ▾ (Help me start, Start Focus time, Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
 | Question | Answer 1, then the other answers in the row | none | Not sure yet | none |
 | Fuzz's answers (a handback) | Answer 1, then answer 2 ▾ (the rest) | none | Later ▾ (Book time, After the others) | Done ▾, as an ordinary task |
 | Draft or page edit | Approve and send, or Send back to Fuzz (rule 13) | none | Not now | Done (the user sent it themselves) |
 | Permission, hold or other offer | Yes, then the other answers in the row | none | Not now | none |
 | Result Fuzz found | Done | Send Fuzz further | Later | none (Done is the lead) |
 | Parked check-in | Bring it back | none | Later ▾ (Book time) | Keep it parked · Done ▾ (Let it go, Not mine) |
-| Stale or keeps coming back | Hand it to Fuzz, or Help me start (rule 14) | The other of the two | Later ▾ (Book time) | Done ▾ (It still matters, Let it go, Park it, Not mine) |
+| Stale or keeps coming back | Hand it to Fuzz, or Help me start (rule 14) | The other of the two ▾ (Start Focus time, Work in Claude) | Later ▾ (Book time) | Done ▾ (It still matters, Let it go, Park it, Not mine) |
 | Waiting on someone | They got back to me | Nudge them | Check again later | Done ▾ (Park it, Not mine, Let it go) |
-| Booked time starts | Start Focus time | Hand it to Fuzz ▾ (Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
+| Booked time starts | Start Focus time | Hand it to Fuzz ▾ (Help me start, Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
 | Booked time is over | Done | Hand it to Fuzz ▾ (Work in Claude) | Keep going · Later ▾ (Book the rest, Pause) | none (Done is the lead) |
 
 A question with more answers than fit puts the extra ones behind the last answer's chevron, so the Time button keeps its place.
@@ -272,6 +279,8 @@ the rules as they were. Found by running every card in a browser:
   really a no: the card doesn't come back, or not for a month. Each needs a plain No as well as a Not now. No card says that a third Not sure yet settles the question.
 - **Rule 15, the stacks.** Keep it parked is a Time move in the code and comes before Later. Every Time menu is titled "Book time instead". It still matters is under Later. Mark done is behind
   Approve. With two people, Done's menu has five items.
+- **Rule 15, Work on it.** Ordinary and time-sensitive cards have no Help me start. Start Focus time is only on the card for booked time
+  that has started, and has no key.
 - **Rule 3, keys.** N on "Booked time is over" also opens New, so one of the two needs to give way.
 - **`js/card-actions.js`** still has the themes `who`, `when` and `clear`, and `tests/ui/card-actions.test.mjs` checks those.
 
@@ -281,6 +290,7 @@ Settled by the author, 2026-12-30:
 
 - **Four stacks** (rule 15) in place of the three themes: Decide, Work on it, Time, Status.
 - **Tell Fuzz is on every card and goes with the buttons,** because a card works like a form (rule 13).
+- **Help me start and Start Focus time belong in Work on it** wherever they make sense (rule 15). Where that is, is my proposal.
 - **Hand it to Fuzz is the pressure valve,** so it stays the lead on a stale card (rule 10).
 - **Park it and Keep it parked are Status, not Time** (rule 15).
 - **A draft the user corrects can be sent.** A draft the user asks Fuzz to change comes back for approval (rule 13).
