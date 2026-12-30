@@ -1,7 +1,7 @@
 # Card actions: principles
 
-> **2026-12-30: four stacks, and Tell Fuzz on every card.** Rule 15 now sorts every button into Decide, Work on it, Time or
-> Status, and rules 3, 4, 5, 6, 9 and 13 changed to match. **The app has not caught up yet**: "Where the app is behind"
+> **2026-12-30: four stacks, answers in their own area, and Tell Fuzz on every card.** Rule 15 now sorts every button into
+> Decide, Work on it, Time or Status, rule 16 is new, and rules 1 to 6, 9, 10, 12 and 13 changed to match. **The app has not caught up yet**: "Where the app is behind"
 > in Part 4 lists the differences.
 
 > **2026-11-23: I'll do it (G) and Do it now are retired** (`docs/book-then-work.md`). There is no queue: a task that needs time
@@ -24,28 +24,30 @@ never has to relearn what a button is.
 
 ## Part 1. The model
 
-Every action on a card sits in one of three layers.
+A card is the question or task, then the answers if it asks something, then the Tell Fuzz box, then the buttons.
+Everything the user can press sits in one of four layers.
 
 | Layer | What it is | Where it lives | Limit |
 |---|---|---|---|
-| **Lead** | The decision this card exists for. Fuzz's suggestion is filled in. | The big block: numbered answers, or Hand it to Fuzz. | One filled button |
+| **Answers** | What Fuzz needs to know, when the card asks something. | Their own area under the question, above the buttons (rule 16). | Up to six, all visible |
+| **Lead** | The move Fuzz suggests for the card. | The big filled button. A card where one click answers the question has none. | One filled button |
 | **Standing verbs** | The few moves cards share, one button per stack (rule 15): work on it, time, status. | The row under the lead, always in the same order. | Four visible, with the same word, key and place on every card |
 | **Depth** | Everything else that is still possible. | Behind the chevron of its own stack. | One level, up to four items, each with a line saying what happens |
 
 A card's job is to pick one lead, show the standing verbs that make sense for it, and push the rest into
-depth. It does not invent new buttons. Under the buttons, on every card, is the box for telling Fuzz something
-(E, rule 13). It isn't a layer: it goes with whichever button is pressed.
+depth. It does not invent new buttons. The box for telling Fuzz something (E, rule 13) is on every card. It isn't a
+layer: it goes with whatever is pressed.
 
 ## Part 2. The rules
 
-**1. One lead, one fill.** Each card has exactly one filled button, the move Fuzz thinks is right. On a card
-with numbered answers it is answer 1. On a result Fuzz found, it is Done. Moving the fill (Do it now versus
-Book time on a big task) is fine. Two fills is not.
+**1. At most one fill, and it is always a button.** A filled button is the move Fuzz thinks is right: Hand it to Fuzz on a
+task, Done on a result, Approve and send on a draft. Moving the fill (Book time on a big task) is fine. Two fills is
+not. On a card where one click answers the question, nothing is filled: Fuzz's pick is tinted and labelled "Fuzz's pick"
+in the answer area, so filled always means an action.
 
-**2. Four visible, the rest in depth.** At most four visible choices: the lead and up to three sub-actions
-(rule 12). Numbered answers count. "Tell Fuzz something" is an input, not a choice, so it doesn't count. Nothing is
-removed: what doesn't fit goes behind the chevron of its own stack (rule 15).
-(Existing rule, 2026-11-13.)
+**2. Four buttons visible, the rest in depth.** At most four buttons show: the lead and up to three sub-actions
+(rule 12). Nothing is removed: what doesn't fit goes behind the chevron of its own stack (rule 15). Answers have
+their own limit (rule 16) and don't count here, and neither does the Tell Fuzz box.
 
 **3. A verb keeps its word, key and place.** If Later is S, and sits between Work on it and
 Status on one card, it is that on every card that has it. A card that needs a different meaning gets a different word and a
@@ -55,13 +57,12 @@ X not mine, O save for someone, E tell Fuzz.
 **Only the lead carries an icon.** The main button wears the icon of its verb (arrow for Hand it to Fuzz,
 check for Done), because it is the one thing every card asks the user to recognise at a glance. Sub-actions and
 menu items are words and a key hint only, which keeps the row quiet. A verb keeps the same icon whenever it
-is the lead, so Done is a check on every card where it leads. A lead that is a numbered answer wears its number
-instead: it is an answer, not a verb. A verb that moves into a chevron keeps its key, so L still works when Let
+is the lead, so Done is a check on every card where it leads. A verb that moves into a chevron keeps its key, so L still works when Let
 it go sits in Done's menu.
 
-**4. Numbers are for answers, letters are for verbs.** 1, 2, 3 mean "the nth answer in the lead block".
+**4. Numbers are for answers, letters are for verbs.** 1 to 6 mean "the nth answer in the answer area".
 They never mean a standing verb. So "Not sure yet" and "Not now" are S and never a number, because they are the
-same move as Later (rule 15, Time).
+same move as Later (rule 15, Time). Done and Let it go stay D and L on a deliverable or a topic for a 1:1, too.
 
 **5. Fixed order, fixed place.** The standing row is always at the bottom of the card and always reads in the
 same order, the order of the stacks in rule 15: **Work on it**, then **Time**, then **Status**. That is the
@@ -104,16 +105,15 @@ in one line what he did. A card is never left in a half-pressed state.
 
 **12. The lead is full width, with up to three sub-actions on the row below.** The lead spans the card and is
 the only filled button. Directly under it is one row of at most three sub-actions, equal in width, outlined,
-each with its chevron where it has depth. That is the whole action area: one big target, then three. It
-matches the screenshots of the "I'll do this" card and the Yes / No / Not sure yet card, and it is rule 2
-made visible. A card never has a second row of sub-actions, a second lead, or two filled buttons side by
-side. When a choice card has more than one answer, answer 1 is the lead and the others share the row below.
+each with its chevron where it has depth. That is the whole button area: one big target, then three. A card never has a
+second row of sub-actions, a second lead, or two filled buttons side by side. A card where one click answers the question has
+no lead, only the row.
 
 **13. Tell Fuzz (E) is on every card, and goes with the buttons.** A card works like a form: the box is a field and
 the buttons submit it. There are no exceptions, including setup cards and yes or no questions.
-- The box sits with the buttons, always in the same place directly under them, always on E. It is not in a stack
+- The box sits directly above the buttons, under the answers if there are any. It is always there and always on E. It is not in a stack
   and doesn't count toward rule 2.
-- If there is text in it when any button is pressed (lead, sub-action or menu item), the text goes along: as the
+- If there is text in it when anything is pressed (an answer, the lead, a sub-action or a menu item), the text goes along: as the
   instruction for a hand-off, with an answer to a question, or as a note on the task for the rest (Later, Not sure yet,
   Done, Park it, Let it go). Nothing typed is ever dropped, and no action asks the user to send the note first.
 - The card shows that a note is attached, so the user can see it will travel. Only the way out of the box itself
@@ -129,7 +129,8 @@ the buttons submit it. There are no exceptions, including setup cards and yes or
 | Does both | "Send back to Fuzz": the corrected text goes with the note, and Fuzz works from it | Yes |
 
 So a draft never goes out while a change the user asked for is unmade, and the lead's label always says which of the
-two will happen. This covers everything that waits for an OK: messages, page edits, notes and calendar holds.
+two will happen. This covers everything that waits for an OK: messages, page edits, notes, calendar holds and
+the week's calendar plan.
 
 **14. When Fuzz suspects a task is being avoided, the lead changes, not the layout.** Signals are a task
 rescheduled again and again, a long time in the queue, or a hand-off bounced back. The card then leads with
@@ -151,7 +152,7 @@ the user can guess what is inside before opening it.
 
 | Stack | The question | What goes in it | What stays out |
 |---|---|---|---|
-| **Decide** (the lead) | What does Fuzz need from me? | The one move Fuzz suggests: an answer, an approval, or Hand it to Fuzz. Its menu holds only other ways to do that same thing, or the answers that didn't fit. | Time and Status moves, unless one of them is what Fuzz suggests |
+| **Decide** (the lead) | What does Fuzz need from me? | The one move Fuzz suggests: an approval, a hand-off, or the button that sends in what was ticked or typed. A plain no to an offer sits beside it. Its menu holds only other ways to do that same thing. | Answers to a question (rule 16). Time and Status moves, unless one of them is what Fuzz suggests |
 | **Work on it** | How do I do this myself? | Work in Claude (C), Help me start (H), Start Focus time, and other systems as they come | Anything Fuzz does alone, except Hand it to Fuzz when it isn't the lead |
 | **Time** | When? | Later, Not sure yet, Not now, Check again later (all S), Book time (B), After the others, Keep going (N), Pause (Z) | Anything that says something new about the task |
 | **Status** | Where does this stand? | Done (D), Waiting on someone (W), Park it (P), Not mine (X), It still matters (K), Keep it parked, Save for someone (O), Let it go (L) | Anything that only moves the date |
@@ -178,33 +179,53 @@ the user can guess what is inside before opening it.
   ones that fit it: It still matters and Let it go on cards that ask whether the user still wants the task, Save for
   someone only when there is someone to save it for. With two people, it is one item that asks who.
 - **The menu's title names its stack,** whatever button it hangs from: "Work on it another way", "Another time", "Change its
-  status". If a menu needs "Other" or "More" in its name it is a grab bag, and it gets split. The one exception is a menu of
-  answers, "Other answers".
+  status". If a menu needs "Other" or "More" in its name it is a grab bag, and it gets split. Answers never go in a menu.
 - **A stack with nothing in it for this card is left out.** A question about a person has no Work on it and no Status. Time is
   never left out (rule 6). The free place can show one more move from another stack when it is a main answer to
   the card's question, such as Keep it parked beside Done.
 - **An item lives in exactly one place,** and its key works from inside the menu.
 
+**16. Answers have their own area, apart from the buttons.** An answer tells Fuzz something. A button does something to the
+card or the task. Mixed in one row, they compete for the same places, and answers end up in menus while Hand it to
+Fuzz disappears.
+
+- **Which is it?** If it answers the question on the card, it is an answer. If it would still make sense with no question
+  there, it is a button. So "16, count the maybes" and "Allow once" are answers, and "Approve and send", Done and Later are
+  buttons.
+- **Where.** Under the question, one per line, each with its number and, when it helps, a line on what happens next. They are
+  left-aligned rows, not shaped like the buttons below. Fuzz's pick comes first, tinted and labelled, when he has one.
+- **One click.** Pressing an answer, or its number, sends it and the card is done, with Undo. There is no second step.
+- **Unless more than one can be chosen, or there is something to fill in.** Then the ticks and fields sit in the answer area
+  and a filled button sends them in, named for what it does: "Track it", "Save definition".
+- **Up to six, all visible.** Six is the most, not a target: two or three is better. A question that needs more gets split
+  up, or lets the user search.
+- **None of them fits.** The user types their own answer in Tell Fuzz. On a task Fuzz handed back, Hand it to Fuzz sends it. With
+  nothing typed there, it means "you choose", and Fuzz goes with his pick. On other questions, the typed words go with the closest answer
+  or with Not sure yet.
+- **Not sure yet is not an answer.** It is the Time button, on S (rule 6).
+
 ### What the rules give each card kind
 
-Each row is the full-width lead, then at most three sub-actions (rule 12). Tell Fuzz (E) is under all of them.
+Each row is the lead, then at most three sub-actions (rule 12). Tell Fuzz (E) is on all of them. Cards that ask something
+also have an answer area (rule 16).
 
 | Card kind | Lead (Decide) | Work on it | Time (always visible, S) | Status |
 |---|---|---|---|---|
 | Ordinary task | Hand it to Fuzz | Work in Claude ▾ (Help me start, Start Focus time) | Later ▾ (Book time, After the others) | Done ▾ (Park it, Waiting on someone, Not mine, Save for someone) |
 | Big task | Book time | Hand it to Fuzz ▾ (Help me start, Start Focus time, Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
-| Question | Answer 1, then the other answers in the row | none | Not sure yet | none |
-| Fuzz's answers (a handback) | Answer 1, then answer 2 ▾ (the rest) | none | Later ▾ (Book time, After the others) | Done ▾, as an ordinary task |
+| Question, one answer | none: the answers are above | none | Not sure yet | none |
+| Question with ticks or fields | The button that sends them in, with a plain no beside it if there is one | none | Not sure yet or Not now | none |
+| Still moving? and other questions about a deliverable | none: the answers are above | none | Not sure yet | Done ▾ (Let it go), when it can be closed |
+| Fuzz's answers (a handback) | Hand it to Fuzz, in the row and not filled: the answers are above | none | Later ▾ (Book time, After the others) | Done ▾, as an ordinary task |
 | Draft or page edit | Approve and send, or Send back to Fuzz (rule 13) | none | Not now | Done (the user sent it themselves) |
-| Permission, hold or other offer | Yes, then the other answers in the row | none | Not now | none |
+| Permission | none: Allow once, Always allow and Don't allow are answers | none | Not sure yet | none |
+| Calendar hold or plan, or another offer | Add it ▾ (Always allow), with a plain no beside it, or Send back to Fuzz (rule 13) | none | Not now | none |
 | Result Fuzz found | Done | Send Fuzz further | Later | none (Done is the lead) |
 | Parked check-in | Bring it back | none | Later ▾ (Book time) | Keep it parked · Done ▾ (Let it go, Not mine) |
 | Stale or keeps coming back | Hand it to Fuzz, or Help me start (rule 14) | The other of the two ▾ (Start Focus time, Work in Claude) | Later ▾ (Book time) | Done ▾ (It still matters, Let it go, Park it, Not mine) |
 | Waiting on someone | They got back to me | Nudge them | Check again later | Done ▾ (Park it, Not mine, Let it go) |
 | Booked time starts | Start Focus time | Hand it to Fuzz ▾ (Help me start, Work in Claude) | Later ▾ (After the others) | Done ▾, as an ordinary task |
 | Booked time is over | Done | Hand it to Fuzz ▾ (Work in Claude) | Keep going · Later ▾ (Book the rest, Pause) | none (Done is the lead) |
-
-A question with more answers than fit puts the extra ones behind the last answer's chevron, so the Time button keeps its place.
 
 ## Part 3. Checking the rules against ADHD practice
 
@@ -277,17 +298,23 @@ the rules as they were. Found by running every card in a browser:
   many question cards and inside another menu on three. S does nothing on 14 of the 64 cards checked. Setup and check-in cards use
   Escape only. On the transcript, 1:1 follow-up, send-what's-waiting, calendar plan and hold cards, Not now or Skip is
   really a no: the card doesn't come back, or not for a month. Each needs a plain No as well as a Not now. No card says that a third Not sure yet settles the question.
+- **Rule 16, answers.** Answers and buttons share one row, answer 1 is filled as the lead, and extra answers are in menus. A handback with
+  two or more answers has no Hand it to Fuzz.
 - **Rule 15, the stacks.** Keep it parked is a Time move in the code and comes before Later. Every Time menu is titled "Book time instead". It still matters is under Later. Mark done is behind
   Approve. With two people, Done's menu has five items.
 - **Rule 15, Work on it.** Ordinary and time-sensitive cards have no Help me start. Start Focus time is only on the card for booked time
   that has started, and has no key.
 - **Rule 3, keys.** N on "Booked time is over" also opens New, so one of the two needs to give way.
-- **`js/card-actions.js`** still has the themes `who`, `when` and `clear`, and `tests/ui/card-actions.test.mjs` checks those.
+- **`js/card-actions.js`** still has the themes `who`, `when` and `clear`, and draws a numbered answer as the lead.
+  `tests/ui/card-actions.test.mjs` checks both.
+- **Rule 3, words.** "Keep going" means running booked time longer. On a deliverable it now reads "Still going".
 
 ## Part 5. Decisions
 
 Settled by the author, 2026-12-30:
 
+- **Answers have their own area** (rule 16): one click when only one can be chosen, and a higher limit than the buttons. Six is my proposal.
+  With it, a card where one click answers has nothing filled (rule 1), and deliverables say "Still going".
 - **Four stacks** (rule 15) in place of the three themes: Decide, Work on it, Time, Status.
 - **Tell Fuzz is on every card and goes with the buttons,** because a card works like a form (rule 13).
 - **Help me start and Start Focus time belong in Work on it** wherever they make sense (rule 15). Where that is, is my proposal.
@@ -348,6 +375,7 @@ a menu of more than four items or of a mixed theme) and warns on the console. Th
 
 ## How to use this
 
-When adding or changing a card's actions, start at Part 1: name the lead, then fill the Work on it, Time and
+When adding or changing a card's actions, start at Part 1: if the card asks something, list the
+answers (rule 16). Then name the lead, fill the Work on it, Time and
 Status places from rule 15, then push the rest into depth. If a new action does not fit a layer, that is a sign it is a new
 card kind, not a new button.
