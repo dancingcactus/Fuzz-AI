@@ -849,8 +849,18 @@
       /* Fuzz's own task: handed over, he asks the app what it can reach and a question per source comes to Triage. It's
          answered when it's done, handed back, or put off; not while he's still asking. */
       var k = st.kickoff_task ? Store.item('t' + st.kickoff_task) : null;
+      if (k && (Store.inQueue(k.id) || k.state !== 'triage')) landSince = 0;
       if (k && !Store.inQueue(k.id)) {
         var busy = k.state === 'queued' || k.state === 'working' || k.state === 'review';
+        /* Back in Triage with no card yet: tasks and cards are fetched one after the other, so its card may be a moment behind.
+           Look again before calling it answered */
+        if (k.state === 'triage') {
+          landSince = landSince || Date.now();
+          if (Date.now() - landSince < 4000) {
+            if (!landing) landing = setTimeout(function () { var again = function () { landing = 0; advance(); }; Live.look().then(again, again); }, 1500);
+            return;
+          }
+        }
         kickoffSince = kickoffSince || Date.now();
         if (busy && !kickoffLater && Date.now() - kickoffSince < 5 * 60000) return;   /* a stuck run never traps the sitting */
         return finish('acted');
@@ -858,6 +868,7 @@
     }
     refresh();
   }
+  var landing = 0, landSince = 0;   /* the wait for that card */
   var kickoffLater = false;   /* you put the last of the source questions off: that's an answer, so the sitting goes on */
   function watchCard() {
     if (!st || st.done || finishing) return;

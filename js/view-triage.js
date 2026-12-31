@@ -2599,7 +2599,7 @@
   }
   /* No other source to ask about now (the rest are put off): the sitting goes on. Asked of the core first, so a question on its
      way isn't missed */
-  function sourcesAsked(id) { setTimeout(function () { Live.sync().then(function () { if (!Store.inQueue(id)) Onboard.kickoffLater(); }); }, 2500); }
+  function sourcesAsked(id) { setTimeout(function () { Live.look().then(function () { if (!Store.inQueue(id)) Onboard.kickoffLater(); }); }, 2500); }
   async function entityLater() {
     var it = cur(); if (!it) return;
     var told = entityNote(it);

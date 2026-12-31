@@ -256,13 +256,24 @@ test('with a calendar tool: hours, Triage time, Dump mode, the first card, the t
   assert.match(await page.locator('#card .tagrow .src').first().textContent(), /A task for Fuzz/, 'Fuzz\u2019s own task is not "captured by you"');
   await page.reload();
   await page.locator('#card').filter({ hasText: 'Let me find your asks' }).waitFor();
+  /* Tasks and cards are two requests: here the handback's card always comes one fetch after its task, as it can when Fuzz is
+     quick. The sitting waits for the card, and doesn't take the gap for your answer. */
+  let late = 0;
+  await page.route(u => u.pathname === '/cards', async route => {
+    const r = await route.fetch(), body = await r.json(), back = body.cards.filter(x => x.task && /handed_back/.test(JSON.stringify(x.task)));
+    if (back.length && !late) { late = 1; body.cards = body.cards.filter(x => back.indexOf(x) < 0); }
+    await route.fulfill({ response: r, json: body });
+  });
   await page.locator('#card .ca-lead-btn[data-act="assign"]').click();
   await page.locator('#card').filter({ hasText: 'Book the offsite hotel' }).waitFor();
+  await page.locator('#card [data-act]:enabled').first().waitFor();
   await page.keyboard.press('d');   /* the other dump card: done, so the question comes back to the front */
   /* he asks the app what it can reach, and the sitting is still open while he does: nothing here can run an app, so
      the question comes back to Triage as a handback */
   await page.locator('#card').filter({ hasText: 'couldn\u2019t ask' }).waitFor();
+  assert.equal(late, 1, 'the card did come late');
   assert.equal(await step(c), 'sources', 'not over while a question is still open');
+  await page.locator('#card [data-act]:enabled').first().waitFor();   /* keys do nothing while the last card is still leaving */
   await page.keyboard.press('d');   /* put it off: that answers it */
 
   /* Step 11: the sitting ends on the Guide, with nothing owed */

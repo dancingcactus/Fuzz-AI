@@ -917,6 +917,7 @@
   var Live = {
     on: function () { return on; },
     sync: syncThenRefresh,
+    look: sync,   /* fetch without redrawing Triage: a redraw drops the answer you're in the middle of giving */
     /* The account screen again. The token stays, so picking Me is one click. */
     switchAccount: function () { signOut(null); },
     canSwitch: function () { return served; },
