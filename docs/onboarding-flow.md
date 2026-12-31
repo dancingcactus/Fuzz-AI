@@ -74,8 +74,8 @@ and 9 to 11 are Let Fuzz carry it.
   himself, so the sitting goes on either way. Dump mode isn't offered here; it comes at step 6.
 - **Step 4 comes before Triage time is booked,** because Fuzz needs working hours to pick times. The way to Triage is the
   Guide (Triage picked, then Start), so the habit starts at step 4, not step 7. The hours card is the first card the user
-  sees, so it carries the walk through a card's parts: the question, why Fuzz is asking, his best guess, and the other
-  answers, with skipping as one. The first dump card later shows only what a task card adds (what Fuzz did, his plan, the
+  sees, so it carries the walk through a card's parts, in five stops: the question, why Fuzz is asking, the answers
+  (his best guess first), Tell Fuzz (E), and Not sure yet (S). The first dump card later shows only what a task card adds (what Fuzz did, his plan, the
   details).
 - **Step 5's times** use working hours: the one Fuzz would pick (later in the working day, not at its start, since that's
   the likeliest place for their best hours), then one earlier and one later. Answering the hours card moves them to fit.
@@ -114,6 +114,8 @@ and 9 to 11 are Let Fuzz carry it.
 - **Step 9 comes after the first cards,** so the tour has something to point at.
 - **Step 10 is the existing kickoff task,** so it needs no new mechanism. Email and IM are asked here, one permission
   card per source, reading only, after the dump has shown what Fuzz can carry.
+- **"Not sure yet" on a permission question brings it back tomorrow.** Once every question is answered or put off, Fuzz starts
+  reading with what was allowed, and the sitting goes on.
 - **Output folder stays a setup card. Colour theme is in step 7** (part 1). A "Pick a look" card that's skipped comes
   back once as a setup card, like the other get-to-know-you cards. The "when do you get things done" card from
   `docs/book-then-work.md` is the first thing in the slow reveal, not the first sitting.

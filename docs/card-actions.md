@@ -290,13 +290,14 @@ rules 9 and 12.
 
 The rules changed on 2026-12-30, and the Triage cards were rebuilt to match the same day: answers in their own area, the
 four stacks, S and Tell Fuzz on every card, and a plain no beside every Not now. Rows in the table above that say "Built"
-describe the rules as they were. What is left:
+describe the rules as they were. The first two points below are settled; the rest is what is left:
 
 - **The “How are you doing?” check-in is a special case.** It asks how you are, not for a decision, so it keeps its own layout: four mood tiles, a short
   follow-up, and Skip (Esc or S). The answer area, the Tell Fuzz box and the stacks don't apply to it.
-- **Setup cards and Fuzz's first permission question** have a rough build of these rules: answers in their own
-  area, the Tell Fuzz box, and the way out on S. They teach the user, so nothing in them is settled until the storyboard
-  comes back marked up (`docs/storyboarding.md`; `tests/ui/storyboard-capture-questions.mjs` takes the frames).
+- **Setup cards and Fuzz's first permission question** follow the rules, settled by storyboard on 2026-12-31: answers in their
+  own area, the Tell Fuzz box, and the way out on S. A permission question has no "Fuzz's pick". The colour card shows all ten
+  colours: it's a picker you try, not a list of answers. A note on a permission question is kept with the task and doesn't
+  limit what Fuzz may read. `tests/ui/storyboard-capture-questions.mjs` takes the frames.
 - **Rule 13, Send back to Fuzz** covers drafts and page edits. On a calendar hold or plan, what is typed goes along as a note, but the
   lead still says Add the hold: Fuzz can't rework one yet.
 - **Rule 3, keys.** Start Focus time, After the others, Keep it parked, Add to the reply and the plain no buttons have no key.

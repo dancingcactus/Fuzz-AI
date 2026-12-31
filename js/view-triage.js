@@ -2589,6 +2589,7 @@
     await sleep(400);
     Fuzz.setMood('idle');
     await showNext(shown);
+    if (it.kickoffAsk) sourcesAsked(it.id);
   }
   function openGroup(trigger) {
     var g = Store.groupOf(cur()); if (!g) return;
@@ -2596,6 +2597,9 @@
       onChange: function () { var it = cur(); if (it && !busy) { renderCard(it); stats(); } },
       onUndo: function () { V.refresh(); } });
   }
+  /* No other source to ask about now (the rest are put off): the sitting goes on. Asked of the core first, so a question on its
+     way isn't missed */
+  function sourcesAsked(id) { setTimeout(function () { Live.sync().then(function () { if (!Store.inQueue(id)) Onboard.kickoffLater(); }); }, 2500); }
   async function entityLater() {
     var it = cur(); if (!it) return;
     var told = entityNote(it);
@@ -2604,7 +2608,7 @@
     Fuzz.setMood('idle'); Fuzz.pAnim('shrug'); Fuzz.say(told ? 'Okay, I’ll ask again tomorrow. I’ve got your note.' : saidTo(it, 'not_sure'), { type: false });
     await sleep(280);
     await showNext();
-    if (it.kickoffAsk) setTimeout(function () { if (!Store.inQueue(it.id)) Onboard.kickoffLater(); }, 2500);   /* no other source to ask about */
+    if (it.kickoffAsk) sourcesAsked(it.id);
   }
   /* Each quick answer carries its own instruction. It replaces Fuzz's suggested text, so the two can't
      disagree; anything you typed yourself stays, after the answer. "I'll find it" keeps the task with you. */
