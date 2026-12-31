@@ -593,7 +593,7 @@
   /* The first check-in, once: what each answer does (view-triage.js asks for it) */
   var CHECKIN_TOUR = [
     { sel: '#ci-moods', title: 'What each answer does',
-      line: 'Each one says what I’ll change. Whatever I move to tomorrow, Undo brings back. Not now is fine too.' }
+      line: 'Good or Okay, and we carry on. Tired, and gentle ones come first; the rest waits for tomorrow. Overloaded, and it’s only what can’t wait, quickest first. Skip is fine too.' }
   ];
   var WALKS = { card: { list: function () { return Live.on() ? CARD_TOUR.slice(1, 4).concat([DECIDE]) : CARD_TOUR; }, key: 'cardtour' },
     hours: { list: function () { return HOURS_TOUR; }, key: 'hourstour' },

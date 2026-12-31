@@ -226,8 +226,7 @@
   /* ---------- Layout ---------- */
   function layout() {
     var moods = [['good', 'Good'], ['okay', 'Okay'], ['tired', 'Tired'], ['over', 'Overloaded']];
-    var MOOD_DOES = { good: 'We carry on, a longer stretch', okay: 'We carry on as we are', tired: 'Gentle ones first. The rest waits for tomorrow', over: 'Only what can’t wait, quickest first' };
-    var moodBtns = CardActions.answers(moods.map(function (m) { return { act: '', label: m[1], small: MOOD_DOES[m[0]], cls: 'mood', face: Fuzz.mini(m[0], { cls: 'fz' }), attrs: 'data-pick="' + m[0] + '" aria-pressed="false"' }; }), { label: 'How are you doing?' });
+    var moodBtns = moods.map(function (m, i) { return '<button class="mood" data-pick="' + (m[0] === 'over' ? 'over' : m[0]) + '" aria-pressed="false" aria-keyshortcuts="' + (i + 1) + '">' + Fuzz.mini(m[0], { cls: 'fz' }) + '<span>' + m[1] + kbd(i + 1) + '</span></button>'; }).join('');
     return '' +
     '<section class="triage" aria-labelledby="triage-h">' +
       '<div class="triage-top">' +
@@ -248,10 +247,10 @@
           '<article class="card checkin" id="checkin" hidden>' +
             '<div class="tagrow"><p class="eyebrow"><span class="eb-i"><span class="eb-sep" aria-hidden="true"></span><span class="tag tag--info">Quick pause</span></span></p></div>' +
             '<h2 id="ci-h" tabindex="-1">How are you doing?</h2><p class="meta">Totally optional. It takes about five seconds.</p>' +
-            '<div id="ci-moods">' + moodBtns + '</div>' +
+            '<div class="moods" id="ci-moods" role="group" aria-label="How are you doing?">' + moodBtns + '</div>' +
             '<div class="ci-follow" id="ci-follow"></div>' +
             '<div class="ci-break" id="ci-break" hidden><div class="breath" aria-hidden="true"></div><p class="ci-time" id="ci-time">5:00</p><p class="meta">Fuzz has the queue. Step away for a bit.</p><button class="btn primary" data-ci="back">I’m back</button></div>' +
-            '<div id="ci-aside"></div><div id="ci-actions"></div>' +
+            '<div class="ci-foot"><button type="button" class="linkbtn" data-ci="skip" id="ci-skip" aria-keyshortcuts="Escape">Skip' + kbd('Esc') + '</button></div>' +
           '</article>' +
           '<article class="card setupcard" id="setupcard" hidden aria-labelledby="sc-h"></article>' +
           '<article class="card focuscard" id="focuscard" hidden aria-labelledby="fo-h"></article>' +
@@ -1453,7 +1452,6 @@
   }
   function ciDone() {
     var answer = ciAnswer, level = answer || ciLevel, r = null;
-    if (!ciDemo) asideSend('ci', $('#ci-h').textContent, answer || 'Not now');
     /* One call per answer: tired and overloaded move what's left out to tomorrow morning, in one change */
     if (ciAnswer && !ciDemo) r = Store.checkin(ciAnswer, ciFollow);
     ciAnswer = null; ciFollow = null; ciLevel = null; ciMode = null;
@@ -1597,7 +1595,7 @@
       }
     } catch (err) { if (err !== ABORT) console.error(err); }
   }
-  /* The box for Fuzz on his own questions (setup cards, the check-in): the same as on every card (rule 13). What's in it goes
+  /* The box for Fuzz on his own questions (the setup cards): the same as on every card (rule 13). What's in it goes
      along with whatever you press, kept with the question (Live.aside). */
   var asideText = {}, asideOpen = {};
   function asideHTML(k) {
@@ -1610,7 +1608,7 @@
     var el = root.querySelector('[data-aside="' + k + '"]'); if (!el) return;
     asideOpen[k] = open; el.outerHTML = asideHTML(k);
     if (open) { var t = $('#' + k + '-note'); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
-    else { var h = $(k === 'sc' ? '#sc-h' : '#ci-h'); if (h) h.focus({ preventScroll: true }); }
+    else { var h = $('#sc-h'); if (h) h.focus({ preventScroll: true }); }
   }
   /* Sends what's in the box with the answer you gave; true when there was something */
   function asideSend(k, about, answered) {
@@ -1902,14 +1900,14 @@
   var CI_REPLY = {
     good: { mood: 'happy', moment: 'any', line: 'Love that. Let’s keep the momentum.', auto: true },
     okay: { mood: 'idle', moment: 'any', line: 'Okay works. I’ll keep things light.', auto: true },
-    tired: { mood: 'caring', moment: 'low', line: 'Okay. Gentle ones first, and anything that can’t wait. The rest can wait until tomorrow. Want to take five? I’ll watch the queue.', longLine: 'Long stretch. Gentle ones first, and anything that can’t wait. The rest can wait until tomorrow. Want to take five?', said: 'tired', ask: 'Gentle ones first. The rest waits for tomorrow. Take a break?', offer: ['break', 'Take 5'], out: 'go' },
-    over: { mood: 'caring', moment: 'quick', line: 'That’s a lot at once. Just what can’t wait, quickest first. The rest can wait until tomorrow. Take five first?', said: 'overloaded', ask: 'Just what can’t wait, quickest first. Take five first?', offer: ['break', 'Take 5'], out: 'go' }
+    tired: { mood: 'caring', moment: 'low', line: 'Okay. Gentle ones first, and anything that can’t wait. The rest can wait until tomorrow. Want to take five? I’ll watch the queue.', longLine: 'Long stretch. Gentle ones first, and anything that can’t wait. The rest can wait until tomorrow. Want to take five?', said: 'tired', ask: 'Gentle ones first. The rest waits for tomorrow. Take a break?', opts: [['break', 'Take 5'], ['go', 'Keep going']] },
+    over: { mood: 'caring', moment: 'quick', line: 'That’s a lot at once. Just what can’t wait, quickest first. The rest can wait until tomorrow. Take five first?', said: 'overloaded', ask: 'Just what can’t wait, quickest first. Take five first?', opts: [['break', 'Take 5'], ['go', 'Keep going']] }
   };
   /* Momentum (#9): a tired or overloaded stretch that went quickly, with nothing put off, asks for a few more;
      several put off in a row ask to make it lighter. Both answers are fine answers. */
   var CI_MODE = {
-    more: { h: 'That went quickly. Want a few more?', say: 'Look at you go.', mood: 'happy', offer: ['more', 'Sure, just a few more'], no: ['enough', 'No, that’s enough for today'], out: 'skip' },
-    lighter: { h: 'Not feeling these? I can make it lighter.', say: 'No pressure either way.', mood: 'caring', offer: ['lighter', 'Make it lighter'], out: 'go' }
+    more: { h: 'That went quickly. Want a few more?', say: 'Look at you go.', mood: 'happy', opts: [['more', 'Sure, just a few more'], ['enough', 'Nah, I’ve done the important stuff']] },
+    lighter: { h: 'Not feeling these? I can make it lighter.', say: 'No pressure either way.', mood: 'caring', opts: [['lighter', 'Make it lighter'], ['go', 'Keep going']] }
   };
   var CI_ASK = [
     ['Quick pause. How are you doing?', 'Got a second? Just checking in.'],
@@ -1926,13 +1924,6 @@
     d.showModal();
   }
 
-  /* The check-in's buttons: what Fuzz offers, if anything, a plain no beside it, and Not now on S. The box for Fuzz above them. */
-  function ciButtons(offer, out, no) {
-    var btn = function (o) { return { verb: 'ci-' + o[0], act: '', attrs: 'data-ci="' + o[0] + '"', label: o[1], theme: 'decide', hint: o[2] || null }; };
-    $('#ci-aside').innerHTML = asideHTML('ci');
-    $('#ci-actions').innerHTML = CardActions.render({ lead: offer ? btn(offer.concat('↵')) : null, row: (no ? [btn(no)] : []).concat([outBtn('notnow', 'data-ci="' + out + '"')]) });
-  }
-
   function showCheckin(demo) {
     ciDemo = !!demo;
     ciOpen = true; lock(busy); clearInterval(ciTimer); ciBusy = false;
@@ -1941,7 +1932,7 @@
     var ci = $('#checkin');
     ci.getAnimations().forEach(function (a) { a.cancel(); });
     ci.hidden = false; ci.className = 'card checkin enter'; /* drops .picked, so the mood keys show again */
-    $('#ci-follow').innerHTML = ''; $('#ci-break').hidden = true; $('#ci-moods').hidden = false; ci.querySelector('.meta').hidden = false; ciButtons(null, 'skip');
+    $('#ci-follow').innerHTML = ''; $('#ci-break').hidden = true; $('#ci-moods').hidden = false; $('#ci-skip').hidden = false; ci.querySelector('.meta').hidden = false;
     ci.querySelectorAll('.mood').forEach(function (b, i) { b.setAttribute('aria-pressed', 'false'); b.style.setProperty('--i', i); });
     updateStack(false); stats();
     $('#dropbtn').hidden = true;
@@ -1955,7 +1946,11 @@
       var cm = CI_MODE[mode]; ciMode = mode;
       $('#ci-h').textContent = cm.h; $('#ci-moods').hidden = true; ci.querySelector('.meta').hidden = true;
       ci.classList.add('picked');
-      ciButtons(cm.offer, cm.out, cm.no);
+      var f = $('#ci-follow');
+      cm.opts.forEach(function (o, i) {
+        var b = document.createElement('button'); b.className = 'btn' + (i === 0 ? ' primary' : ''); b.dataset.ci = o[0];
+        b.setAttribute('aria-keyshortcuts', String(i + 1)); b.innerHTML = esc(o[1]) + kbd(i + 1); f.appendChild(b);
+      });
       Fuzz.setMood(cm.mood); if (cm.mood === 'happy') Fuzz.pAnim('hop');
       refocus($('#ci-h'));
       Fuzz.say(cm.say, { type: false });
@@ -1977,19 +1972,22 @@
     Fuzz.say(line, { type: false }); Say.announce(line);
     var f = $('#ci-follow'); f.innerHTML = '';
     /* Good and Okay move straight on: his reply stays on the perch, with his mood, as the next card comes in */
-    if (r.auto) { $('#ci-actions').innerHTML = ''; return ciClose(null, true); }
+    if (r.auto) { $('#ci-skip').hidden = true; return ciClose(null, true); }
     /* Once you've answered, the moods and Skip step aside: your answer and Fuzz's reply, then one or two ways on. */
-    ci.classList.add('picked'); $('#ci-moods').hidden = true; ci.querySelector('.meta').hidden = true;
+    ci.classList.add('picked'); $('#ci-moods').hidden = true; $('#ci-skip').hidden = true; ci.querySelector('.meta').hidden = true;
     var said = document.createElement('p'); said.className = 'ci-said';
     said.innerHTML = Fuzz.mini(kind, { cls: 'fz' }) + '<span>You said <b>' + esc(r.said) + '</b>. ' + esc(r.ask) + '</span>'; f.appendChild(said);
-    ciButtons(r.offer, r.out);
-    $('#ci-actions .btn').focus({ preventScroll: true });
+    r.opts.forEach(function (o, i) {
+      var b = document.createElement('button'); b.className = 'btn' + (i === 0 ? ' primary' : ''); b.dataset.ci = o[0];
+      b.setAttribute('aria-keyshortcuts', String(i + 1)); b.innerHTML = esc(o[1]) + kbd(i + 1); f.appendChild(b);
+    });
+    f.querySelector('.btn').focus({ preventScroll: true });
   }
   function paintBreak() { $('#ci-time').textContent = Math.floor(ciSecs / 60) + ':' + ('0' + (ciSecs % 60)).slice(-2); }
   async function ciAction(a) {
     if (ciBusy) return;
     try {
-      if (a === 'skip') return ciClose(ciMode ? 'Okay. Carrying on.' : 'Okay, no pause. Back to it.');
+      if (a === 'skip') return ciClose('Okay, no pause. Back to it.');
       if (a === 'go') return ciClose(ciMode === 'lighter' ? 'Okay. Back to it.' : ciAnswer === 'overloaded' ? 'Okay. Quickest first.' : 'Okay. Gentle ones first.');
       /* "Sure, just a few more": one level up, and some of what waited for tomorrow comes back */
       if (a === 'more') {
@@ -2008,7 +2006,7 @@
       if (a === 'lighter') { ciAnswer = Prio.down(Store.energy() || 'okay'); return ciClose('Done. Lighter from here.'); }
       if (a === 'break') {
         ciFollow = 'take_5';
-        $('#ci-moods').hidden = true; $('#ci-follow').innerHTML = ''; $('#ci-aside').innerHTML = ''; $('#ci-actions').innerHTML = ''; $('#ci-break').hidden = false;
+        $('#ci-moods').hidden = true; $('#ci-follow').innerHTML = ''; $('#ci-skip').hidden = true; $('#ci-break').hidden = false;
         ciSecs = 300; paintBreak(); $('#ci-break [data-ci="back"]').focus({ preventScroll: true });
         Fuzz.setMood(Store.inState('working').length ? 'working' : 'idle');
         Fuzz.say('I’ve got the queue. Go stretch.', { type: false });
@@ -2917,7 +2915,7 @@
         Fuzz.say(kept ? 'Kept it. Keys are back.' : 'Keys are back.', { type: false });
         return;
       }
-      if (e.key === 'Escape' && t && (t.id === 'sc-note' || t.id === 'ci-note')) {
+      if (e.key === 'Escape' && t && t.id === 'sc-note') {
         e.preventDefault(); asideShow(t.id.slice(0, 2), false);
         Fuzz.say(t.value.trim() ? 'Kept it. It goes along with whatever you press.' : 'Keys are back.', { type: false }); return;
       }
@@ -2946,7 +2944,7 @@
       if (e.key === 'Escape' && mm) { e.preventDefault(); var mb = mm.parentNode.querySelector('.more-btn'); closeMenus(); if (mb) mb.focus(); return; }
       var k = e.key.toLowerCase(), n = /^[1-9]$/.test(e.key) ? parseInt(e.key, 10) - 1 : -1, b = null;
       /* A setup card: its buttons take Enter, and Escape is Not now */
-      if ((scOpen || ciOpen) && k === 'e') { var ak = scOpen ? 'sc' : 'ci'; if (root.querySelector('[data-aside="' + ak + '"]')) { e.preventDefault(); asideShow(ak, true); } return; }
+      if (scOpen && k === 'e') { e.preventDefault(); asideShow('sc', true); return; }
       if (scOpen) {
         if (k === 'escape' || k === 's') { e.preventDefault(); setupAnswer(scState && scState.step === 'other' ? 'back' : 'later'); }
         else if (n > -1 && !(t && t.tagName === 'SELECT')) { var hq = $('#setupcard').querySelector('[data-num="' + (n + 1) + '"]'); if (hq) { e.preventDefault(); hq.click(); } }
@@ -2954,10 +2952,10 @@
         return;
       }
       if (ciOpen) {
+        var follow = $('#ci-follow').querySelectorAll('.btn');
         if (!$('#ci-break').hidden) return; /* "I'm back" has focus; Enter presses it */
-        if (n > -1) b = $('#ci-moods').hidden ? null : $('#ci-moods').querySelectorAll('.mood')[n];
-        else if (k === 'escape' || k === 's') b = $('#ci-actions [data-key="s"]');
-        else if (k === 'enter' && !(t && t.closest && t.closest('button, a'))) b = $('#ci-actions .primary');
+        if (n > -1) b = follow.length ? follow[n] : $('#ci-moods').querySelectorAll('.mood')[n];
+        else if ((k === 'escape' || k === 's') && !$('#ci-skip').hidden) b = $('#ci-skip');
       } else if (card.style.display === 'none') {
         return;
       } else if (booking) {
@@ -3050,10 +3048,9 @@
       if (b.dataset.scTheme) { App.setTheme(b.dataset.scTheme); $('#setupcard').querySelectorAll('[data-sc-theme]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
       if (b.dataset.sc) setupAnswer(b.dataset.sc);
     });
-    stack.addEventListener('input', function (e) { if (e.target.id === 'sc-note' || e.target.id === 'ci-note') asideText[e.target.id.slice(0, 2)] = e.target.value; });
+    stack.addEventListener('input', function (e) { if (e.target.id === 'sc-note') asideText[e.target.id.slice(0, 2)] = e.target.value; });
     $('#checkin').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.asideopen !== undefined) { asideShow('ci', true); return; }
       if (b.dataset.pick) ciPick(b.dataset.pick); else if (b.dataset.ci) ciAction(b.dataset.ci);
     });
     /* After "I've done the important stuff": one more card, whenever you want it */

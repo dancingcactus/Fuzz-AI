@@ -110,7 +110,7 @@ second row of sub-actions, a second lead, or two filled buttons side by side. A 
 no lead, only the row.
 
 **13. Tell Fuzz (E) is on every card, and goes with the buttons.** A card works like a form: the box is a field and
-the buttons submit it. There are no exceptions, including setup cards and yes or no questions.
+the buttons submit it. That includes setup cards and yes or no questions. The one exception is the “How are you doing?” check-in, a special case (below).
 - The box sits directly above the buttons, under the answers if there are any. It is always there and always on E. It is not in a stack
   and doesn't count toward rule 2.
 - If there is text in it when anything is pressed (an answer, the lead, a sub-action or a menu item), the text goes along: as the
@@ -292,7 +292,9 @@ The rules changed on 2026-12-30, and the Triage cards were rebuilt to match the 
 four stacks, S and Tell Fuzz on every card, and a plain no beside every Not now. Rows in the table above that say "Built"
 describe the rules as they were. What is left:
 
-- **Setup cards, the check-in and Fuzz's first permission question** have a rough build of these rules: answers in their own
+- **The “How are you doing?” check-in is a special case.** It asks how you are, not for a decision, so it keeps its own layout: four mood tiles, a short
+  follow-up, and Skip (Esc or S). The answer area, the Tell Fuzz box and the stacks don't apply to it.
+- **Setup cards and Fuzz's first permission question** have a rough build of these rules: answers in their own
   area, the Tell Fuzz box, and the way out on S. They teach the user, so nothing in them is settled until the storyboard
   comes back marked up (`docs/storyboarding.md`; `tests/ui/storyboard-capture-questions.mjs` takes the frames).
 - **Rule 13, Send back to Fuzz** covers drafts and page edits. On a calendar hold or plan, what is typed goes along as a note, but the

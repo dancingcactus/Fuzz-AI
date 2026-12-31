@@ -100,9 +100,8 @@
   /* A numbered answer: the number is its key. In the answer area; a setup card still draws them as its buttons. */
   function answerBtn(a, cls) {
     var body = '<span class="k" aria-hidden="true">' + a.n + '</span><span class="ca-t"><b>' + esc(a.label) + '</b>' + (a.small ? '<small>' + esc(a.small) + '</small>' : '') + '</span>' + (a.pick ? '<span class="ca-pick">Fuzz’s pick</span>' : '');
-    if (a.face) body = body.replace('<span class="ca-t">', a.face + '<span class="ca-t">');
     var at = (a.dv != null ? ' data-dv="' + esc(a.dv) + '"' : a.quick != null ? ' data-quick="' + a.quick + '"' : (a.act ? ' data-act="' + esc(a.act) + '"' : '')) + ' data-num="' + a.n + '" aria-keyshortcuts="' + a.n + '"' + (a.attrs ? ' ' + a.attrs : '');
-    return '<button type="button" class="ans ' + cls + (a.cls ? ' ' + a.cls : '') + '"' + at + '>' + body + '</button>';
+    return '<button type="button" class="ans ' + cls + '"' + at + '>' + body + '</button>';
   }
   /* The answer area (rule 16): under the question, above the box for Fuzz and the buttons */
   function answers(list, o) {

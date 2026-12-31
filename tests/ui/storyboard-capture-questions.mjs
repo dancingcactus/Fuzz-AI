@@ -188,9 +188,6 @@ const PARTS = {
       await snap(c, page, 'main', 'checkin-walk', 'First check-in ever', 'checkin');
       await page.locator('#onb-tour [data-tour="next"]').click();
       await snap(c, page, 'main', 'checkin', 'Pressed Got it', 'checkin');
-      await type(page, 'Slept badly, back to back calls until 3');
-      await page.keyboard.press('Escape');
-      await snap(c, page, 'main', 'checkin-told', 'Pressed E, typed, then Esc', 'checkin');
       await page.keyboard.press('3');
       await snap(c, page, 'tired', 'checkin-tired', 'Pressed 3, Tired', 'checkin');
       await page.keyboard.press('Enter');

@@ -96,8 +96,8 @@ test('overloaded: a break offer, then what’s left out waits for tomorrow, with
   await start(9);
   await clear(); await clear();
   await answer('4');   /* Overloaded */
-  assert.deepEqual(await page.locator('#ci-actions .btn').allTextContents().then(t => t.map(x => x.replace(/(↵|S)$/, ''))), ['Take 5', 'Not now']);
-  await answer('s');   /* Not now: no break, carry on */
+  assert.deepEqual(await page.locator('#ci-follow .btn').allTextContents().then(t => t.map(x => x.replace(/\d$/, ''))), ['Take 5', 'Keep going']);
+  await answer('2');
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   await page.waitForTimeout(500);
   assert.equal(await page.evaluate(() => Store.queue().length), 0, 'plain cards wait for tomorrow');
@@ -116,7 +116,7 @@ test('tired: the quick ones first, the rest tomorrow, three boxes', async () => 
   await start(9, 5);
   await clear(); await clear();   /* two of the quick ones */
   await answer('3');   /* Tired */
-  await answer('s');   /* Not now: no break */
+  await answer('2');   /* Keep going */
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   await page.locator('#card [data-act]').first().waitFor();
   await page.waitForTimeout(400);
@@ -127,14 +127,14 @@ test('tired: the quick ones first, the rest tomorrow, three boxes', async () => 
 test('a quick tired stretch asks for a few more, and Sure brings some back', async () => {
   await start(9, 3);
   await clear(); await clear();
-  await answer('3'); await answer('s');   /* Tired, keep going: one quick card left, the rest tomorrow */
+  await answer('3'); await answer('2');   /* Tired, keep going: one quick card left, the rest tomorrow */
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   await page.locator('#card [data-act]').first().waitFor();
   await clear();
   await page.waitForFunction(() => !document.querySelector('#checkin').hidden);
   assert.equal(await page.locator('#ci-h').textContent(), 'That went quickly. Want a few more?');
-  assert.deepEqual(await page.locator('#ci-actions .btn').allTextContents().then(t => t.map(x => x.replace(/(↵|S)$/, ''))), ['Sure, just a few more', 'No, that’s enough for today', 'Not now']);
-  await answer('Enter');
+  assert.deepEqual(await page.locator('#ci-follow .btn').allTextContents().then(t => t.map(x => x.replace(/\d$/, ''))), ['Sure, just a few more', 'Nah, I’ve done the important stuff']);
+  await answer('1');
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   await page.locator('#card [data-act]').first().waitFor();
   assert.equal(await page.evaluate(() => Store.energy()), 'okay', 'one level up');
@@ -145,7 +145,7 @@ test('tired: a big one waits for tomorrow like the rest (there is no queue), and
   await start(9, 5);
   const big = await page.evaluate(() => { const it = Store.queue()[8]; it.mins = 60; return it.id; });
   await clear(); await clear();
-  await answer('3'); await answer('s');
+  await answer('3'); await answer('2');
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   await page.locator('#card [data-act]').first().waitFor();
   assert.equal(await page.evaluate((id) => Store.item(id).state, big), 'scheduled');
@@ -162,15 +162,15 @@ test('a few more is a few, not the whole pile', async () => {
   assert.equal(await page.evaluate(() => Store.get().items.filter(i => i.checkinHold && i.state === 'scheduled').length), 2, 'the rest stay held');
 });
 
-test('No, that’s enough ends the session warmly, and one more is a click away', async () => {
+test('Nah ends the session warmly, and one more is a click away', async () => {
   await start(9, 3);
   await clear(); await clear();
-  await answer('3'); await answer('s');
+  await answer('3'); await answer('2');
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   await page.locator('#card [data-act]').first().waitFor();
   await clear();
   await page.waitForFunction(() => !document.querySelector('#checkin').hidden);
-  await page.locator('#ci-actions [data-ci="enough"]').click();
+  await answer('2');
   await page.locator('.empty.rested').waitFor();
   assert.match(await page.locator('.empty.rested h2').textContent(), /important stuff/);
   assert.equal(await page.evaluate(() => Store.energy()), 'tired', 'nothing moved');
@@ -197,7 +197,7 @@ test('several put off in a row bring an early check-in that offers to make it li
   }
   await page.waitForFunction(() => !document.querySelector('#checkin').hidden);
   assert.match(await page.locator('#ci-h').textContent(), /lighter/);
-  await answer('Enter');
+  await answer('1');
   await page.waitForFunction(() => document.querySelector('#checkin').hidden);
   assert.equal(await page.evaluate(() => Store.energy()), 'tired');
 });

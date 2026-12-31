@@ -1105,7 +1105,7 @@ class App:
         return checkins.record(core, body.get("answer"), body.get("follow_up")), 201
 
     def aside(self, core, m, body, q):
-        """{about, answered, note}: what you typed on one of Fuzz's own questions (a setup card, the check-in)."""
+        """{about, answered, note}: what you typed on one of Fuzz's own questions (a setup card)."""
         from . import answers
         return answers.aside(core, body.get("about"), body.get("answered"), body.get("note")), 201
 

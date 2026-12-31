@@ -336,7 +336,7 @@ def _note(core, card, t, option, note, made=None):
 
 
 def aside(core, about, answered, note):
-    """What you typed on one of Fuzz's own questions that is no card in the core (a setup card, the check-in): kept and read
+    """What you typed on one of Fuzz's own questions that is no card in the core (a setup card): kept and read
     like a note on any other card without a task."""
     text, about = (note if isinstance(note, str) else "").strip(), (about if isinstance(about, str) else "").strip()
     if not text or not about:
