@@ -325,27 +325,21 @@ html.calm .tag.due{animation:none}
 #bot[data-mood="caring"] .ant-r{animation:open-r 4s ease-in-out infinite}
 .card[hidden]{display:none}
 .checkin{background:linear-gradient(180deg,var(--surface),var(--surface-2))}
-.moods{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.mood{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:var(--bw) solid var(--line);background:var(--surface);border-radius:14px;cursor:pointer;font-weight:600;font-size:14px;transition:transform .15s cubic-bezier(.3,1.6,.5,1),background .15s;animation:chipin .45s cubic-bezier(.3,1.7,.5,1) backwards;animation-delay:calc(var(--i,0)*70ms)}
-.mood:hover{transform:translateY(-2px)}
-.mood[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.mood svg.fz{width:54px;height:47px;fill:none;stroke:none;transition:transform .2s}
+/* The moods are answers like any others (docs/card-actions.md, rule 16), each with Fuzz's face and what it changes */
+.mood svg.fz{flex:none;width:44px;height:38px;fill:none;stroke:none;transition:transform .2s}
 .mood:hover svg.fz{transform:rotate(-4deg) translateY(-1px)}
-.mood[aria-pressed="true"] svg.fz{transform:translateY(-2px)}
-.mood svg:not(.fz){width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.mood[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:var(--accent)}
 .ci-follow{display:flex;flex-direction:column;gap:8px}
 .ci-follow:empty{display:none}
 .ci-follow .btn{animation:chipin .4s cubic-bezier(.3,1.7,.5,1) backwards}
 .ci-said{display:flex;align-items:center;gap:12px;margin:0;font-size:15px;line-height:1.45;color:var(--ink-2)}
 .ci-said svg.fz{flex:none;width:46px;height:40px}
-.ci-foot{display:flex;justify-content:flex-end}
-.ci-break[hidden],.moods[hidden],.ci-foot[hidden],.ci-foot .linkbtn[hidden]{display:none!important}
+.ci-break[hidden],#ci-moods[hidden]{display:none!important}
 .ci-break{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:6px 0}
 .breath{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--amber),var(--terra));animation:breath 8s ease-in-out infinite;opacity:.9}
 @keyframes breath{0%,100%{transform:scale(.7)}50%{transform:scale(1)}}
 .ci-time{font-family:var(--font-display);font-size:28px;font-variant-numeric:tabular-nums;margin:0}
 html.calm .breath{animation:none}
-@media (max-width:420px){.moods{grid-template-columns:repeat(2,1fr)}}
 
 
 /* Puzzled: one brow up, one big eye, floating question mark */

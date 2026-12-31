@@ -326,6 +326,7 @@ html.calm .echo { animation: none; }
 .plantext { font-size: 16px; margin: 4px 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .linkbtn.inline { min-height: 36px; padding: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--link); }
 .addnote { margin-top: 8px; }
+.addnote[hidden] { display: none; }
 .keysline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .keysline kbd { margin: 0 6px 0 0; }
 .instr .typing { margin: 8px 0 0; font-size: 13px; color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-radius: 10px; padding: 7px 10px; }

@@ -969,6 +969,8 @@
        the setup cards after it, and the first read */
     onboarding: function () { return api('GET', '/onboarding'); },
     saveOnboarding: function (body) { return api('PUT', '/onboarding', body); },
+    /* What you typed on one of Fuzz's own questions that isn't a card in the core */
+    aside: function (about, answered, note) { return api('POST', '/cards/aside', { about: about, answered: answered, note: note }); },
     answerSetup: function (name, answer) { return api('POST', '/onboarding/setup/' + name, { answer: answer }); },
     me: function () { return api('GET', '/me'); },
     /* Your manager and a few more whose asks come first (#9); null on a core from before them */

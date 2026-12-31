@@ -575,15 +575,16 @@
   var HOURS_TOUR = [
     { sel: '#setupcard #sc-h', title: 'The question', line: 'Each card leads with the one thing to decide. Nothing else needs your attention.' },
     { sel: '#setupcard #sc-h + p', title: 'Why I’m asking', line: 'Under it, a line on why it matters, so you can answer without guessing.' },
-    { sel: '#setupcard [data-num="1"]', title: 'What I’d do', line: 'The first button is my best guess. One key does it: press 1.' },
-    { sel: '#setupcard .ca-row', title: 'Your other answers', line: 'The others are always there. Skipping is an answer too: I’ll bring it back later.' }
+    { sel: '#setupcard .card-answers', title: 'Your answers', line: 'Press one and it’s done. My best guess comes first. The number on each one works too.' },
+    { sel: '#setupcard .aside', title: 'Tell me anything', line: 'None of them quite right? Press E and type. It goes along with whatever you press.' },
+    { sel: '#setupcard .ca-row', title: 'Not ready?', line: 'Not sure yet is on every question I ask. I’ll ask again later, and nothing is decided. The key is always S.' }
   ];
   var CARD_TOUR = [
     { sel: '.card #ask', title: 'The question', line: 'Each card leads with the one thing to decide. Nothing else needs your attention.' },
     { sel: '.card .finding', title: 'What I did', line: 'On a task, this is what I found while I looked into it, so you start with the answer in front of you.' },
     { sel: '.card #plan', title: 'I’ll do this', line: 'My plan, in plain words. If it’s not right, say so and I’ll change it before I start.' },
     { sel: '.card #details', title: 'Details', line: 'Where it came from, who’s involved and the sources, in case you want to check my work.' },
-    { sel: '.card .card-actions', title: 'Your decision', line: 'The first button is what I’d do. The others are always there, and Not now is an answer too.' }
+    { sel: '.card .card-actions', title: 'Your decision', line: 'The big button is what I’d do. The others are always there, and Not now is an answer too.' }
   ];
   /* Live, the hours card has already shown the question, so the first dump card shows what a task adds, then what you can
      do with it: a bubble on its buttons (it was a card of its own). The demo has no hours card, so its first card shows all. */
@@ -592,7 +593,7 @@
   /* The first check-in, once: what each answer does (view-triage.js asks for it) */
   var CHECKIN_TOUR = [
     { sel: '#ci-moods', title: 'What each answer does',
-      line: 'Good or Okay, and we carry on. Tired, and gentle ones come first; the rest waits for tomorrow. Overloaded, and it’s only what can’t wait, quickest first. Skip is fine too.' }
+      line: 'Each one says what I’ll change. Whatever I move to tomorrow, Undo brings back. Not now is fine too.' }
   ];
   var WALKS = { card: { list: function () { return Live.on() ? CARD_TOUR.slice(1, 4).concat([DECIDE]) : CARD_TOUR; }, key: 'cardtour' },
     hours: { list: function () { return HOURS_TOUR; }, key: 'hourstour' },
@@ -661,6 +662,9 @@
     tip.innerHTML = '<h2 id="onb-tour-h">' + esc(t.title) + '</h2><p>' + esc(t.line) + '</p>' +
       '<div class="onb-tour-btns"><button type="button" class="btn primary small" data-tour="next">' + (last ? 'Got it' : 'Next') + '<kbd aria-hidden="true">↵</kbd></button>' +
       '<button type="button" class="linkbtn" data-tour="skip">' + (walk() ? 'Skip' : 'Skip the tour') + '</button></div>';
+    /* a part low on the page: bring all of it into view, with the bubble under it, as far as its top stays on screen */
+    var part = visibleEl(t.sel), pr = part && part.getBoundingClientRect(), over = pr ? pr.bottom + tip.offsetHeight + 28 - innerHeight : 0;
+    if (over > 0) scrollBy(0, Math.min(over, Math.max(0, pr.top - 80)));
     tourPlace();
     tip.querySelector('[data-tour="next"]').focus({ preventScroll: true });
     Say.announce(t.title + '. ' + t.line);
@@ -680,7 +684,7 @@
     tip.classList.toggle('above', !below);
     var left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
     tip.style.left = left + 'px';
-    tip.style.top = (below ? r.bottom + gap : r.top - gap - h) + 'px';
+    tip.style.top = Math.max(12, Math.min(innerHeight - h - 12, below ? r.bottom + gap : r.top - gap - h)) + 'px';   /* never off the screen, whatever the part's height */
     tip.style.setProperty('--ax', Math.max(18, Math.min(w - 18, r.left + r.width / 2 - left)) + 'px');
   }
   /* Gone from the page; quiet keeps your place (you went elsewhere, it comes back on the Guide) */
@@ -848,12 +852,13 @@
       if (k && !Store.inQueue(k.id)) {
         var busy = k.state === 'queued' || k.state === 'working' || k.state === 'review';
         kickoffSince = kickoffSince || Date.now();
-        if (busy && Date.now() - kickoffSince < 5 * 60000) return;   /* a stuck run never traps the sitting */
+        if (busy && !kickoffLater && Date.now() - kickoffSince < 5 * 60000) return;   /* a stuck run never traps the sitting */
         return finish('acted');
       }
     }
     refresh();
   }
+  var kickoffLater = false;   /* you put the last of the source questions off: that's an answer, so the sitting goes on */
   function watchCard() {
     if (!st || st.done || finishing) return;
     if (Live.on()) return advance();
@@ -1064,6 +1069,7 @@
        "looking into it" page, so the Guide's Triage row is never greyed out on the way in */
     hasQuestion: function () { return hoursQuestion() || !!(st && Live.on() && active() && (st.know_card || st.step === 'wait')); },
     answerHours: answerHours,
+    kickoffLater: function () { kickoffLater = true; advance(); },
     skipHours: function () { hoursSkipped = true; },
     /* Step 7's two questions: one tap each; Not now (Esc) is an answer and comes back once as a setup card */
     answerKnow: answerKnow,

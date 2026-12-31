@@ -303,6 +303,7 @@ class App:
             ("POST", r"/undo", self.undo),
             ("GET", r"/events", self.events_since),
             ("POST", r"/checkin", self.checkin),
+            ("POST", r"/cards/aside", self.aside),
             ("POST", r"/checkin/more", self.checkin_more),
             ("GET", r"/voice", self.voice_get),
             ("PUT", r"/voice", self.voice_put),
@@ -1102,6 +1103,11 @@ class App:
         """The UI asked how you're doing: {answer, follow_up?}. It decides when to ask; the core keeps the answer."""
         from . import checkins
         return checkins.record(core, body.get("answer"), body.get("follow_up")), 201
+
+    def aside(self, core, m, body, q):
+        """{about, answered, note}: what you typed on one of Fuzz's own questions (a setup card, the check-in)."""
+        from . import answers
+        return answers.aside(core, body.get("about"), body.get("answered"), body.get("note")), 201
 
     def checkin_more(self, core, m, body, q):
         """"Sure, just a few more": one level up, and some of what a check-in held comes back."""

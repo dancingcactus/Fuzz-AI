@@ -342,7 +342,7 @@ HAS_LATER = {"task", "draft", "nudge",         # Later or Not now picks a time
 
 def options(card, task):
     opts = _own_options(card, task)
-    if card["kind"] in HAS_LATER or "not_sure" in opts or (card.get("payload") or {}).get("kickoff"):
+    if card["kind"] in HAS_LATER or "not_sure" in opts:
         return opts
     return opts + [LATER]
 

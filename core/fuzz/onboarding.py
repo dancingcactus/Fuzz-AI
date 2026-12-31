@@ -376,19 +376,21 @@ def next_setup_card(core, st=None):
 
 def answer_setup(core, name, answer):
     """yes: done (the folder card makes ~/Documents/Fuzz). not_now: away quietly; a second Not now and it
-    stays away for good. Settings still has everything."""
+    stays away for good. no: never again. Settings still has everything."""
     if name not in SETUP_CARDS + ("actions",):
         raise FuzzError(f"No setup card {name!r}", "name", 404)
     if name == "actions":   # an earlier build's card that only said something (now a bubble on the first card): kept for its pages
         answer = "yes"
-    if answer not in ("yes", "not_now"):
-        raise FuzzError("answer is yes or not_now", "answer")
+    if answer not in ("yes", "no", "not_now"):
+        raise FuzzError("answer is yes, no or not_now", "answer")
     st = load(core)
     rec = dict(st["setup"].get(name) or {})
     if answer == "yes":
         if name == "folder":
             setup.set_folder(core, setup.SUGGESTED_FOLDER)
         rec["status"] = "answered"
+    elif answer == "no":
+        rec["status"] = "declined"
     else:
         rec["later"] = rec.get("later", 0) + 1
         rec["status"] = "declined" if rec["later"] >= 2 else "later"
@@ -543,14 +545,28 @@ def after_answer(core, task_id):
     t = tasks.get(core, task_id)
     if not t or not is_kickoff(core, task_id) or t["state"] != "queued":
         return False
-    if any(c["kind"] == "permission" for c in cards.open_cards(core, task_id)):
+    waiting = [c for c in cards.open_cards(core, task_id) if c["kind"] == "permission"]
+    if waiting:
+        if all((c.get("payload") or {}).get("hold_until") for c in waiting):
+            _first_read(core)   # the rest you'll decide another day: reading starts with what you allowed
         return False   # still asking (the kickoff tag keeps the executor off it meanwhile)
     _complete(core, task_id)
     return True
 
 
-def _complete(core, task_id):
+def _first_read(core):
+    """Start reading with what's allowed so far, once."""
     from . import engine
+    client, _ = _engine(core)
+    st = load(core)
+    if st.get("first_read") or not (((core.config.get("read") or {}).get("tools") or {}).get(client)):
+        return
+    engine.run_now(core, "extractor")   # Run now: scheduled reading stops outside working hours
+    st["first_read"] = core.now_iso()
+    save(core, st)
+
+
+def _complete(core, task_id):
     client, app = _engine(core)
     read = ((core.config.get("read") or {}).get("tools") or {}).get(client) or []
     t = tasks.require(core, task_id)
@@ -560,10 +576,7 @@ def _complete(core, task_id):
         line = "Done. You didn’t allow any yet, so I’ll keep to what you type. Settings has them."
     tasks._one(core, "fuzz:onboarding", "task.done", t, "done", ("action", line), question=None)
     if read:
-        engine.run_now(core, "extractor")   # Run now: scheduled reading stops outside working hours
-        st = load(core)
-        st["first_read"] = core.now_iso()
-        save(core, st)
+        _first_read(core)
     return []
 
 

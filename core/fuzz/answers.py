@@ -335,6 +335,19 @@ def _note(core, card, t, option, note, made=None):
                       "note": text[:1000]})
 
 
+def aside(core, about, answered, note):
+    """What you typed on one of Fuzz's own questions that is no card in the core (a setup card, the check-in): kept and read
+    like a note on any other card without a task."""
+    text, about = (note if isinstance(note, str) else "").strip(), (about if isinstance(about, str) else "").strip()
+    if not text or not about:
+        raise FuzzError("about and note are both needed", "note")
+    with core.tx("human"):
+        events.emit(core, "card.noted", log=("guidance", f"You said: {text[:1000]}"),
+                    data={"card_id": None, "kind": "aside", "about": about[:200], "option": str(answered or "")[:100],
+                          "note": text[:1000]})
+    return {"noted": True}
+
+
 def notes_on_cards(core, days=30, most=10):
     """The newest things you told Fuzz on cards that aren't about a task, newest first, for every run to read."""
     since = (core.now() - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")

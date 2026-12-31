@@ -292,9 +292,9 @@ The rules changed on 2026-12-30, and the Triage cards were rebuilt to match the 
 four stacks, S and Tell Fuzz on every card, and a plain no beside every Not now. Rows in the table above that say "Built"
 describe the rules as they were. What is left:
 
-- **Setup cards, the check-in and Fuzz's first permission question** keep their old layout: numbered buttons, and no Tell Fuzz box. They
-  teach the user, so they change through a storyboard (`docs/storyboarding.md`). S works on setup cards and the check-in now, and so
-  do the numbers on every setup card.
+- **Setup cards, the check-in and Fuzz's first permission question** have a rough build of these rules: answers in their own
+  area, the Tell Fuzz box, and the way out on S. They teach the user, so nothing in them is settled until the storyboard
+  comes back marked up (`docs/storyboarding.md`; `tests/ui/storyboard-capture-questions.mjs` takes the frames).
 - **Rule 13, Send back to Fuzz** covers drafts and page edits. On a calendar hold or plan, what is typed goes along as a note, but the
   lead still says Add the hold: Fuzz can't rework one yet.
 - **Rule 3, keys.** Start Focus time, After the others, Keep it parked, Add to the reply and the plain no buttons have no key.

@@ -113,7 +113,7 @@ async function toTriageTime(c, page) {
     await next.click();
     if (last) break;
   }
-  assert.deepEqual(parts, ['The question', 'Why I’m asking', 'What I’d do', 'Your other answers']);
+  assert.deepEqual(parts, ['The question', 'Why I’m asking', 'Your answers', 'Tell me anything', 'Not ready?']);
   await page.locator('#onb-tour').waitFor({ state: 'detached' });
   assert.ok((await c.api('GET', '/onboarding')).tips.includes('hourstour'), 'walked once, kept');
   await page.locator('#setupcard [data-hq]').first().click();   /* your usual hours, on weekdays */

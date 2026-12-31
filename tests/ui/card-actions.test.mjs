@@ -201,7 +201,7 @@ for (const [name, acts] of NOTED) {
 
 /* The setup cards (hours, folder, lookup) are private to the Triage view, so a test-only hook is spliced into
    the script as it is served. Nothing else about the page changes. */
-test('the setup cards: one lead and a row, the way out in it, nothing the component flags', async () => {
+test('the setup cards: answers in their own area, one filled button at most, the way out on S and a box for Fuzz', async () => {
   const { readFileSync } = await import('node:fs');
   const p2 = await browser.newPage();
   await p2.route('**/js/view-triage.js', async route => {
@@ -215,6 +215,7 @@ test('the setup cards: one lead and a row, the way out in it, nothing the compon
   const seen = {};
   for (const [name, st] of [['hours', { card: { name: 'hours', hours: { hours: [8, 18.5] } }, step: 'ask' }],
     ['hours, other', { card: { name: 'hours', hours: { hours: [8, 18.5] } }, step: 'other' }],
+    ['style', { card: { name: 'style' }, step: 'ask' }],
     ['folder', { card: { name: 'folder' }, step: 'ask' }], ['lookup', { card: { name: 'lookup', engine: 'claude' }, step: 'ask' }],
     ['lookup, waiting', { card: { name: 'lookup', engine: 'claude' }, step: 'looking' }]]) {
     await p2.evaluate((st) => window.__setup(Object.assign({ tools: [] }, st)), st);
@@ -222,14 +223,22 @@ test('the setup cards: one lead and a row, the way out in it, nothing the compon
       fills: document.querySelectorAll('#setupcard .card-actions .primary:not(.more-btn)').length,
       row: document.querySelectorAll('#setupcard .ca-row > *').length,
       out: !!document.querySelector('#setupcard [data-sc="later"], #setupcard [data-sc="back"]'),
-      loose: document.querySelectorAll('#setupcard button[data-sc]:not(.card-actions *)').length,
+      loose: document.querySelectorAll('#setupcard button[data-sc]:not(.card-actions *, .card-answers *)').length,
+      answers: document.querySelectorAll('#setupcard .card-answers .ans').length,
+      mixed: document.querySelectorAll('#setupcard .card-actions .ans').length,
+      s: !!document.querySelector('#setupcard .card-actions [data-key="s"]'), tell: !!document.querySelector('#setupcard .aside'),
     }));
   }
   const bad = await p2.evaluate(() => CardActions.violations.slice());
   await p2.close();
   assert.deepEqual(bad, []);
   for (const [name, r] of Object.entries(seen)) {
-    assert.equal(r.fills, name === 'lookup, waiting' ? 0 : 1, `${name}: one fill, or none while it only waits`);
+    const asks = ['hours', 'style'].includes(name);
+    assert.equal(r.fills, asks || name === 'lookup, waiting' ? 0 : 1, `${name}: one filled button, or none where you pick an answer or only wait`);
+    assert.equal(r.answers, asks ? 4 : 0, `${name}: all its answers in the answer area`);
+    assert.equal(r.mixed, 0, `${name}: no answers among the buttons`);
+    assert.equal(r.s, name !== 'hours, other', `${name}: the way out is S`);
+    assert.equal(r.tell, true, `${name}: a box for Fuzz`);
     assert.ok(r.row <= 3, `${name}: at most three in the row`);
     assert.equal(r.out, true, `${name}: a way out`);
     assert.equal(r.loose, 0, `${name}: no button outside the component`);
@@ -336,10 +345,12 @@ test('two people on a task: Save for someone asks who, by number', async () => {
   await page.evaluate(() => { Store.live = window.__live; });
 });
 
-test('Fuzz’s first permission question keeps its layout until it is storyboarded: a filled Yes, a No, and their numbers', async () => {
+test('Fuzz’s first permission question: its two answers in the answer area with no pick, a box for Fuzz, and a way out on S', async () => {
   await show('dana', { kickoffAsk: true, primary: 'Yes', secondary: 'No', third: null });
-  assert.equal(await page.locator('#card .card-answers').count(), 0);
-  assert.match(await page.locator('#card .card-actions .primary').textContent(), /Yes/);
+  assert.deepEqual(await page.locator('#card .card-answers .ans b').allTextContents(), ['Yes', 'No']);
+  assert.equal(await page.locator('#card .ca-pick').count(), 0, 'permission is yours to give: Fuzz has no pick');
+  assert.equal(await page.locator('#card .card-actions .primary').count(), 0);
+  assert.equal(await page.locator('#card .card-actions [data-key="s"]').count(), 1);
   assert.deepEqual(await page.evaluate(() => CardActions.violations.slice()), []);
   await page.keyboard.press('2');
   await page.waitForFunction(() => !Store.inQueue('dana'));
